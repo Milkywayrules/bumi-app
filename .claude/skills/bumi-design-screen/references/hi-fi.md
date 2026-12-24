@@ -15,7 +15,7 @@
 | What | At least |
 | --- | --- |
 | Main text | 16 px, and usable when enlarged to 200% |
-| Targets | 48 px with 8 px between them, more for the main action |
+| Targets | 48 px with 8 px between them, more for the main action. Under 44 px needs a reason, and under 24 px fails |
 | Text contrast | 4.5 to 1, large text 3 to 1 |
 | Controls, focus ring, meaningful parts of pictures | 3 to 1 |
 | Icons that act or carry meaning | a visible word next to them |

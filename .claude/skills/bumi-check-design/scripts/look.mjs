@@ -3,12 +3,12 @@
 // Usage: look.mjs <file.html | http://localhost:PORT/…> [--out DIR] [--dark] [--text 200] [--wait MS]
 // Needs Node 22 and Chrome (or CHROME_PATH). No packages.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const WIDTHS = {
+export const WIDTHS = {
   phone: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
   desktop: { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false },
 };
@@ -56,17 +56,34 @@ function measure() {
   const controls = all.filter((el) => el.matches("a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=checkbox],[role=switch]"));
   // A label that belongs to a control is part of its target.
   const target = (el) => [el, ...(el.labels || [])].reduce((big, x) => (box(x).width * box(x).height > box(big).width * box(big).height ? x : big), el);
-  const small = controls.filter((el) => {
+  const targets = (from, to) => controls.filter((el) => {
     const inText = el.matches("a[href]") && getComputedStyle(el).display === "inline" && el.closest("p,li,dd");
-    return !inText && Math.min(box(target(el)).width, box(target(el)).height) < 48;
+    const side = Math.min(box(target(el)).width, box(target(el)).height);
+    return !inText && side >= from && side < to;
+  }).slice(0, 12).map((el) => `${say(el)}: ${Math.round(box(target(el)).width)}x${Math.round(box(target(el)).height)}`);
+  // Words that run into each other. A bar that floats over the page is a layer of its own.
+  const layer = (el) => { for (let p = el; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position) || p.matches("dialog,[popover]")) return p; return null; };
+  const words = visible.map((el) => {
+    const range = document.createRange();
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.data.trim());
+    const rects = own.flatMap((n) => { range.selectNodeContents(n); return [...range.getClientRects()]; });
+    return { el, rects, layer: layer(el) };
   });
+  const collisions = [];
+  words.forEach((a, i) => words.slice(i + 1).forEach((b) => {
+    if (a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) return;
+    const hit = a.rects.some((r) => b.rects.some((q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) / 3));
+    if (hit) collisions.push(`${say(a.el)} / ${say(b.el)}`);
+  }));
   return {
     scrolls_sideways: document.documentElement.scrollWidth > width + 1 ? `${document.documentElement.scrollWidth} px of content in ${width} px` : false,
     outside_the_screen: all.filter((el) => box(el).right > width + 1 && !all.some((p) => p !== el && p.contains(el) && /auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX))).slice(0, 8).map(say),
     cut_off_text: visible.filter((el) => { const s = getComputedStyle(el); return /hidden|clip/.test(s.overflowX + s.overflowY) && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2); }).slice(0, 8).map(say),
     text_sizes: sizes,
-    text_under_16px: visible.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).length,
-    targets_under_48px: small.slice(0, 12).map((el) => `${say(el)}: ${Math.round(box(target(el)).width)}x${Math.round(box(target(el)).height)}`),
+    text_under_13px: visible.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 13).slice(0, 12).map(say),
+    words_that_collide: collisions.slice(0, 8),
+    targets_under_24px: targets(0, 24),
+    targets_under_44px: targets(24, 44),
     said_more_than_once: Object.fromEntries(Object.entries(count).filter(([, n]) => n > 1)),
     five_or_more_equal_boxes: Object.fromEntries(Object.entries(twins).filter(([, n]) => n >= 5)),
     pictures_without_text: [...document.images].filter((i) => shown(i) && !i.hasAttribute("alt")).length,
@@ -75,7 +92,7 @@ function measure() {
 
 const TEXT_SIZE = 'getComputedStyle([...document.querySelectorAll("p,li,button,a,h1,h2,span")].find((el) => el.innerText?.trim()) ?? document.body).fontSize';
 
-async function openChrome() {
+export async function openChrome() {
   const names = [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
   const path = names.find((name) => name && existsSync(name));
@@ -126,7 +143,7 @@ async function openChrome() {
   }
 }
 
-async function newPage(chrome, metrics, media = []) {
+export async function newPage(chrome, metrics, media = []) {
   const { targetId } = await chrome.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await chrome.send("Target.attachToTarget", { targetId, flatten: true });
   const send = (method, params) => chrome.send(method, params, sessionId);
@@ -161,7 +178,7 @@ async function newPage(chrome, metrics, media = []) {
     const clip = whole ? await run("({ x: 0, y: 0, width: document.documentElement.clientWidth, height: Math.min(document.documentElement.scrollHeight, 6000), scale: 1 })") : undefined;
     return (await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: whole, clip })).data;
   };
-  return { open, run, picture, problems, close: () => chrome.send("Target.closeTarget", { targetId }) };
+  return { send, open, run, picture, problems, close: () => chrome.send("Target.closeTarget", { targetId }) };
 }
 
 export async function look(target, { out = "look", dark = false, text = 100, wait = 500 } = {}) {
@@ -201,7 +218,7 @@ export async function look(target, { out = "look", dark = false, text = 100, wai
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const args = process.argv.slice(2);
   const options = {};
   let target;

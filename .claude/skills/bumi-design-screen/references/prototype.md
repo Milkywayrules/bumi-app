@@ -37,7 +37,7 @@ Movement shows what changed. Most changes take 150 to 300 ms, and leaving is qui
 
 ## Test it
 
-1. Walk the main path at 390 px by touch, then with a mouse, then with only the keyboard.
+1. Walk the main path at 390 px by touch, by hand or with [flow.mjs](../../bumi-check-design/SKILL.md), then with a mouse, then with only the keyboard.
 2. Again with the text at 200%, and in the dark theme.
 3. Watch the console, and check that nothing scrolls sideways.
 4. Interrupt it: tap twice, go back halfway, turn off the network during a save.
