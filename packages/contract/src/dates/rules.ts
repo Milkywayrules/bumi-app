@@ -1,5 +1,6 @@
 // How a schedule makes its dates. Pure functions: they read no clock and no database.
 // The cases are explained in docs/plan/data-model.md.
+import type { FieldCode } from "../errors.ts";
 import { limits } from "../limits.ts";
 import { addDays, addInterval, intervalsUntil, lastDay } from "./day.ts";
 import type { Day, Every, EveryUnit } from "./day.ts";
@@ -41,7 +42,7 @@ export type StoredDate = PlannedDate & {
 export type Refusal = {
   ok: false;
   path: "odometerKm" | "newDueOn" | "settledOn";
-  code: "odometer_required" | "date_in_past" | "date_in_future";
+  code: Extract<FieldCode, "odometer_required" | "date_in_past" | "date_in_future">;
 };
 
 const planAhead = 60;
