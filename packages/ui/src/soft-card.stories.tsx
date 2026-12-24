@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { itemNames } from "./item-picture.tsx";
+import { itemNames } from "./items.ts";
 import { SoftCard } from "./soft-card.tsx";
 
 const link = <a href="#bill" />;

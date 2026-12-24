@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ItemPicture, type ItemName } from "./item-picture.tsx";
+import { ItemPicture } from "./item-picture.tsx";
+import type { ItemName } from "./items.ts";
 
 type Props = {
   item: ItemName;

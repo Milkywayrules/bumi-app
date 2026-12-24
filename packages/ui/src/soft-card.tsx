@@ -1,4 +1,5 @@
-import { ItemPicture, type ItemName } from "./item-picture.tsx";
+import { ItemPicture } from "./item-picture.tsx";
+import type { ItemName } from "./items.ts";
 import { CardLink, type Opens } from "./open-link.tsx";
 
 type Props = Opens & { item: ItemName; name: string; detail?: string };

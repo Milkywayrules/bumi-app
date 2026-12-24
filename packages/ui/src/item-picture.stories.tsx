@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ItemPicture, itemNames, PicturePackProvider } from "./item-picture.tsx";
+import { ItemPicture, PicturePackProvider } from "./item-picture.tsx";
+import { itemNames } from "./items.ts";
 
 const meta = {
   component: ItemPicture,

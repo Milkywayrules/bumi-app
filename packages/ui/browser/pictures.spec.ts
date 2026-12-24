@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { iconPacks, templates, thingKinds } from "@app/contract";
 import { expect, test } from "@playwright/test";
-import { itemNames, itemOf } from "../src/item-picture.tsx";
+import { itemNames, itemOf } from "../src/items.ts";
 
 test("both packs have a picture for every name", () => {
   const files = itemNames.flatMap((name) => [
@@ -17,4 +17,9 @@ test("every thing finds a picture, also one from a newer version", () => {
   for (const kind of thingKinds) expect(itemNames, kind).toContain(itemOf({ template: null, kind }));
   expect(itemOf({ template: "water-somewhere-new", kind: "utility" })).toBe("water");
   expect(itemOf({ template: "waterfall", kind: "home" })).toBe("gatehouse");
+});
+
+test("every name has its own color", () => {
+  const css = readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8");
+  expect(itemNames.filter((name) => !css.includes(`[data-item="${name}"]`))).toEqual([]);
 });
