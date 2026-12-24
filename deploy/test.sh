@@ -170,13 +170,12 @@ compose exec -T storage sh -c "rm /data/test-backups/hourly/*"
 compose restart --timeout 5 bumi-ops
 until_ok "a copy with the bill is stored" 30 copies 2
 
-# Erasing for good: first the backups know it, then the photo goes, and a restore repeats it.
+# Erasing for good: at once the backups know it, then the photo goes, and a restore repeats it.
 [[ "$(post "/api/v1/homes/$home/things/$thing/delete" '{"version":1}')" == 20? ]] || fail "a bill does not go to the bin"
 [[ "$(post "/api/v1/homes/$home/things/$thing/erase" '{}')" == 20? ]] || fail "a bill cannot be erased"
-compose restart --timeout 5 bumi-worker # else it looks at the bin only once an hour
 noted() { [[ -n "$(stored journal/)" && "$(sql "select count(*) from app.journal where copied_at is null")" == 0 ]]; }
 until_ok "the backups know what is erased" 90 noted
-compose restart --timeout 5 bumi-worker
+compose restart --timeout 5 bumi-worker # else it looks at the bin only once an hour
 erased() { [[ "$(sql "select count(*) from app.thing")" == 0 && -z "$(compose exec -T storage find /data/test-files/files -type f)" ]]; }
 until_ok "then the bill and its photo are erased" 30 erased
 rm "$cookies"

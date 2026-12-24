@@ -41,17 +41,20 @@ export function openStorage(settings: Settings<"ops">) {
         createWriteStream(file, { mode: 0o600 }),
       );
     },
-    /** Everything in a folder from this name on, however much it is. */
+    /** Everything in a folder from this name on, however much it is. We never gave a name of another form. */
     async namesAfter(from: string): Promise<string[]> {
-      const prefix = `${from.split("/")[0]}/`;
+      const query = new URLSearchParams({
+        "list-type": "2",
+        prefix: `${from.split("/")[0]}/`,
+        "start-after": from,
+      });
       const names: string[] = [];
       for (;;) {
-        const after = names.at(-1) ?? from;
-        const query = new URLSearchParams({ "list-type": "2", prefix, "start-after": after });
         const text = await (await bucket("GET", `?${query}`)).text();
-        const more = Array.from(text.matchAll(/<Key>([^<]+)<\/Key>/g), ([, key]) => key!);
-        names.push(...more.filter((name) => /^[a-z]+\/[\w-]+$/.test(name)));
-        if (more.length === 0 || !/<IsTruncated>true</.test(text)) return names;
+        for (const [, name] of text.matchAll(/<Key>([a-z]+\/[\w-]+)<\/Key>/g)) names.push(name!);
+        const next = /<NextContinuationToken>([^<]+)</.exec(text)?.[1];
+        if (!next || next === query.get("continuation-token")) return names;
+        query.set("continuation-token", next);
       }
     },
     /**

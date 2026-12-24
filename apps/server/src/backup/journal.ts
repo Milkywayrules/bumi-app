@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Client } from "pg";
 import { z } from "zod";
+import { StorageError } from "../bucket.ts";
 import { errorKind, log } from "../log.ts";
 import type { Settings } from "../settings.ts";
 import { seal, unseal } from "./seal.ts";
@@ -28,7 +29,7 @@ const atOnce = 1000;
 
 /**
  * Copies what must happen again after a restore to the storage for backups, because a list inside a lost
- * database cannot help. Each part is sealed like a backup, so nobody can make us erase something.
+ * database cannot help. Each part is sealed like a backup, so nobody with only the key of the storage can add to it.
  */
 export async function copyJournal(
   settings: Settings<"ops">,
@@ -70,7 +71,7 @@ export async function writeRepeat(
   storage: Storage,
   backupOf: Date,
   file: string,
-): Promise<{ rows: number; unread: number }> {
+): Promise<{ erased: number; left: number; withdrawn: number; unread: number }> {
   const key = Buffer.from(settings.BACKUP_KEY, "hex");
   const [sealed, open] = [`${file}.sealed`, `${file}.open`];
   // An hour more, in case a clock was wrong. Repeating what the copy knows changes nothing.
@@ -81,14 +82,25 @@ export async function writeRepeat(
     for (const name of names) {
       try {
         await storage.get(name, sealed, biggest);
+      } catch (error) {
+        // Nothing of ours is that big. Anything else is a storage that does not answer, so try again later.
+        if (!(error instanceof StorageError && error.code === "too big")) throw error;
+        unread++;
+        log("a part of the journal is too big", { name });
+        continue;
+      }
+      try {
         await unseal(sealed, open, key, name);
-        const parts: unknown[] = JSON.parse(await readFile(open, "utf8"));
-        // It becomes part of a command, so nothing passes that is not an id.
-        for (const part of parts) rows.push(row.parse(part));
+        for (const part of JSON.parse(await readFile(open, "utf8")) as unknown[]) {
+          // It becomes part of a command, so nothing passes that is not an id.
+          const known = row.safeParse(part);
+          if (known.success) rows.push(known.data);
+          else unread++;
+        }
       } catch (error) {
         // Somebody can have planted it. The others still count.
         unread++;
-        log("a part of the journal does not open", errorKind(error));
+        log("a part of the journal does not open", { name, ...errorKind(error) });
       }
     }
     await pipeline(Readable.from([repeatWith(rows)]), createWriteStream(file, { mode: 0o600 }));
@@ -96,7 +108,8 @@ export async function writeRepeat(
     await rm(sealed, { force: true });
     await rm(open, { force: true });
   }
-  return { rows: rows.length, unread };
+  const count = (kind: Row["kind"]) => rows.filter((one) => one.kind === kind).length;
+  return { erased: count("erase"), left: count("leave"), withdrawn: count("withdraw"), unread };
 }
 
 /** Without triggers, so that repeating sends no news and makes no downloads. */
@@ -126,7 +139,16 @@ update app.consent c set withdrawn_at = said.at from said
 -- What was switched off since then could be open again, so everything ends.
 update app.ai_connection set revoked_at = now() where revoked_at is null;
 update app.invitation set revoked_at = now() where accepted_by is null and revoked_at is null;
+update app.ownership_claim set status = 'cancelled', decided_at = now() where status = 'waiting';
+update app.household h set successor_id = null from app.membership m
+  where m.household_id = h.id and m.person_id = h.successor_id and m.left_at is not null;
+delete from app.channel where kind <> 'email';
+delete from app.telegram_link;
 delete from auth.session;
 delete from auth.code;
 commit;
+-- Somebody can have become an owner after this copy, and the one before has left. See deploy/README.md.
+select id as home_without_owner from app.household h where not exists (
+  select from app.membership m where m.household_id = h.id and m.role = 'owner' and m.left_at is null
+);
 `;

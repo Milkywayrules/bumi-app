@@ -28,7 +28,7 @@ Whoever runs the server can still reach the data. The privacy text says so.
 | `app_ai` | Read and edit in the household of one connection | Bin, archive, share, manage people, claim a home, start a download, read file names or channels, or reach private things from a shared home |
 | `app_auth` | Sign-in tables, connections, names of homes | Things, entries, files |
 | `app_worker` | Plan, send, erase | Write or change history |
-| `app_backup` | Read | Write |
+| `app_backup` | Read, and note which rows of the journal it copied | Write anything else |
 
 Composite keys (household and id together) stop a row from pointing into another household. Every transaction sets the person with `set_config(…, true)`, so nothing is left over for the next one.
 

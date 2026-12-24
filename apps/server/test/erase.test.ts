@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Pool } from "pg";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { copyJournal, writeRepeat } from "../src/backup/journal.ts";
-import type { Storage } from "../src/backup/storage.ts";
+import { openStorage, type Storage } from "../src/backup/storage.ts";
 import { openPool } from "../src/db/pool.ts";
 import { emptyBins } from "../src/erase.ts";
 import { readSettings } from "../src/settings.ts";
@@ -121,7 +121,8 @@ test("an erased schedule leaves its payments, and an erased payment takes its pr
   const { send, schedule, entry, thing, proofs } = await newHome("bagian");
   await send("POST", `/schedules/${schedule.id}/delete`, { version: 1 });
   await send("POST", `/schedules/${schedule.id}/erase`);
-  await emptyBins(worker, files);
+  // Written down at once, not when the worker comes by.
+  expect(await count("journal", `kind = 'erase' and object ->> 'id' = '${schedule.id}'`)).toBe(1);
   await copy();
   await emptyBins(worker, files);
   expect(await count("schedule", `id = '${schedule.id}'`)).toBe(0);
@@ -178,6 +179,12 @@ test("a restored backup learns again what was erased, who left and what ended", 
     people.push(id);
   }
   const [gone, back] = people;
+  await query(
+    adminUrl,
+    `update app.schedule set assignee_id = '${gone}', backup_id = '${back}' where thing_id = '${thing.id}';
+     update app.occurrence set claimed_by = '${gone}' where household_id = '${home.id}' and status = 'open';
+     update app.household set successor_id = '${gone}' where id = '${home.id}'`,
+  );
   await send("POST", "/invitations");
   stored.clear();
   // This database is the copy from before. What the storage says happened after it.
@@ -198,7 +205,12 @@ test("a restored backup learns again what was erased, who left and what ended", 
   stored.set("journal/2099-01-01T000000Z-renamed", stored.get(name!)!);
 
   const file = join(folder, "repeat.sql");
-  expect(await writeRepeat(settings, storage, new Date(), file)).toEqual({ rows: 3, unread: 2 });
+  expect(await writeRepeat(settings, storage, new Date(), file)).toEqual({
+    erased: 1,
+    left: 2,
+    withdrawn: 0,
+    unread: 2,
+  });
   expect(existsSync(`${file}.open`)).toBe(false);
   const events = await count("event");
   const written = await count("journal");
@@ -207,9 +219,33 @@ test("a restored backup learns again what was erased, who left and what ended", 
   expect(await count("thing", `id = '${thing.id}' and deleted_at = '-infinity'`)).toBe(1);
   expect(await count("membership", `person_id = '${gone}' and left_at is not null`)).toBe(1);
   expect(await count("membership", `person_id = '${back}' and left_at is null`)).toBe(1);
+  expect(await count("schedule", `assignee_id = '${gone}'`)).toBe(0);
+  expect(await count("schedule", `backup_id = '${back}'`)).toBe(1);
+  expect(await count("occurrence", `claimed_by = '${gone}'`)).toBe(0);
+  expect(await count("household", `successor_id = '${gone}'`)).toBe(0);
   expect(await count("invitation", "revoked_at is null")).toBe(0);
   expect(Number((await ask("select count(*) from auth.session"))[0]!["count"])).toBe(0);
   expect([await count("event"), await count("journal")]).toEqual([events, written]);
+});
+
+test("a long journal is read to its end, whatever somebody planted between", async () => {
+  const pages = [
+    ["journal/2027-01-01T000000Z-a", "journal/2027.planted", "journal/2027&amp;planted"],
+    ["journal/2099.planted"],
+    ["journal/2027-01-02T000000Z-b"],
+  ];
+  const asked: (string | null)[] = [];
+  vi.stubGlobal("fetch", async (url: URL) => {
+    asked.push(new URL(url).searchParams.get("continuation-token"));
+    const keys = pages[asked.length - 1]!.map((key) => `<Key>${key}</Key>`).join("");
+    const next =
+      asked.length < pages.length ? `<NextContinuationToken>${asked.length}</NextContinuationToken>` : "";
+    return new Response(`<ListBucketResult>${keys}${next}</ListBucketResult>`);
+  });
+  const names = await openStorage(settings).namesAfter("journal/2027");
+  vi.unstubAllGlobals();
+  expect(names).toEqual(["journal/2027-01-01T000000Z-a", "journal/2027-01-02T000000Z-b"]);
+  expect(asked).toEqual([null, "1", "2"]);
 });
 
 test("the login for backups changes nothing but its own note", async () => {
