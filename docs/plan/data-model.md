@@ -139,7 +139,7 @@ stateDiagram-v2
 
 The email company refuses nothing twice: an address or a text that it does not accept is not tried again. A message that cannot be written waits 5 minutes, so that it does not hold back the others. A day without news gets a row that is `cancelled`, so the worker looks only once.
 
-Notices, such as "somebody claims this home", and test messages use the same table without waiting for the morning. They hold a code and values, and never a sentence. The same news leaves the app once a day at most. Inside the app it becomes unread again each time. A test goes out once a minute at most.
+Notices, such as "somebody claims this home", and test messages use the same table without waiting for the morning. They hold a code and values, and never a sentence. The same news leaves the app once a day at most, by email within a minute, and only when it is still true at that moment: nobody reads that somebody wants to join after that person was let in. Inside the app it becomes unread again each time. A test goes out once a minute at most.
 
 Who gets it: the person in charge. Two days before the date the backup too, if nobody said "Saya urus". Without a person in charge, everybody at home who has not muted it. Somebody who left or muted the home counts as nobody here, so a bill never goes silent because of them.
 

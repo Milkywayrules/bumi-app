@@ -8,6 +8,7 @@ import { errorKind, log } from "../log.ts";
 import { type Mail, MailError, type SendMail } from "../mail.ts";
 import { takeEmail } from "../mail-of-today.ts";
 import { dayIn, timeIn } from "../time.ts";
+import { newsOf, textOfNews } from "./news.ts";
 import { cover, dueFor, stillAtHome } from "./due.ts";
 import { textOf } from "./text.ts";
 
@@ -171,7 +172,7 @@ async function takeInside(
     .from(deliveries)
     .where(
       and(
-        eq(deliveries.kind, "day"),
+        inArray(deliveries.kind, ["day", "notice"]),
         sql`${deliveries.channelId} is not null`,
         or(
           and(inArray(deliveries.status, ["waiting", "retry"]), lte(deliveries.sendAt, sql`now()`)),
@@ -205,9 +206,33 @@ async function takeInside(
   const reader = readers[0];
   if (!reader) return end("cancelled");
 
+  const token = how.tokenFor(reader.personId, channelId);
+  const words = {
+    locale: reader.locale,
+    url: how.publicUrl,
+    // Behind the #, so that it stands in no log. Opening the page ends nothing, because some mail
+    // programs open every link by themselves.
+    stopUrl: `${how.publicUrl}/stop-email#${token}`,
+  };
+  const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
   const today = dayIn(reader.timeZone, how.now());
   let payload = row.payload as Payload | null;
-  if (payload) {
+  if (row.kind === "notice") {
+    const news = await newsOf(client, row.id);
+    if (!news) return end("cancelled");
+    if (!payload) {
+      if (!(await takeEmail(client, "news", how.mailPerDay))) {
+        log("no emails left for news today");
+        // The reminders behind it have a part of their own.
+        await db
+          .update(deliveries)
+          .set({ sendAt: inMinutes(60) })
+          .where(eq(deliveries.id, row.id));
+        return "skipped";
+      }
+      payload = { to: reader.email, ...(await textOfNews(news, words)), stopUrl };
+    }
+  } else if (payload) {
     // These words are from an earlier try and cannot change any more. On another day they would be wrong, and
     // somebody who left a home since then must not read about it. What it said about other homes comes
     // tomorrow, and stands in the app already.
@@ -223,17 +248,7 @@ async function takeInside(
       return "nothing";
     }
     await cover(db, row.id, due);
-    const token = how.tokenFor(reader.personId, channelId);
-    const words = await textOf(due, {
-      locale: reader.locale,
-      today,
-      url: how.publicUrl,
-      // Behind the #, so that it stands in no log. Opening the page ends nothing, because some mail
-      // programs open every link by themselves.
-      stopUrl: `${how.publicUrl}/stop-email#${token}`,
-    });
-    const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
-    payload = { to: reader.email, ...words, stopUrl };
+    payload = { to: reader.email, ...(await textOf(due, { ...words, today })), stopUrl };
   }
   const attempts = row.attempts + 1;
   await db

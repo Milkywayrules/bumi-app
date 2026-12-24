@@ -566,7 +566,8 @@ export const id = {
     remindAt: "Jam pengingat",
     remindAtHelp: "Antara jam 05.00 dan 21.00.",
     email: "Lewat email",
-    emailDetail: "Satu email sehari, hanya kalau ada yang perlu diurus. Dikirim ke {email}.",
+    emailDetail:
+      "Satu pengingat sehari kalau ada yang perlu diurus, dan kabar penting soal rumah. Dikirim ke {email}.",
     look: "Tampilan",
     pictures: "Gambar barang",
     packs: { "3d": "3D", sticker: "Stiker" },
@@ -650,8 +651,8 @@ export const id = {
     again: "Muat ulang",
   },
   stopEmail: {
-    title: "Matikan pengingat lewat email",
-    text: "Pengingat harian tidak akan dikirim ke emailmu lagi. Di aplikasi, semuanya tetap ada.",
+    title: "Matikan email",
+    text: "Pengingat harian dan kabar rumah tidak akan dikirim ke emailmu lagi. Di aplikasi, semuanya tetap ada.",
     stop: "Matikan",
     done: "Sudah dimatikan. Kamu bisa menyalakannya lagi kapan saja di aplikasi.",
     failed: "Belum berhasil. Coba lagi sebentar lagi.",
@@ -676,7 +677,32 @@ export const id = {
         unknown: "tanggal berikutnya belum diisi",
       },
       open: "Sudah beres? Tandai di {name}: {url}",
-      stop: "Tidak mau pengingat lewat email lagi? Matikan di sini: {url}",
+      stop: "Tidak mau email seperti ini lagi? Matikan di sini: {url}",
+    },
+    news: {
+      wants_to_join: {
+        subject: "Ada yang mau ikut masuk ke rumahmu",
+        text: "{person} mau ikut masuk ke {home}. Kalau kamu kenal orangnya, izinkan di aplikasi. Kalau tidak, tolak saja.",
+      },
+      welcome_home: {
+        subject: "Kamu sudah boleh masuk",
+        text: "Kamu sudah tergabung di {home}. Tagihan dan catatannya sekarang bisa kamu lihat juga.",
+      },
+      no_longer_in_home: {
+        subject: "Kamu dikeluarkan dari sebuah rumah",
+        text: "Kamu sudah dikeluarkan dari {home}. Salinan catatannya ada di pengaturan, dan bisa kamu unduh selama 30 hari.",
+      },
+      new_owner: {
+        subject: "Rumahmu punya pemilik baru",
+        text: "{person} sekarang juga pemilik {home}. Pemilik bisa mengatur siapa yang tinggal di sana, dan bisa menutup rumahnya.",
+      },
+      you_are_owner: {
+        subject: "Kamu sekarang pemilik rumah",
+        text: "Kamu sekarang juga pemilik {home}. Kamu bisa mengatur siapa yang tinggal di sana, dan bisa menutup rumahnya.",
+      },
+      somebody: "Seseorang",
+      open: "Lihat di {name}: {url}",
+      stop: "Tidak mau email seperti ini lagi? Matikan di sini, termasuk pengingat harian: {url}",
     },
   },
   errors: {

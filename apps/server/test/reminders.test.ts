@@ -214,7 +214,9 @@ test("somebody who left, muted the home or ended the emails gets none", async ()
   await ok(sari.browser, "PATCH", `/channels/${email.id}`, { on: false });
   expect((await bagas.browser.send("PATCH", `/api/v1/channels/${email.id}`, { on: true })).status).toBe(404);
   await sql(`update app.membership set muted = true where person_id = '${bagas.id}'`);
-  await sql(`update app.membership set left_at = now() where person_id = '${mia.id}'`);
+  await sql(
+    `update app.membership set left_at = now() where person_id = '${mia.id}'; delete from app.delivery where kind = 'notice'`,
+  );
   expect(await at("2027-01-13T01:00:00Z")).toEqual([]);
   expect(await messages(sari.browser)).toHaveLength(1);
   expect([await messages(bagas.browser), await messages(mia.browser)]).toEqual([[], []]);
@@ -362,6 +364,7 @@ test("nothing leaves after somebody left the home, or on another day", async () 
   await planSummaries(worker, new Date(world.clock));
   await sendSummaries(worker, { ...how, sendMail: () => Promise.reject(new MailError(500)) });
   await sql(`update app.membership set left_at = now() where person_id = '${bagas.id}';
+    delete from app.delivery where kind = 'notice';
     update app.delivery set send_at = now()`);
   world.clock = "2027-01-14T00:30:00Z";
   await sendSummaries(worker, how);
@@ -377,6 +380,7 @@ test("somebody who left before the second try gets nothing, and the others do", 
   await planSummaries(worker, new Date(world.clock));
   await sendSummaries(worker, { ...how, sendMail: () => Promise.reject(new MailError(500)) });
   await sql(`update app.membership set left_at = now() where person_id = '${bagas.id}';
+    delete from app.delivery where kind = 'notice';
     update app.delivery set send_at = now()`);
   await sendSummaries(worker, how);
   expect(sent.map(({ to }) => to)).toEqual(["sari@example.com"]);
@@ -603,4 +607,60 @@ test("old messages are cleared away, except about a date that is still open", as
     "2027-01-13",
     "2025-01-02",
   ]);
+});
+
+test("news about a home comes by email at once, when it is still true", async () => {
+  const { at, person, sql } = await newWorld();
+  const [sari, john] = [await person("sari"), await person("john")];
+  await ok(sari.browser, "PATCH", "/me", { name: "Sari" });
+  await ok(john.browser, "PATCH", "/me", { locale: "en", name: "John evil.example" });
+  const path = await home(sari.browser, "Rumah Sari");
+  const night = "2027-01-13T18:00:00Z";
+  const invite = async () => {
+    const { token } = await ok(sari.browser, "POST", `${path}/invitations`);
+    await ok(john.browser, "POST", "/invitations/accept", { token });
+  };
+  await invite();
+  expect(await at(night)).toEqual([
+    {
+      to: "sari@example.com",
+      subject: "Ada yang mau ikut masuk ke rumahmu",
+      text: "John evil. example mau ikut masuk ke Rumah Sari. Kalau kamu kenal orangnya, izinkan di aplikasi. Kalau tidak, tolak saja.",
+    },
+  ]);
+  const member = `${path}/members/${john.id}`;
+  await ok(sari.browser, "POST", `${member}/approve`);
+  expect(await at(night)).toMatchObject([{ to: "john@example.com", subject: "You are in" }]);
+  await sql("update auth.session set fresh_until = now() + interval '1 hour'");
+  await ok(sari.browser, "PATCH", member, { role: "owner" });
+  expect(await at(night)).toMatchObject([{ to: "john@example.com", subject: "You are now an owner" }]);
+  await ok(john.browser, "POST", `${member}/leave`);
+
+  // Asked and let in before the email left: only the second one is still news.
+  await sql("delete from app.delivery");
+  await invite();
+  await ok(sari.browser, "POST", `${member}/approve`);
+  expect(await at(night)).toMatchObject([{ to: "john@example.com", subject: "You are in" }]);
+  await ok(sari.browser, "POST", `${member}/leave`);
+  const [gone] = await at(night);
+  expect(gone?.text).toContain("You were removed from Rumah Sari.");
+});
+
+test("when the emails for news are used up, reminders still leave and the news waits", async () => {
+  const { person, how, worker, sent, world, join, sql } = await newWorld(10);
+  const [sari, bagas] = [await person("sari"), await person("bagas")];
+  const path = await home(sari.browser);
+  await sql("delete from app.rate_limit where key like 'mail%'");
+  const news = (code: string) =>
+    sql(`select app.notify('${sari.id}', '{"code": "${code}", "home": "${path.split("/")[2]}"}')`);
+  await news("welcome_home");
+  for (let i = 0; i < 2; i++) expect(await takeEmail(worker, "news", 10)).toBe(true);
+  await join(path, bagas.id);
+  await bill(sari.browser, path, "Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  await sendSummaries(worker, how);
+  expect(sent.splice(0).map(({ subject }) => subject)).toEqual(Array(2).fill("1 hal perlu kamu urus"));
+  await sql("delete from app.rate_limit where key like 'mail%'; update app.delivery set send_at = now()");
+  await sendSummaries(worker, how);
+  expect(sent.map(({ subject }) => subject)).toEqual(["Kamu sudah boleh masuk"]);
 });

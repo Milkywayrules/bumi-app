@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
 
 /**
- * Whether the messages of the day leave as they should. A few minutes late is normal. The age counts and
+ * Whether the emails with reminders and news leave as they should. A few minutes late is normal. The age counts and
  * not `send_at`, which moves with every new try. One address that is refused is no reason for an alarm,
  * but when no email leaves at all, the mistake is ours.
  */
@@ -9,7 +9,7 @@ export async function messagesLeft(pool: Pool): Promise<boolean> {
   const { rows } = await pool.query<{ late: boolean }>(`
     with recent as (
       select status, error_code, uuid_extract_timestamp(id) as made from app.delivery
-      where channel_id is not null and kind = 'day' and send_at > now() - interval '3 days'
+      where channel_id is not null and kind in ('day', 'notice') and send_at > now() - interval '3 days'
     )
     select exists (
         select from recent
