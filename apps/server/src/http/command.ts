@@ -62,7 +62,9 @@ export function commands(app: App, whoAsks: WhoAsks) {
       ...(params || search || body ? (["invalid"] as const) : []),
       ...(findPerson ? (["sign_in_needed"] as const) : []),
       ...(method === "get" ? [] : (["wrong_origin"] as const)),
+      ...(body ? (["wrong_type", "too_large"] as const) : []),
       ...refuses,
+      "broken",
     ];
     app.openAPIRegistry.registerPath({
       method,

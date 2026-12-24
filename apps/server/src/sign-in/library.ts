@@ -49,10 +49,17 @@ const openSession = createAuthEndpoint.serverOnly(
   async (ctx) => {
     const { internalAdapter } = ctx.context;
     const { email, browser } = ctx.body;
-    const known = await internalAdapter.findUserByEmail(email);
+    const find = async () => (await internalAdapter.findUserByEmail(email))?.user;
+    const create = () =>
+      internalAdapter.createUser({ email, name: "", emailVerified: true }, { method: "email-otp" });
     const user =
-      known?.user ??
-      (await internalAdapter.createUser({ email, name: "", emailVerified: true }, { method: "email-otp" }));
+      (await find()) ??
+      (await create().catch(async (error: unknown) => {
+        // The same person was faster in another browser.
+        const other = await find();
+        if (!other) throw error;
+        return other;
+      }));
     const session = await internalAdapter.createSession(user.id, false, {
       userAgent: browser,
       ipAddress: "",

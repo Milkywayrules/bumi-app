@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { signOfLife } from "./alarm.ts";
+import { openBackground } from "./background.ts";
 import { openPool } from "./db/pool.ts";
 import { createApp } from "./http/app.ts";
 import { log } from "./log.ts";
@@ -17,6 +18,7 @@ await start("server", async () => {
   const web = openPool(settings.DATABASE_WEB_URL, "web");
   const auth = openPool(settings.DATABASE_AUTH_URL, "auth");
   const { PUBLIC_URL: publicUrl, AUTH_SECRET: secret, SIGN_UP_EMAILS: mayJoin = ["*"] } = settings;
+  const { inBackground, finished } = openBackground();
   const app = createApp({
     version: settings.APP_VERSION,
     isReady: readyCheck(web),
@@ -27,6 +29,7 @@ await start("server", async () => {
     seal: sealWith(secret),
     sendMail: openMail(settings),
     mailPerDay: settings.MAIL_PER_DAY,
+    inBackground,
     mayJoin: (email) => mayJoin[0] === "*" || mayJoin.includes(email),
     secure: publicUrl.startsWith("https:"),
     ipHeader: settings.TRUSTED_IP_HEADER,
@@ -41,6 +44,7 @@ await start("server", async () => {
     // Not waiting for the site check, because the server is killed after a few seconds.
     void stopWatching();
     await new Promise((resolve) => server.close(resolve));
+    await finished();
     await Promise.all([web.end(), auth.end()]);
   };
 });

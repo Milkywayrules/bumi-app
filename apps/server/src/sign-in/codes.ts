@@ -6,17 +6,20 @@ import type { Seal } from "./seal.ts";
 const mostTries = 3;
 const bytes = (seal: string) => Buffer.from(seal, "hex");
 
-/** Makes a code for one browser. The older code of that browser ends. */
+/** Makes a code for one browser. */
 export async function newCode(pool: Pool, seal: Seal, email: string, browser: string): Promise<string> {
   const code = String(randomInt(1_000_000)).padStart(6, "0");
-  await pool.query(
-    `insert into auth.code as c (browser, email, code) values ($1, $2, $3)
-     on conflict (browser) do update set email = excluded.email, code = excluded.code, tries = 0,
-       expires_at = excluded.expires_at`,
-    [bytes(seal("browser", browser)), email, bytes(seal("code", browser, email, code))],
-  );
+  await pool.query(`insert into auth.code (browser, email, code) values ($1, $2, $3)`, [
+    bytes(seal("browser", browser)),
+    email,
+    bytes(seal("code", browser, email, code)),
+  ]);
   return code;
 }
+
+/** Ends the code that a browser got before. */
+export const forgetCode = (pool: Pool, seal: Seal, browser: string) =>
+  pool.query("delete from auth.code where browser = $1", [bytes(seal("browser", browser))]);
 
 export const newBrowser = () => randomBytes(32).toString("base64url");
 

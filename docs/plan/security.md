@@ -41,8 +41,8 @@ What a caller must not choose is filled in by the database: who added or decided
 - A code of 6 digits, stored as a hash, valid for 10 minutes and 3 tries, only in the browser that asked for it.
 - The answer is the same whether the address has an account or not.
 - A stranger who asks for a code to the same address gets another code for another browser. They cannot use up the tries of the real one or replace it.
-- Codes have limits: 5 in 15 minutes for an address together with its network, 60 an hour for a network, 30 a day for an address, and `MAIL_PER_DAY` for the whole app. The limit of the address holds also when somebody makes up networks. The price is that a stranger with several networks can stop new codes for one address for a day. Whoever is signed in stays signed in. Counted in PostgreSQL under an HMAC, not a plain hash.
-- Until public sign-up, only the addresses in `SIGN_UP_EMAILS` can make an account. For others the answer is the same, and no email leaves.
+- Codes have limits: 60 an hour for a network, 5 in 15 minutes and 10 a day for an address together with its network, 30 a day for an address, and `MAIL_PER_DAY` for the whole app. The limit of the address holds also when somebody makes up networks. The price is that a stranger with several networks can stop new codes for one address for a day. Whoever is signed in stays signed in. Counted in PostgreSQL under an HMAC, not a plain hash.
+- Until public sign-up, only the addresses in `SIGN_UP_EMAILS` can make an account. For others the answer is the same, no email leaves, and a lucky guess counts as a wrong code.
 - Session cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, new after sign-in, 30 days. A list of devices, with "keluar dari semua".
 - A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, an AI connection that can edit, and deletion requests with more than 10 items.
 - The secret of an invitation stands after `#` in the link, so it reaches no log.
@@ -123,3 +123,4 @@ Before stage 5. The product team also made this a condition.
 - [ ] Signed data agreements with the hosting, email and storage companies
 - [ ] A security review of the whole app by someone who did not build it
 - [ ] Limits for new accounts, and a contact address for abuse and security
+- [ ] An alarm for many wrong codes in the whole app, a limit of codes for an address over a month, and a part of the daily email kept for people who have an account

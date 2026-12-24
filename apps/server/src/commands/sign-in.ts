@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { askCode, brand, device, id, type Locale, signIn } from "@app/contract";
 import { loadMessages } from "@app/messages";
+import { isAPIError } from "better-auth/api";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Context } from "hono";
 import type { Pool } from "pg";
@@ -10,9 +11,10 @@ import { asPerson } from "../db/as-person.ts";
 import { people } from "../db/tables.ts";
 import type { commands, Env, Person, WhoAsks } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
-import { errorKind, log } from "../log.ts";
+import type { InBackground } from "../background.ts";
+import { log } from "../log.ts";
 import type { SendMail } from "../mail.ts";
-import { newBrowser, newCode, useCode } from "../sign-in/codes.ts";
+import { forgetCode, newBrowser, newCode, useCode } from "../sign-in/codes.ts";
 import type { Library } from "../sign-in/library.ts";
 import { limitCodes, mailLeft, networkOf } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
@@ -25,6 +27,7 @@ export type SignInNeeds = {
   seal: Seal;
   sendMail: SendMail;
   mailPerDay: number;
+  inBackground: InBackground;
   /** Who may make an account. Somebody who has one can always sign in. */
   mayJoin: (email: string) => boolean;
   /** Whether the browser reaches us over HTTPS, as everywhere except on a computer of the crew. */
@@ -36,10 +39,15 @@ export type SignInNeeds = {
 export const personOf =
   (library: Library): WhoAsks =>
   async (c) => {
-    const { headers, response } = await library.api.getSession({
-      headers: c.req.raw.headers,
-      returnHeaders: true,
-    });
+    const session = await library.api
+      .getSession({ headers: c.req.raw.headers, returnHeaders: true })
+      .catch((error: unknown) => {
+        // Somebody signed out while the session got its new end.
+        if (isAPIError(error) && error.status === "UNAUTHORIZED") return null;
+        throw error;
+      });
+    if (!session) return null;
+    const { headers, response } = session;
     sendCookies(c, headers);
     return response && { id: response.user.id, email: response.user.email, sessionId: response.session.id };
   };
@@ -50,7 +58,7 @@ function sendCookies(c: Context<Env>, headers: Headers) {
 
 export function signInCommands(
   { forAnyone, forPerson }: ReturnType<typeof commands>,
-  { auth, web, library, seal, sendMail, mailPerDay, mayJoin, secure, ipHeader }: SignInNeeds,
+  { auth, web, library, seal, sendMail, mailPerDay, inBackground, mayJoin, secure, ipHeader }: SignInNeeds,
 ) {
   const whoAsks = personOf(library);
   const cookie = secure ? "__Host-asked-code" : "asked-code";
@@ -62,18 +70,25 @@ export function signInCommands(
     { method: "post", path: "/api/v1/sign-in/code", name: "askCode", body: askCode, refuses: ["too_many"] },
     async ({ body: { email, locale }, c }) => {
       await limitCodes(auth, seal, email, networkOf(c.req.header(ipHeader)));
+      const before = getCookie(c, cookie);
+      if (before) await forgetCode(auth, seal, before);
       const browser = newBrowser();
       const code = await newCode(auth, seal, email, browser);
       setCookie(c, cookie, browser, { ...attributes, maxAge: 10 * 60 });
       // Nobody waits for it, because a longer wait would show that we know the address.
-      void sendCode(email, code, locale).catch((error: unknown) => log("code not sent", errorKind(error)));
+      inBackground("send a code", sendCode(email, code, locale));
     },
   );
 
+  async function mayEnter(email: string): Promise<boolean> {
+    if (mayJoin(email)) return true;
+    const { rowCount } = await auth.query('select from auth."user" where email = $1', [email]);
+    return rowCount === 1;
+  }
+
   async function sendCode(email: string, code: string, locale: Locale) {
-    if (!mayJoin(email)) {
-      const { rowCount } = await auth.query('select from auth."user" where email = $1', [email]);
-      if (!rowCount) return log("code not sent", { why: "this address has no account and may not make one" });
+    if (!(await mayEnter(email))) {
+      return log("code not sent", { why: "this address has no account and may not make one" });
     }
     if (!(await mailLeft(auth, seal, mailPerDay))) {
       return log("code not sent", { why: "no emails left for today" });
@@ -95,6 +110,8 @@ export function signInCommands(
       const browser = getCookie(c, cookie);
       if (!browser) throw new Refusal("gone");
       const email = await useCode(auth, seal, browser, code);
+      // Somebody can guess a code that we never sent. The answer does not say that the guess was right.
+      if (!(await mayEnter(email))) throw new Refusal("wrong_code");
       const before = await whoAsks(c);
       const { headers, response } = await library.api.openSession({
         body: { email, browser: (c.req.header("User-Agent") ?? "").slice(0, 300) },

@@ -12,7 +12,7 @@ const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 afterEach(() => void (lines.length = 0));
 
-const { app, mails, auth, adminUrl, urls, newBrowser } = await newApp();
+const { app, seal, mails, finished, auth, adminUrl, urls, newBrowser } = await newApp();
 const other = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(6, "0");
 const signInWith = (browser: ReturnType<typeof newBrowser>, code: string) =>
   browser.send("POST", "/api/v1/sign-in", { code });
@@ -47,9 +47,35 @@ test("a code by email signs a person in, and the second time it is the same pers
 test("the email is in the language of the page, and names the code twice", async () => {
   const browser = newBrowser();
   await browser.send("POST", "/api/v1/sign-in/code", { email: "en@example.com", locale: "en" });
-  await expect
-    .poll(() => mails.find(({ to }) => to === "en@example.com")?.subject)
-    .toMatch(/^\d{6} is your code/);
+  await finished();
+  const mail = mails.find(({ to }) => to === "en@example.com")!;
+  const code = /\d{6}/.exec(mail.subject)![0];
+  expect(mail.subject).toMatch(/is your code/);
+  expect(mail.text).toContain(`Your code: ${code}`);
+});
+
+test("asking again ends the code before", async () => {
+  const browser = newBrowser();
+  await browser.askCode("lagi@example.com");
+  const old = new Map(browser.cookies);
+  const code = await browser.codeFor("lagi@example.com");
+  await browser.askCode("lagi@example.com");
+  browser.cookies = old;
+  expect((await signInWith(browser, code)).body.code).toBe("gone");
+});
+
+test("two browsers that sign in first at the same moment become one person", async () => {
+  const all = Array.from({ length: 8 }, newBrowser);
+  const codes: string[] = [];
+  for (const [i, browser] of all.entries()) {
+    browser.network = `203.0.113.${i}`;
+    await browser.askCode("kembar@example.com");
+    codes.push(await browser.codeFor("kembar@example.com"));
+  }
+  const answers = await Promise.all(all.map((browser, i) => signInWith(browser, codes[i]!)));
+  expect(answers.map(({ status }) => status)).toEqual(all.map(() => 204));
+  const people = await Promise.all(all.map(async (b) => (await b.send("GET", "/api/v1/me")).body.id));
+  expect(new Set(people).size).toBe(1);
 });
 
 test("a code works once, for three tries, and only in the browser that asked", async () => {
@@ -118,6 +144,13 @@ test("a stranger is stopped, and the person whose address it is can still sign i
     params: { seconds: expect.any(Number) },
   });
   expect(Number(stopped.headers.get("retry-after"))).toBeGreaterThan(0);
+  // Also with patience: a quarter of an hour later, again and again.
+  for (let round = 0; round < 6; round++) {
+    const key = seal("code for address and network", "putu@example.com", stranger.network);
+    await query(adminUrl, `delete from app.rate_limit where key = '${key}'`);
+    for (let i = 0; i < 5; i++) statuses.push((await stranger.askCode("putu@example.com")).status);
+  }
+  expect(statuses.filter((status) => status === 204).length).toBeLessThanOrEqual(10);
   const putu = newBrowser();
   putu.network = "192.0.2.7";
   expect((await putu.askCode("putu@example.com")).status).toBe(204);
@@ -143,6 +176,14 @@ test("an address without an account gets the same answer, but no email when sign
   expect([...unknown.headers.keys()]).toEqual([...known.headers.keys()]);
   await expect.poll(() => lines.join("")).toContain("no account");
   expect(closed.mails.map(({ to }) => to)).toEqual(["sari@example.com"]);
+  // A lucky guess: the code that was never sent, made here as the server makes it.
+  const [cookie] = [...stranger.cookies.values()];
+  await closed.auth.query("update auth.code set code = $1 where email = 'x@example.com'", [
+    Buffer.from(closed.seal("code", cookie!, "x@example.com", "000000"), "hex"),
+  ]);
+  expect((await signInWith(stranger, "000000")).body.code).toBe("wrong_code");
+  const { rowCount } = await closed.auth.query('select from auth."user"');
+  expect(rowCount).toBe(1);
 });
 
 test("no email leaves after the last one of the day", async () => {
@@ -292,8 +333,8 @@ test("the web login cannot read who is signed in, and the worker only what it ne
 });
 
 test("an IPv6 home counts as one network", () => {
-  expect(networkOf("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2");
-  expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0");
+  expect(networkOf("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1");
+  expect(networkOf("2001:db8::1")).toBe("2001:db8:0");
   expect(networkOf("::ffff:192.0.2.1")).toBe("192.0.2.1");
   expect(networkOf(undefined)).toBe("unknown");
 });

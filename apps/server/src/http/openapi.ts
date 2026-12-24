@@ -21,6 +21,7 @@ export function openapiText(): string {
     seal: () => "",
     sendMail: async () => {},
     mailPerDay: 0,
+    inBackground: () => {},
     mayJoin: () => false,
     secure: true,
     ipHeader: "",
