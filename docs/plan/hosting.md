@@ -1,12 +1,12 @@
 # Hosting
 
-Two environments, `staging` and `production`, set by `APP_ENV`. Same images, separate domain, database, buckets, keys and bot. Nothing depends on Coolify, which runs them for us.
+Two environments, `staging` and `production`, set by `APP_ENV`. A third value, `local`, is for tests and computers of the crew, and never for a deployment. Same images, separate domain, database, buckets, keys and bot. Nothing depends on Coolify, which runs them for us.
 
 | Part | Address | Can reach the database as |
 | --- | --- | --- |
 | `web` | `https://<domain>` | |
 | `server` | `/api`, `/mcp`, `/telegram`, `/.well-known` | `app_web`, `app_ai`, `app_auth` |
-| `worker` | None | `app_worker`. The administrator only while it updates the tables |
+| `worker` | None | `app_worker`. As the administrator while it starts, to make the logins and update the tables |
 | `ops` | None | `app_backup` |
 
 Three images: `web`, `server` (also starts the worker) and `ops`, which has PostgreSQL's own tools. Paths are passed on as they are, without cutting the prefix.
@@ -30,13 +30,13 @@ flowchart LR
 | --- | --- |
 | `APP_ENV`, `PUBLIC_URL` | all |
 | `DATABASE_WEB_URL`, `DATABASE_AI_URL`, `DATABASE_AUTH_URL` | server |
-| `DATABASE_WORKER_URL`, `DATABASE_ADMIN_URL` | worker |
+| `DATABASE_ADMIN_URL`, `DATABASE_WORKER_URL`, and the four other database settings | worker. It makes the logins and gives each the password from its address |
 | `DATABASE_BACKUP_URL`, `BACKUP_KEY`, `BACKUP_S3_…` | ops |
 | `AUTH_SECRET`, `TRUSTED_IP_HEADER` | server |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | server, worker |
 | `MAIL_FROM`, `MAIL_PER_DAY`, and `RESEND_API_KEY` or `SMTP_URL` | server, worker |
 | `TELEGRAM_BOT_TOKEN` | server, worker |
-| `HEALTHCHECKS_PING_KEY` | server, worker, ops |
+| `HEALTHCHECKS_PING_KEY`, one project for each environment | server, worker, ops |
 
 Each part stops at once with a clear message when a setting is missing or wrong. A part without a key for a channel hides that channel. The keys for browser push are made by the worker and stored in the database.
 
@@ -62,4 +62,4 @@ An outside service expects a sign of life and writes to the owner when it stays 
 | `mail` | hour | More than 70% of today's email is used, or many bounces |
 | `backup` | hour | No fresh copy, or the restore test failed |
 
-Only the name of the sign leaves our server.
+Only the name of the sign leaves our server. The alarm service makes a new sign by itself, but then waits a whole day before it writes. So set the time from this table by hand, once for each environment.

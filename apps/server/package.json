@@ -1,0 +1,22 @@
+{
+  "name": "@app/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "node src/api.ts",
+    "worker": "node src/worker.ts",
+    "openapi": "node src/http/openapi.ts"
+  },
+  "dependencies": {
+    "@app/contract": "workspace:*",
+    "@hono/node-server": "catalog:",
+    "@hono/zod-openapi": "catalog:",
+    "hono": "catalog:",
+    "pg": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/pg": "catalog:"
+  }
+}

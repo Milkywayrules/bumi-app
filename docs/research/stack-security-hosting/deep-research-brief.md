@@ -43,7 +43,7 @@ Not legal advice. The regulation leaves out people who handle data for their own
 | Test | Result |
 | --- | --- |
 | Dates on Node 26: 31st, 29 February, three Indonesian time zones | As expected |
-| The tables in [schema.sql](../../plan/schema.sql) on PostgreSQL 18 | 132 checks pass |
+| The tables in [the first migration](../../../apps/server/src/db/migrations/0001_first.sql) on PostgreSQL 18 | 132 checks pass |
 | Two reviewers who had not seen our reasoning attacked it, in several rounds | More than 60 findings. The worst: a member could revive a cancelled claim and take over a home, a list of erasures was lost with the database it was in, and the query library could not add a row. All are fixed or answered in the plan |
 | Three workers, 3,000 messages, one worker killed | 2,984 sent, none twice, 16 marked as unknown |
 | Permission, household choice, call, renewing, switching off, call refused, with better-auth 1.7.32 and a made-up AI app | As expected, for the new and the previous MCP version |

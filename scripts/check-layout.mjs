@@ -1,5 +1,5 @@
-// Two rules of docs/plan/README.md that no linter knows:
-// which part may import which, and that the product name stands in one file only.
+// Three rules of docs/plan that no linter knows: which part may import which, that the
+// product name stands in one file only, and that no SQL is put together from text.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
@@ -21,6 +21,37 @@ const holds = (text, name) =>
   text.includes(name) ||
   text.includes(name.toUpperCase()) ||
   new RegExp(`(?<![a-z])${name.toLowerCase()}`).test(text);
+
+// The only SQL that comes from somewhere else: our own files, and what format() of PostgreSQL made.
+const knownSql = {
+  "apps/server/src/db/migrate.ts": ["sql"],
+  "apps/server/src/db/roles.ts": ["rows[0]!.statement"],
+};
+
+/** The lines where `.query(` or `.execute(` gets anything but one plain text, or `sql.raw` is used. */
+function builtSql(path, text) {
+  const starts = [];
+  for (const call of text.matchAll(/\.(?:query|execute)\b/g)) {
+    let at = call.index + call[0].length;
+    at += /^(?:\s|!|\?\.)*/.exec(text.slice(at, at + 50))[0].length;
+    if (text[at] === "<") {
+      let depth = 0;
+      do {
+        const arrow = text[at] === ">" && text[at - 1] === "=";
+        if (!arrow) depth += { "<": 1, ">": -1 }[text[at]] ?? 0;
+      } while (++at < text.length && depth > 0);
+    }
+    // Without a call right here, the function could be handed on and called where nobody looks.
+    const rest = text[at] === "(" ? text.slice(at + 1) : "";
+    const plain = /^\s*(?:"[^"\n]*"|'[^'\n]*'|sql`[^`]*`|`(?:[^`$]|\$(?!\{))*`)?\s*[,)]/.test(rest);
+    const known = knownSql[path]?.some((name) => rest.startsWith(`${name})`));
+    if (!plain && !known) starts.push(call.index);
+  }
+  const hidden =
+    /\bsql\s*\??\.\s*raw\b|\[\s*["'`](?:query|execute|raw)["'`]\s*\]|\{[^{}]{0,200}\b(?:query|execute)\b[^{}]{0,200}\}\s*=[^=]/g;
+  for (const { index } of text.matchAll(hidden)) starts.push(index);
+  return starts.map((start) => text.slice(0, start).split("\n").length);
+}
 
 /** @param {{ path: string, text: string }[]} files  @param {string} name */
 export function problems(files, name) {
@@ -55,10 +86,16 @@ export function problems(files, name) {
       }
     }
     if (!/\.(m|c)?[jt]sx?$|\.css$/.test(path)) continue;
+    if (path.startsWith("apps/server/src/")) {
+      for (const line of builtSql(path, text)) {
+        found.push(`${path}:${line} runs SQL that is not one plain text. Write it there and use parameters`);
+      }
+    }
     // Also `import type`, `export … from`, `import("…")`, `import.meta.glob("…")`, and @import in CSS.
-    for (const [, from] of text.matchAll(
-      /(?:\bfrom|\bimport|\brequire|\bglob|@import|@source)\s*(?:<[^>]*>)?\s*(?:url\(|\()?\s*\[?\s*(?:\/\*.*?\*\/)?\s*["'`]?([^"'`()\s;]+)["'`)]/g,
+    for (const [, , quoted, bare] of text.matchAll(
+      /(?:\bfrom|\bimport|\brequire|\bglob|@import|@source)\s*(?:<[^<>]{0,200}>\s*)?(?:(?:url\(|\()\s*)?(?:\[\s*)?(?:\/\*.{0,200}?\*\/\s*)?(?:(["'`])(.+?)\1|([^"'`()\s;]{1,300})\))/g,
     )) {
+      const from = quoted ?? bare;
       const target = from.startsWith(".")
         ? partOf(normalize(join(dirname(path), from)).replaceAll("\\", "/"))
         : byPackage.get(from.split("/").slice(0, 2).join("/"));

@@ -1,6 +1,5 @@
--- Checks the walls in schema.sql with a made-up household. Any surprise stops the run.
--- psql -v ON_ERROR_STOP=1 -f schema.sql -f schema.test.sql, on an empty PostgreSQL 18.
-\set QUIET on
+-- Checks the walls in src/db/migrations with a made-up household. Any surprise stops the run.
+-- walls.test.ts runs it, and it leaves nothing behind.
 begin;
 create schema test;
 grant usage on schema test to public;
@@ -327,4 +326,3 @@ select test.equal('every table has walls', (select string_agg(relname, ',') from
 select test.equal('no open function looks past the walls', (select string_agg(proname, ',') from pg_proc
   where pronamespace = 'app'::regnamespace and prosecdef and has_function_privilege('public', oid, 'execute')), null);
 rollback;
-\echo all checks passed
