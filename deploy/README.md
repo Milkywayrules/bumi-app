@@ -82,14 +82,14 @@ Try this on staging first. Stored copies are named after their time, such as `ho
 
 5. Beside the copy lies `/tmp/backup.sql`. It erases again what was erased since then, keeps away who left, and ends all sessions, AI connections and open invitations. The fetch says how much of each it repeats:
 
-   - `unread` is more than 0: something is missing, or somebody planted a file. The log above names it. A name that no log of `bumi-ops` can explain can be ignored.
+   - `unread` is more than 0: something is missing, or somebody planted a file. The log above names each. `bumi-ops` logs `journal stored` with the name of every part that is ours. Ignore a name only when its logs reach back to that time and do not have it.
    - `erased` is far more than people could have thrown away: stop, because somebody can have broken in. Then leave the lines with `'-infinity'` out.
 
    ```bash
    psql --set ON_ERROR_STOP=1 --host <host> --username <administrator> --password --dbname <new name> --file /tmp/backup.sql
    ```
 
-   At the end it lists homes that have no owner now, because the new one was named after this copy. Give each its oldest member as owner: `update app.membership set role = 'owner' where household_id = '…' and person_id = '…';`
+   At the end it lists homes that have no owner now, because the new one was named after this copy. Give each the oldest member who still lives there as owner: `update app.membership set role = 'owner' where household_id = '…' and person_id = '…' and approved_at is not null and left_at is null;`
 
    Then remove both files, also when a step failed: `rm /tmp/backup /tmp/backup.sql`
 

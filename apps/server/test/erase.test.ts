@@ -183,7 +183,10 @@ test("a restored backup learns again what was erased, who left and what ended", 
     adminUrl,
     `update app.schedule set assignee_id = '${gone}', backup_id = '${back}' where thing_id = '${thing.id}';
      update app.occurrence set claimed_by = '${gone}' where household_id = '${home.id}' and status = 'open';
-     update app.household set successor_id = '${gone}' where id = '${home.id}'`,
+     update app.household set successor_id = '${gone}' where id = '${home.id}';
+     insert into app.channel (person_id, kind, external_id) values ('${back}', 'push', 'browser');
+     select app.notify('${back}', '{"code":"no_longer_in_home"}');
+     insert into app.telegram_link (token_hash, person_id) values ('\\x00', '${back}')`,
   );
   await send("POST", "/invitations");
   stored.clear();
@@ -223,6 +226,12 @@ test("a restored backup learns again what was erased, who left and what ended", 
   expect(await count("schedule", `backup_id = '${back}'`)).toBe(1);
   expect(await count("occurrence", `claimed_by = '${gone}'`)).toBe(0);
   expect(await count("household", `successor_id = '${gone}'`)).toBe(0);
+  expect(await count("channel", "kind <> 'email'")).toBe(0);
+  expect(await count("telegram_link")).toBe(0);
+  // A row that points at nothing would make every later backup useless.
+  expect(await count("delivery d", "not exists (select from app.channel c where c.id = d.channel_id)")).toBe(
+    await count("delivery", "channel_id is null"),
+  );
   expect(await count("invitation", "revoked_at is null")).toBe(0);
   expect(Number((await ask("select count(*) from auth.session"))[0]!["count"])).toBe(0);
   expect([await count("event"), await count("journal")]).toEqual([events, written]);

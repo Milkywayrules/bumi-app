@@ -53,6 +53,7 @@ export async function copyJournal(
     await seal(Readable.from([Buffer.from(said)]), sealed, Buffer.from(settings.BACKUP_KEY, "hex"), name);
     await storage.put(name, sealed);
     await db.query("update app.journal set copied_at = now() where id = any($1)", [rows.map(({ id }) => id)]);
+    log("journal stored", { name, rows: rows.length });
   } finally {
     await db.end();
     await rm(work, { recursive: true, force: true });
@@ -95,7 +96,10 @@ export async function writeRepeat(
           // It becomes part of a command, so nothing passes that is not an id.
           const known = row.safeParse(part);
           if (known.success) rows.push(known.data);
-          else unread++;
+          else {
+            unread++;
+            log("a line of the journal makes no sense", { name });
+          }
         }
       } catch (error) {
         // Somebody can have planted it. The others still count.
@@ -142,6 +146,8 @@ update app.invitation set revoked_at = now() where accepted_by is null and revok
 update app.ownership_claim set status = 'cancelled', decided_at = now() where status = 'waiting';
 update app.household h set successor_id = null from app.membership m
   where m.household_id = h.id and m.person_id = h.successor_id and m.left_at is not null;
+-- What hangs on these has to go along, and that is the work of triggers.
+set local session_replication_role = origin;
 delete from app.channel where kind <> 'email';
 delete from app.telegram_link;
 delete from auth.session;
