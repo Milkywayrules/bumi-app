@@ -68,7 +68,7 @@ function sees(text) {
     const shown = el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     if (block) all += " ";
     for (const node of el.childNodes) {
-      if (node.nodeType === 3 && shown) all += node.data;
+      if (node.nodeType === 3 && shown && !(el.tagName === "DETAILS" && !el.open)) all += node.data;
       if (node.nodeType === 1) collect(node);
     }
     if (block || el.tagName === "BR") all += " ";
@@ -98,13 +98,13 @@ async function walk(target, steps, metrics) {
         if (!el) return "nothing with this text can be seen";
         if (el.matches(":disabled") || el.closest("[aria-disabled=true]")) return "it is disabled";
         let top;
-        const free = () => {
+        const free = (strict) => {
           const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
           top = document.elementFromPoint(x, y);
-          return top && (el.contains(top) || top.contains(el) || [...(el.labels || [])].some((l) => l.contains(top))) && { x, y };
+          return top && (el.contains(top) || (!strict && top.contains(el)) || [...(el.labels || [])].some((l) => l.contains(top))) && { x, y };
         };
         // Scroll only when needed, because some menus close when the page moves.
-        const now = free();
+        const now = free(true);
         if (now) return now;
         el.scrollIntoView({ block: "center", behavior: "instant" });
         return free() || "it is covered by: " + (top?.innerText || top?.tagName || "the edge").trim().slice(0, 40);
@@ -132,8 +132,8 @@ async function walk(target, steps, metrics) {
         // A field may format what is typed, such as 50.000 for 50000.
         const now = await page.run(`(() => { const el = window.flowField; if (!el) return ""; return el.matches("select") ? el.selectedOptions[0]?.text.trim() + " " + el.value : el.value; })()`);
         // Only grouping may be added: 12.50 that turns into 1250 is a wrong amount.
-        const ungrouped = now.replace(/(?<=\d)[.,\s](?=(\d{3})+(?!\d))/g, "");
-        const holds = [now, ungrouped, now.replace(/[\s()-]/g, "")].some((text) => text.toLowerCase().includes(value.toLowerCase()));
+        const amount = (s) => s.toLowerCase().replace(/(?<=\d)[.,\s](?=(\d{3})+(?!\d))/g, "").replace(/(?<=\d),(?=\d)/g, ".");
+        const holds = now.toLowerCase().includes(value.toLowerCase()) || amount(now).includes(amount(value)) || now.replace(/[\s()-]/g, "").includes(value);
         if (value ? !holds : now) throw new Error(`the field now holds "${now}"`);
       }
       if (verb === "see" && !(await until(() => visible(rest)))) throw new Error("this text is not visible");

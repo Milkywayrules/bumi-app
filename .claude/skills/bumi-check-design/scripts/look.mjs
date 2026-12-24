@@ -82,7 +82,7 @@ function measure() {
     let across = true, down = true;
     for (let p = el; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p), b = box(p);
-      if (b.width <= 2 || b.height <= 2) return false;
+      if (s.display !== "contents" && (b.width <= 2 || b.height <= 2)) return false;
       // What can be scrolled into view is not cut off.
       if (/auto|scroll/.test(s.overflowX)) across = false;
       if (/auto|scroll/.test(s.overflowY)) down = false;
