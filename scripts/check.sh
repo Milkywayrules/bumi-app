@@ -80,8 +80,11 @@ for name in sorted(os.listdir(skills)) if os.path.isdir(skills) else []:
     if not os.path.isdir(folder):
         continue
     path = os.path.join(folder, "SKILL.md")
-    if not name.startswith("bumi-"):
-        errors.append(f"{folder} must start with bumi-")
+    copied = os.path.isfile(os.path.join(folder, "LICENSE"))
+    if not name.startswith("bumi-") and not copied:
+        errors.append(f"{folder} must start with bumi-, or hold the LICENSE of the skill it was copied from")
+    if copied and f"skills/{name}/" not in open("docs/skills.md", encoding="utf-8").read():
+        errors.append(f"{folder} is copied, so docs/skills.md must say where it comes from")
     if not os.path.isfile(path):
         errors.append(f"{folder} has no SKILL.md")
         continue
@@ -168,8 +171,9 @@ python3 scripts/board.py --self-test || failed=1
 if command -v node >/dev/null; then
   node scripts/build-crew.mjs --check || failed=1
   node --test scripts/build-crew.test.mjs >/dev/null || fail "the tests of build-crew.mjs fail. Run: node --test scripts/build-crew.test.mjs"
+  node --test .claude/skills/bumi-check-design/scripts/look.test.mjs >/dev/null || fail "the tests of look.mjs fail. Run: node --test .claude/skills/bumi-check-design/scripts/look.test.mjs"
 else
-  fail "node is needed to check the crew files"
+  fail "node is needed to check the crew files and the design tool"
 fi
 bash scripts/check-review.test.sh || fail "the tests of scripts/check-review.sh fail"
 [[ -z "$base" ]] || check_commits "$base"
