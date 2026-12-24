@@ -1,0 +1,40 @@
+import { signOfLife } from "./alarm.ts";
+import { migrate } from "./db/migrate.ts";
+import { openPool } from "./db/pool.ts";
+import { log } from "./log.ts";
+import { start } from "./process.ts";
+import { messagesLeft } from "./reminders.ts";
+import { repeat } from "./repeat.ts";
+import { readSettings } from "./settings.ts";
+
+await start("worker", async () => {
+  const settings = readSettings("worker", process.env);
+  const added = await migrate(settings.DATABASE_ADMIN_URL, {
+    app_web: settings.DATABASE_WEB_URL,
+    app_ai: settings.DATABASE_AI_URL,
+    app_auth: settings.DATABASE_AUTH_URL,
+    app_worker: settings.DATABASE_WORKER_URL,
+    app_backup: settings.DATABASE_BACKUP_URL,
+  });
+  log("worker started", {
+    version: settings.APP_VERSION,
+    env: settings.APP_ENV,
+    migrations: added.length,
+  });
+
+  const pool = openPool(settings.DATABASE_WORKER_URL, "worker");
+  let lastSign = -Infinity;
+  const stop = repeat("reminders", 30_000, async () => {
+    if (performance.now() - lastSign < 5 * 60_000) return;
+    if (await messagesLeft(pool)) {
+      await signOfLife(settings, "reminders");
+      lastSign = performance.now();
+    } else {
+      log("messages are late");
+    }
+  });
+  return async () => {
+    await stop();
+    await pool.end();
+  };
+});

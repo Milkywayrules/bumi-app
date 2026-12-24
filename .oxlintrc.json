@@ -7,11 +7,17 @@
   "rules": {
     "eslint/no-console": "error",
     "typescript/no-explicit-any": "error",
-    "import/no-cycle": "error"
+    "import/no-cycle": "error",
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["**/*.css"]
+      }
+    ]
   },
   "overrides": [
     {
-      "files": ["scripts/**"],
+      "files": ["scripts/**", "**/browser/**"],
       "rules": {
         "eslint/no-console": "off"
       }

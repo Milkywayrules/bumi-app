@@ -53,6 +53,8 @@ pnpm install
 pnpm check                                               # the same as CI
 ```
 
+The server tests start PostgreSQL in Docker. The browser tests need `pnpm --filter @app/web exec playwright install chromium-headless-shell` once. Where that download is blocked, set `TEST_BROWSER` to the path of a Chromium that is already there.
+
 [The plan](docs/plan/README.md) says how the parts fit together. A new version of a package waits seven days before pnpm installs it. When an install fails for that reason, take the version before it. pnpm itself has no such guard, so check the age of a new one by hand.
 
 ## Hooks and checks

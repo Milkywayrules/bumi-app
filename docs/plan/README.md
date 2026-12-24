@@ -7,7 +7,7 @@ How Bumi is built, for the people who build it. The [product proposal](../resear
 | This page | Parts, stack, layout, build order, tests, risks |
 | [contract.md](contract.md) | The agreement between server, web, CLI and AI |
 | [data-model.md](data-model.md) | Tables, dates, reminders, erasing |
-| [schema.sql](schema.sql) and [schema.test.sql](schema.test.sql) | The tables themselves, and 132 checks that pass on PostgreSQL 18 |
+| [The first tables](../../apps/server/src/db/migrations/0001_first.sql) and [their checks](../../apps/server/test/walls.sql) | The tables themselves, and 132 checks that run in CI on PostgreSQL 18 |
 | [security.md](security.md) | Who might attack, sign-in, AI access, privacy |
 | [hosting.md](hosting.md) | Staging, production, backups, alarms |
 
@@ -102,7 +102,7 @@ Stages 0 and 1 have one builder on the core. Contract, tables and sign-in change
 
 | Stage | Build | Done when |
 | --- | --- | --- |
-| **0. Empty app** | Layout, `compose` for local work, images, `/api/health`, first migration from `schema.sql`, checks in CI, alarm for each part | A merge reaches staging by itself. A stopped worker raises an alarm. The schema checks run in CI |
+| **0. Empty app** | Layout, `compose` for local work, images, `/api/health`, first migration, checks in CI, alarm for each part | A merge reaches staging by itself. A stopped worker raises an alarm. The schema checks run in CI |
 | **1. One bill** | Sign-in by code, household, contract for things, schedules, dates and entries, date engine, electricity template, worker, reminders in the app and by email, proof as a photo | A real electricity bill is reminded, paid and has its photo. The worker is killed in the middle of sending, and nobody gets two emails |
 | **2. Household** | Invite by link and QR code with approval by the owner, person in charge and backup, "Saya urus", partial payment, moving one date, "Hanya saya", history and undo, leaving with a download, closing a home, ownership claims, Telegram with buttons, a WhatsApp card without amounts, all bill templates | Two people share a home, one hands a bill to the other, one leaves, and the rules hold. A backup is restored in a test |
 | **3a. Vehicles** | Odometer, fuel, kilometres or months, tax windows per province as dated data, public page for vehicle tax | All vehicle cases in the test list pass |
@@ -120,7 +120,7 @@ Stages 0 and 1 have one builder on the core. Contract, tables and sign-in change
 | Layer | What | Where |
 | --- | --- | --- |
 | Dates | The list in [data-model.md](data-model.md#cases-the-date-engine-must-pass), plus random rules checked against each other | Vitest, no database |
-| Walls | `schema.test.sql`, then each command as owner, member, stranger, AI, someone waiting for approval and someone who left. A real Drizzle insert into each table | Vitest with a real PostgreSQL |
+| Walls | `apps/server/test/walls.sql`, then each command as owner, member, stranger, AI, someone waiting for approval and someone who left. A real Drizzle insert into each table | Vitest with a real PostgreSQL |
 | Reminders | A clock we move, a provider that times out, a worker killed at each step, a server that sleeps for two days | Vitest with a real PostgreSQL |
 | Contract | The server's answers match the OpenAPI file. A changed file needs a commit | CI |
 | Web | Main paths with keyboard only, axe in light and dark, 360 and 1280 px | Playwright |
@@ -150,6 +150,5 @@ WCAG 2.2 AA is the target. The design rules for focus, contrast and motion apply
 | Telegram could be blocked in Indonesia, or a person may not use it | In-app and email must work alone |
 | A free email plan has a daily limit | One summary for each person and day, and capacity kept free for sign-in codes. An alarm at 70% |
 | better-auth had many security reports in 2026, all fixed | Only the paths we need are open. Security updates within a day |
-| Storybook 11 with TypeScript 7 is untested here | Try it in stage 0. Fallback: TypeScript 6 for that package |
 | Drizzle 1 changes its API | We use the part that stays. A monthly trial upgrade |
 | Tax rules change each year | Dated data with a source, checked every January |

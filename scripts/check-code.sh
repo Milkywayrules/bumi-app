@@ -25,12 +25,25 @@ types() {
   [[ "$count" -gt 0 && "$bad" -eq 0 ]]
 }
 
+# Shows the output only when it failed.
+quiet() {
+  local output
+  output="$("$@" 2>&1)" || {
+    printf '%s\n' "$output"
+    return 1
+  }
+}
+
 step "format" pnpm exec oxfmt --check
 step "lint" pnpm exec oxlint --deny-warnings
 step "layout" node scripts/check-layout.mjs
 step "tests of the layout check" node --test --test-reporter=dot scripts/check-layout.test.mjs
 step "types" types
 step "tests" pnpm exec vitest run
+step "web build" quiet pnpm --silent --filter @app/web build
+step "browser tests" pnpm --silent --filter @app/web test:browser
+step "playground build" quiet pnpm --silent --filter @app/ui build:storybook
+step "every story" pnpm --silent --filter @app/ui test:browser
 
 if [[ "$failed" -ne 0 ]]; then
   echo "check-code: failed" >&2
