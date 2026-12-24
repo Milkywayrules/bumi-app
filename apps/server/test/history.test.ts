@@ -253,11 +253,18 @@ test.each([
   const { schedule } = await bill(rule);
   const before = steady(await open());
   await ok("PATCH", `/schedules/${schedule.id}`, { version: 1, rule: change });
-  expect(steady(await open())).not.toEqual(before);
+  const changed = steady(await open());
+  expect(changed).not.toEqual(before);
+  await undo();
+  expect(steady(await open())).toEqual(before);
+  // Undoing the undo, as often as somebody likes.
+  await undo();
+  expect(steady(await open())).toEqual(changed);
   await undo();
   expect(steady(await open())).toEqual(before);
   // The next change of the rule still finds free places for its dates.
-  await ok("PATCH", `/schedules/${schedule.id}`, { version: 3, rule: change });
+  await ok("PATCH", `/schedules/${schedule.id}`, { version: 5, rule: change });
+  expect(steady(await open())).toEqual(changed);
   await undo();
   expect(steady(await open())).toEqual(before);
 });
@@ -292,6 +299,8 @@ test("a rule stays when one of its dates was paid, also after the only day of a 
   await once.pay((await once.open())[0]!);
   await once.ok("PATCH", `/schedules/${single.id}`, { version: 1, rule: { anchorDate: "2027-01-30" } });
   expect(await once.open()).toHaveLength(1);
+  // The new day would never ask again.
+  expect((await once.history())[1]).toMatchObject({ kind: "paid", canUndo: false });
   await once.undo();
   expect(await once.open()).toEqual([]);
 });
@@ -340,6 +349,65 @@ test("adding a bill does not go back with the payments that came later", async (
   );
   await pay(mine!, { payment: { amountIdr: 1, paidBy: null, partial: true } });
   expect((await history())[1]).toMatchObject({ kind: "schedule_added", canUndo: false });
+});
+
+test("the day of a paper goes away and comes back", async () => {
+  const { bill, ok, open, pay, undo } = await newHome();
+  await bill({ mode: "from_document", anchorDate: "2027-01-15", everyN: 5, everyUnit: "year" });
+  const { next } = await pay((await open())[0]!);
+  const before = steady(await open());
+  await ok("PATCH", `/occurrences/${next.id}`, { version: next.version, newDueOn: "2027-02-01" });
+  const given = steady(await open());
+  await undo();
+  expect(steady(await open())).toEqual(before);
+  await undo();
+  expect(steady(await open())).toEqual(given);
+});
+
+test("what somebody said about a later date of a rule is not lost", async () => {
+  const { home, bill, ok, history } = await newHome();
+  const { schedule } = await bill(monthly);
+  await ok("PATCH", `/schedules/${schedule.id}`, { version: 1, rule: { everyN: 2 } });
+  // One that the app planned by itself later.
+  await query(
+    adminUrl,
+    `insert into app.occurrence (household_id, schedule_id, rule_version, seq, due_on, claimed_by)
+     select household_id, id, rule_version, 99, '2027-09-20', created_by from app.schedule
+     where id = '${schedule.id}' and household_id = '${home.id}'`,
+  );
+  const changes = await history();
+  expect(changes.find(({ kind }) => kind === "schedule_changed")).toMatchObject({ canUndo: false });
+});
+
+test("a payment that goes back gives the bill to nobody who left", async () => {
+  const { bagas, bill, ok, open, pay, history, undo } = await newHome();
+  await bill(monthly);
+  const [date] = await open();
+  await ok("PATCH", `/occurrences/${date!.id}`, { version: date!.version, claimed: true }, bagas.browser);
+  await pay((await open())[0]!);
+  await ok("POST", `/members/${bagas.id}/leave`, undefined, bagas.browser);
+  await undo((await history()).find(({ kind }) => kind === "paid"));
+  expect((await open())[0]).toMatchObject({ claimedBy: null });
+});
+
+test("the dates of an erased schedule leave the history, and who left stays", async () => {
+  const { bagas, bill, ok, open, history } = await newHome();
+  const { thing } = await bill(monthly);
+  const extra = { clientId: uuid(), title: "Denda", rule: monthly, assigneeId: bagas.id };
+  const schedule = await ok("POST", `/things/${thing.id}/schedules`, extra);
+  const mine = async () => (await open()).find((date) => (date["schedule"] as Date).id === schedule.id)!;
+  for (const news of [{ billedIdr: 987_654 }, { movedTo: "2027-01-22" }, { claimed: true }])
+    await ok("PATCH", `/occurrences/${(await mine()).id}`, { version: (await mine()).version, ...news });
+  await ok("POST", `/members/${bagas.id}/leave`, undefined, bagas.browser);
+  const { version } = (await ok("GET", `/things/${thing.id}`)).schedules.find(
+    (one: Date) => one.id === schedule.id,
+  );
+  await ok("POST", `/schedules/${schedule.id}/delete`, { version });
+  expect(JSON.stringify(await history())).toContain("987654");
+  await ok("POST", `/schedules/${schedule.id}/erase`);
+  const left = await history();
+  expect(left.map(({ kind }) => kind)).toEqual(["person_left", "thing_added", "person_joined", "home_added"]);
+  expect(left[0]).toMatchObject({ aboutId: bagas.id, thing: null });
 });
 
 test("the day of a paper stays when somebody has paid for it", async () => {

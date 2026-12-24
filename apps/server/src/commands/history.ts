@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { entries, events, files, memberships, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
 import { type AtHome, type HomeCommands, inHome } from "./at-home.ts";
-import { hold, takeBack } from "./undo.ts";
+import { hold, type ObjectType, type Part, stood, takeBack } from "./undo.ts";
 
 const inChange = inHome.extend({ changeId });
 
@@ -86,17 +86,6 @@ export function historyCommands(atHome: HomeCommands) {
   );
 }
 
-export type ObjectType = "thing" | "schedule" | "occurrence" | "entry" | "file";
-
-/** What one change did to one row: the columns as they were before it, and as they were after it. */
-export type Part = {
-  type: string;
-  id: string;
-  isNew: boolean;
-  before: Record<string, unknown>;
-  after: Record<string, unknown>;
-};
-
 type Told = { answer: z.input<typeof change>; parts: Part[]; isOld: boolean };
 
 /** Reads changes as a person would tell them, in the order of the ids. */
@@ -118,10 +107,16 @@ async function tell(at: AtHome, ids: string[]): Promise<Told[]> {
     if (!meaning) return [];
     const thingIds = new Set(parts.flatMap((part) => context.thingOf(part) ?? []));
     const its = thingIds.size > 0 ? context.things.get([...thingIds][0]!) : undefined;
-    // Somebody was told that it is gone for good.
-    if (its?.isGone || parts.some((part) => part.type !== "entry" && context.isGone(part))) return [];
-    const [entry] = parts.filter((part) => part.type === "entry" && context.isGone(part));
-    if (entry && meaning.kind !== "paid") return [];
+    // Somebody was told that these are gone for good. The payments of an erased schedule stay, and so does
+    // what happened to people, even where it also changed something that is gone.
+    const isAboutThings = its !== undefined && !/^(person|role|home)_/.test(meaning.kind);
+    const isGoneNow = parts.some((part) => part.type === "entry" && context.isGone(part));
+    const isPayment = meaning.kind.startsWith("paid") && parts.some((part) => part.type === "entry");
+    if (isAboutThings) {
+      if (its.isGone || (isGoneNow && meaning.kind !== "paid")) return [];
+      const isRestGone = parts.some((part) => part.type !== "entry" && context.isGone(part));
+      if (isRestGone && (isGoneNow || !isPayment)) return [];
+    }
     const { at: when, personId, connectionId } = own[0]!;
     const isLatest = parts
       .filter((part) => touches(part, meaning.kind, context))
@@ -144,11 +139,11 @@ async function tell(at: AtHome, ids: string[]): Promise<Told[]> {
           at: when.toISOString(),
           personId,
           byAi: connectionId !== null,
-          thing: its ? { id: its.id, name: its.name } : null,
+          thing: isAboutThings ? { id: its.id, name: its.name } : null,
           aboutId: null,
           day: null,
           ...meaning,
-          amountIdr: entry ? null : (meaning.amountIdr ?? null),
+          amountIdr: isGoneNow ? null : (meaning.amountIdr ?? null),
           canUndo: isUndoable && !isOld,
         },
       },
@@ -225,41 +220,40 @@ async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inf
         ),
       ),
     );
+  // The dates that undoing must not lose. The untouched ones of a fixed rule can be many, and say nothing.
+  const isPaid = sql<boolean>`exists (select from ${entries} where ${entries.occurrenceId} = ${occurrences.id} and ${entries.deletedAt} is null)`;
+  const isSaid = sql<boolean>`num_nonnulls(${occurrences.movedTo}, ${occurrences.snoozedUntil}, ${occurrences.billedIdr}, ${occurrences.claimedBy}) > 0`;
   const alive = await db
     .select({
       id: occurrences.id,
       scheduleId: occurrences.scheduleId,
       ruleVersion: occurrences.ruleVersion,
       status: occurrences.status,
+      isPaid,
+      isSaid,
     })
     .from(occurrences)
+    .innerJoin(schedules, eq(schedules.id, occurrences.scheduleId))
     .where(
       and(
-        ne(occurrences.status, "replaced"),
+        eq(occurrences.householdId, home.id),
         inArray(
-          occurrences.scheduleId,
+          schedules.id,
           plans.map((plan) => plan.id),
         ),
+        isNull(schedules.deletedAt),
+        ne(occurrences.status, "replaced"),
+        or(ne(schedules.mode, "fixed"), ne(occurrences.status, "open"), isPaid, isSaid),
       ),
     );
-  const paid = await db
-    .selectDistinct({ id: entries.occurrenceId })
-    .from(entries)
-    .where(
-      and(
-        isNull(entries.deletedAt),
-        inArray(
-          entries.occurrenceId,
-          alive.map((date) => date.id),
-        ),
-      ),
-    );
+  const aliveOf = Map.groupBy(alive, (date) => date.scheduleId);
   // What hangs on a thing besides its schedules.
   const used = await db
     .select({ id: things.id })
     .from(things)
     .where(
       and(
+        eq(things.householdId, home.id),
         inArray(things.id, idsOf("thing")),
         or(
           sql`exists (select from ${entries} where ${entries.thingId} = ${things.id} and ${entries.deletedAt} is null)`,
@@ -302,16 +296,16 @@ async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inf
     thingOf,
     planOf,
     scheduleOf,
-    /** The dates of a schedule that a person can see. */
-    datesOf: (planId: string) =>
-      alive
-        .filter((date) => date.scheduleId === planId)
-        .map((date) => ({ ...date, isPaid: paid.some((one) => one.id === date.id) })),
+    datesOf: (planId: string) => aliveOf.get(planId) ?? [],
     plansOf: (thingId: string) => plans.filter((plan) => plan.thingId === thingId && !plan.isDeleted),
     isUsed: (thingId: string) => used.some((one) => one.id === thingId),
     isProof: (part: Part) => proofOf.get(part.id)?.status === "ready",
-    isGone: ({ type, id: own }: Part) =>
-      (type === "file" ? proofOf : type === "entry" ? entryOf : scheduleOf).get(own)?.isGone === true,
+    isGone: (part: Part) => {
+      if (part.type === "entry") return entryOf.get(part.id)?.isGone === true;
+      if (part.type !== "file") return planOf(part)?.isGone === true;
+      const proof = proofOf.get(part.id);
+      return proof?.isGone === true || entryOf.get(proof?.entryId ?? "")?.isGone === true;
+    },
     joinedAt: me!.joinedAt,
   };
 }
@@ -465,9 +459,12 @@ const touches = (part: Part, kind: ChangeKind, context: Context) =>
 /** Whether money, or something that people did later, would go out of sight. Nobody was asked about that. */
 function wouldLose(parts: Part[], kind: ChangeKind, context: Context): boolean {
   type Shown = ReturnType<Context["datesOf"]>[number];
-  const isDealtWith = (date: Shown) => date.status !== "open" || date.isPaid;
+  const known = new Set(parts.map((part) => part.id));
+  // Something later on a date of this change is seen in the history itself.
+  const isDealtWith = (date: Shown) =>
+    date.status !== "open" || date.isPaid || (date.isSaid && !known.has(date.id));
   const ids = (type: ObjectType) => parts.filter((part) => part.type === type).map((part) => part.id);
-  const own = new Set(parts.filter((part) => !part.isNew).map((part) => part.id));
+  const own = new Set(parts.filter(stood).map((part) => part.id));
   switch (kind) {
     case "thing_added":
       return ids("thing").some(
@@ -495,7 +492,9 @@ function wouldLose(parts: Part[], kind: ChangeKind, context: Context): boolean {
     case "skipped": {
       const plan = context.planOf(parts.find((part) => part.type === "occurrence" && !part.isNew)!)!;
       if (plan.mode === "fixed") return false;
-      return context.datesOf(plan.id).some((date) => date.status === "open" && date.isPaid);
+      const open = context.datesOf(plan.id).filter((date) => date.status === "open");
+      // A bill with one day got a new one since. That day would never ask again.
+      return open.some((date) => plan.mode === "once" || date.isPaid);
     }
     default:
       return false;

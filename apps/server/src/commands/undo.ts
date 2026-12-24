@@ -1,12 +1,25 @@
 import { type ChangeKind, undo } from "@app/contract";
-import { and, eq, getTableColumns, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { entries, files, memberships, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
 import { planDates } from "../planning.ts";
 import type { AtHome } from "./at-home.ts";
-import type { ObjectType, Part } from "./history.ts";
 import { columnsOf, lockSchedule } from "./schedules.ts";
+
+export type ObjectType = "thing" | "schedule" | "occurrence" | "entry" | "file";
+
+/** What one change did to one row: the columns as they were before it, and as they were after it. */
+export type Part = {
+  type: string;
+  id: string;
+  isNew: boolean;
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+};
+
+/** Whether this was in use before the change, and comes back when the change goes. */
+export const stood = (part: Part) => !part.isNew && part.before["status"] !== "replaced";
 
 /** Nobody else changes these rows until this command is done. Schedules go first, as in every command. */
 export async function hold(at: AtHome, parts: Part[]): Promise<void> {
@@ -65,7 +78,8 @@ export async function takeBack(at: AtHome, kind: ChangeKind, parts: Part[]): Pro
       .where(and(eq(files.householdId, home.id), eq(files.id, proof.id)));
   if (kind === "paid" || kind === "skipped") return reopen(at, parts);
   for (const plan of of("schedule")) await scheduleBack(at, plan, of("occurrence"));
-  if (kind === "schedule_changed") return;
+  // A rule goes back together with its dates.
+  if (of("schedule").some((plan) => Object.hasOwn(plan.before, "rule_version"))) return;
   for (const date of of("occurrence")) if (!date.isNew) await dateBack(at, date);
 }
 
@@ -95,8 +109,7 @@ async function reopen(at: AtHome, parts: Part[]): Promise<void> {
   const plan = parts.find((part) => part.type === "schedule");
   const before = plan ? valuesOf(schedules, plan.before, ruleColumns) : {};
   const { rule, reopened, replaceNext } = undo(schedule, { ...schedule, ...before });
-  // A bill with one day has one open date. A new day after it was paid can have added another.
-  if (replaceNext || schedule.mode === "once")
+  if (replaceNext)
     await db
       .update(occurrences)
       .set({ status: "replaced" })
@@ -104,7 +117,12 @@ async function reopen(at: AtHome, parts: Part[]): Promise<void> {
   if (rule !== schedule) await db.update(schedules).set(columnsOf(rule)).where(eq(schedules.id, schedule.id));
   await db
     .update(occurrences)
-    .set({ status: "open", settledOn: null, ...reopened })
+    .set({
+      status: "open",
+      settledOn: null,
+      claimedBy: await stillHere(at, date.claimedBy),
+      ...reopened,
+    })
     .where(eq(occurrences.id, closed.id));
 }
 
@@ -142,14 +160,15 @@ async function scheduleBack(at: AtHome, plan: Part, dates: Part[]): Promise<void
   const row = await lockSchedule(at, plan.id);
   if (!row) throw new Refusal("not_found");
   const ruleVersion = row.ruleVersion + 1;
-  const own = dates.filter((date) => !date.isNew);
+  const own = dates.filter(stood);
+  const others = dates.filter((date) => !stood(date)).map((date) => date.id);
   await db
     .update(occurrences)
     .set({ status: "replaced" })
     .where(
       and(
         eq(occurrences.scheduleId, row.id),
-        eq(occurrences.ruleVersion, row.ruleVersion),
+        or(eq(occurrences.ruleVersion, row.ruleVersion), inArray(occurrences.id, others)),
         notInArray(
           occurrences.id,
           own.map((date) => date.id),
@@ -181,7 +200,7 @@ async function scheduleBack(at: AtHome, plan: Part, dates: Part[]): Promise<void
 
 /** What people said about one date, or the day of a paper that somebody filled in. */
 async function dateBack(at: AtHome, date: Part): Promise<void> {
-  const columns = date.before["needs_date"] === true ? [...saidAbout, ...placeInRule] : saidAbout;
+  const columns = Object.hasOwn(date.before, "needs_date") ? [...saidAbout, ...placeInRule] : saidAbout;
   const { claimedBy, ...values } = valuesOf(occurrences, date.before, columns);
   await at.db
     .update(occurrences)
