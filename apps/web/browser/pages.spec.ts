@@ -1,0 +1,48 @@
+import type { Locale } from "@app/contract";
+import { expect, january, looksRight, newHome, signedIn, test } from "./test.ts";
+
+test.use({ locale: "id-ID", timezoneId: "Asia/Jakarta" });
+
+const titles = {
+  id: {
+    "/": "Air telat 3 hari",
+    "/reminders": "Pengingat",
+    "/things": "Semua",
+    "/things/$": "Listrik",
+    "/calendar": "Kalender",
+    "/calendar?day=2027-01-20": "Kalender",
+    "/add": "Mau mencatat apa?",
+    "/add/internet": "Kapan Internet jatuh tempo?",
+    "/add/other?on=2027-01-28": "Tagihan apa, dan kapan?",
+    "/settings": "Rumah dan pengaturan",
+    "/settings/logo": "Logomu",
+  },
+  en: {
+    "/": "Air 3 days late",
+    "/reminders": "Reminders",
+    "/things": "Everything",
+    "/things/$": "Listrik",
+    "/calendar": "Calendar",
+    "/calendar?day=2027-01-20": "Calendar",
+    "/add": "What do you want to add?",
+    "/add/internet": "When is Internet due?",
+    "/add/other?on=2027-01-28": "Which bill, and when?",
+    "/settings": "House and settings",
+    "/settings/logo": "Your logo",
+  },
+} satisfies Record<Locale, Record<string, string>>;
+
+for (const [locale, pages] of Object.entries(titles) as [Locale, Record<string, string>][])
+  test(`every page fits and can be read by everybody, in ${locale}`, async ({ page }) => {
+    const { ask } = await signedIn(page, { locale });
+    const { things } = await newHome(ask, january);
+    for (const [path, title] of Object.entries(pages)) {
+      await page.goto(path.replace("$", things[1]!.id));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await test.step(`${path} ${colorScheme}`, () => looksRight(page));
+      }
+    }
+  });

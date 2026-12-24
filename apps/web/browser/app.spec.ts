@@ -1,37 +1,5 @@
 import { gzipSync } from "node:zlib";
-import { AxeBuilder } from "@axe-core/playwright";
-import { expect, type Page, test as base } from "@playwright/test";
-
-// Every test fails on a mistake in the page and on anything that the security policy forbids.
-const test = base.extend<{ noMistakes: void; mistakes: string[] }>({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright reads the names from this pattern
-  mistakes: async ({}, use) => use([]),
-  noMistakes: [
-    async ({ page, mistakes }, use) => {
-      page.on("pageerror", (error) => mistakes.push(error.message));
-      page.on("console", (message) => message.type() === "error" && mistakes.push(message.text()));
-      await page.addInitScript(() =>
-        addEventListener("securitypolicyviolation", (event) =>
-          console.error(`policy: ${event.violatedDirective} ${event.blockedURI}`),
-        ),
-      );
-      await use();
-      expect(mistakes).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
-
-const looksRight = async (page: Page) => {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
-    .analyze();
-  expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    "fits the width",
-  ).toBe(true);
-};
+import { expect, looksRight, type Page, test } from "./test.ts";
 
 for (const [locale, title, missing] of [
   ["id", "Urusan rumah, dicatat bareng", "Halaman ini tidak ada"],

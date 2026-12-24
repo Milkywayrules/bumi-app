@@ -1,0 +1,114 @@
+import type { DueDate, Overview, Thing } from "@app/contract";
+import { BillRow, Button, ButtonLink, itemOf, MoneyPanel } from "@app/ui";
+import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
+import { useTranslations } from "use-intl";
+import { Page } from "../page.tsx";
+import { usePay } from "../parts/pay.tsx";
+import { askedFor, isLate, useWords } from "../say.ts";
+
+export function Things() {
+  const t = useTranslations("things");
+  const add = useTranslations("overview")("addMore");
+  const { session } = useRouteContext({ from: "/inside" });
+  const data = useLoaderData({ from: "/inside/things" });
+  const things = data?.all.filter(({ archivedAt }) => archivedAt === null) ?? [];
+  return (
+    <Page title={t("title")}>
+      {data && things.length > 0 ? (
+        <List homeId={session.home!.id} {...data} all={things} />
+      ) : (
+        <p className="mt-4 text-ink-quiet">{t("none")}</p>
+      )}
+      <div className="mt-6">
+        <ButtonLink look="quiet" icon="plus" link={<Link to="/add" />}>
+          {add}
+        </ButtonLink>
+      </div>
+    </Page>
+  );
+}
+
+type Data = { homeId: string; all: Thing[]; overview: Overview; dates: DueDate[] };
+
+function List({ homeId, all, overview, dates }: Data) {
+  const t = useTranslations("things");
+  const words = useWords();
+  const { today, late, needsDate, soon } = overview;
+  const pay = usePay({ homeId, today });
+
+  // The earliest date of each thing. What is far beyond the first dates has none here, which is rare.
+  const first = new Map<string, DueDate>();
+  for (const date of [...late, ...needsDate, ...dates])
+    if (!first.has(date.thing.id)) first.set(date.thing.id, date);
+  const dayOf = ({ id }: Thing) => first.get(id)?.day ?? "9999";
+  const sorted = all.toSorted((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.name.localeCompare(b.name));
+
+  return (
+    <div className="mt-5 grid items-start gap-5 md:grid-cols-[1fr_1.4fr]">
+      <Money dates={[...late, ...soon]} />
+      <ul className="grid list-none gap-2">
+        {sorted.map((thing) => {
+          const date = first.get(thing.id);
+          const amount = date ? askedFor(date) : null;
+          return (
+            <BillRow
+              key={thing.id}
+              item={itemOf(thing)}
+              name={thing.name}
+              detail={date ? words.when(date.day, today) : t("noDate")}
+              {...(amount !== null && { amount: words.money(amount) })}
+              link={<Link to="/things/$thingId" params={{ thingId: thing.id }} />}
+              action={
+                date &&
+                isLate(date, today) && (
+                  <Button look="quiet" icon="check" wide onClick={() => pay.ask(date)}>
+                    <Paid />
+                  </Button>
+                )
+              }
+            />
+          );
+        })}
+      </ul>
+      {pay.dialog}
+    </div>
+  );
+}
+
+const Paid = () => useTranslations("overview")("paid");
+const mostParts = 6;
+const sum = (parts: { share: number }[]) => parts.reduce((total, { share }) => total + share, 0);
+
+/** What to set aside, and what for. A part of the sum that nobody knows is said, and never guessed. */
+function Money({ dates }: { dates: DueDate[] }) {
+  const t = useTranslations("things");
+  const words = useWords();
+  const known = new Map<
+    string,
+    { key: string; name: string; share: number; item: ReturnType<typeof itemOf> }
+  >();
+  let unknown = 0;
+  for (const date of dates) {
+    const amount = askedFor(date);
+    if (amount === null) unknown++;
+    if (!amount) continue;
+    const { id, name } = date.thing;
+    const before = known.get(id)?.share ?? 0;
+    known.set(id, { key: id, name, share: before + amount, item: itemOf(date.thing) });
+  }
+  const sorted = [...known.values()].toSorted((a, b) => b.share - a.share);
+  const rest = sorted.slice(mostParts);
+  const parts = [
+    ...sorted.slice(0, mostParts),
+    ...(rest.length > 0 ? [{ key: "rest", name: t("rest"), share: sum(rest) }] : []),
+  ];
+  if (sorted.length + unknown === 0) return null;
+  return (
+    <div className="grid gap-2 md:sticky md:top-5">
+      {sorted.length > 0 && (
+        <MoneyPanel title={t("toSetAside")} total={words.money(sum(sorted))} parts={parts} />
+      )}
+      {unknown > 0 && <p className="text-ink-quiet">{t("unknown", { count: unknown })}</p>}
+    </div>
+  );
+}

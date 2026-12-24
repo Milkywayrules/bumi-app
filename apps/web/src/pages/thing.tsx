@@ -1,0 +1,361 @@
+import { daysBetween, type Entry, type Schedule } from "@app/contract";
+import { Button, Dialog, Icon, ItemPicture, itemOf, Status, TextField, useMessage } from "@app/ui";
+import { useLoaderData, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslations } from "use-intl";
+import { addressOfProof, api } from "../api.ts";
+import { Heading, PageTitle } from "../page.tsx";
+import { AmountField, useWriteAmount } from "../parts/amount-field.tsx";
+import { AddProof } from "../parts/pay-dialog.tsx";
+import { usePay } from "../parts/pay.tsx";
+import { askedFor, isLate, readAmount, soonDays, useWords } from "../say.ts";
+import { Trouble, useFieldError, useWork } from "../work.tsx";
+
+export function ThingPage() {
+  const t = useTranslations("thing");
+  const paid = useTranslations("overview")("paid");
+  const words = useWords();
+  const homeId = useRouteContext({ from: "/inside" }).session.home!.id;
+  const { today, whole, dates, history } = useLoaderData({ from: "/inside/things/$thingId" });
+  const pay = usePay({ homeId, today });
+  const [asking, setAsking] = useState<"edit" | "delete" | null>(null);
+  const item = itemOf(whole);
+  const next = dates[0];
+  const amount = next ? askedFor(next) : null;
+  // Right after a payment the button is for the next bill, and nobody should press it by habit.
+  const isFar = Boolean(next?.day && daysBetween(today, next.day) > soonDays);
+
+  return (
+    <div className="grid gap-8 md:grid-cols-[1fr_20rem] md:gap-x-10">
+      <header data-item={item} className="flex items-center gap-4 md:col-span-2">
+        <span className="w-24 shrink-0 rounded-scene bg-tint p-1.5 md:w-32">
+          <ItemPicture item={item} />
+        </span>
+        <div className="grid min-w-0 gap-1.5">
+          <PageTitle title={whole.name} />
+          {next && (
+            <Status state={isLate(next, today) ? "late" : "soon"}>{words.when(next.day, today)}</Status>
+          )}
+        </div>
+      </header>
+      <section className="grid content-start gap-3">
+        <Heading>{t("next")}</Heading>
+        {next ? (
+          <>
+            <p className="type-display type-figure text-4xl">
+              {amount === null ? "" : words.money(amount)}
+              {amount === null && <span className="text-2xl text-ink-quiet">{t("unknownAmount")}</span>}
+            </p>
+            {next.day && <p>{words.day(next.day)}</p>}
+            <div>
+              <Button look={isFar ? "quiet" : "main"} icon="check" onClick={() => pay.ask(next)}>
+                {paid}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="text-ink-quiet">{t("noNext")}</p>
+        )}
+      </section>
+      <section className="grid content-start gap-3 md:row-span-2">
+        <Heading>{t("reminders")}</Heading>
+        <ul className="grid list-none gap-3">
+          {whole.schedules.map((schedule) => (
+            <Rule key={schedule.id} schedule={schedule} />
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          <Button look="quiet" onClick={() => setAsking("edit")}>
+            {t("edit")}
+          </Button>
+          <Button look="quiet" onClick={() => setAsking("delete")}>
+            {t("delete")}
+          </Button>
+        </div>
+      </section>
+      <History key={whole.id} homeId={homeId} thingId={whole.id} first={history} />
+      {pay.dialog}
+      <Edit
+        // New values after every change, also one from somebody else.
+        key={`${whole.version} ${whole.schedules[0]?.version} ${next?.day}`}
+        homeId={homeId}
+        open={asking === "edit"}
+        onOpenChange={(open) => setAsking(open ? "edit" : null)}
+      />
+      <Delete
+        homeId={homeId}
+        open={asking === "delete"}
+        onOpenChange={(open) => setAsking(open ? "delete" : null)}
+      />
+    </div>
+  );
+}
+
+function Rule({ schedule: { rule, title, expectedIdr } }: { schedule: Schedule }) {
+  const t = useTranslations("thing");
+  const words = useWords();
+  const often =
+    rule.mode === "once" || rule.everyN === null || rule.everyUnit === null
+      ? t("rule.once")
+      : t(`rule.${rule.everyUnit}`, { count: rule.everyN });
+  return (
+    <li>
+      <p className="font-semibold">{title}</p>
+      <p className="text-ink-quiet">
+        {often}
+        {expectedIdr !== null && `, ${t("usual", { amount: words.money(expectedIdr) })}`}
+      </p>
+    </li>
+  );
+}
+
+type HistoryPage = { items: Entry[]; next: string | null };
+
+function History({ homeId, thingId, first }: { homeId: string; thingId: string; first: HistoryPage }) {
+  const t = useTranslations("thing");
+  // What was fetched after the first page. A change starts again from the first page.
+  const [older, setOlder] = useState<{ after: HistoryPage; items: Entry[]; next: string | null } | null>(
+    null,
+  );
+  const { busy, problem, run } = useWork();
+  const more = older?.after === first ? older : { items: [], next: first.next };
+  const entries = [...first.items, ...more.items];
+  return (
+    <section className="grid content-start gap-3">
+      <Heading>{t("history")}</Heading>
+      {entries.length === 0 && <p className="text-ink-quiet">{t("noHistory")}</p>}
+      <ul className="list-none">
+        {entries.map((entry) => (
+          <Line key={entry.id} homeId={homeId} entry={entry} />
+        ))}
+      </ul>
+      <Trouble problem={problem} />
+      {more.next !== null && (
+        <div>
+          <Button
+            look="quiet"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const page = await api.entries(homeId, thingId, more.next!);
+                setOlder({ after: first, items: [...more.items, ...page.items], next: page.next });
+              })
+            }
+          >
+            {t("more")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Line({ homeId, entry }: { homeId: string; entry: Entry }) {
+  const t = useTranslations("thing");
+  const addPhoto = useTranslations("pay")("addPhoto");
+  const close = useTranslations("app")("close");
+  const words = useWords();
+  const [adding, setAdding] = useState(false);
+  const [shown, setShown] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const { content, files } = entry;
+  const amount = "amountIdr" in content ? content.amountIdr : undefined;
+  const day = words.shortDay(content.happenedOn);
+  const link = "inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-semibold underline";
+  return (
+    <li className="border-t border-hairline py-3">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <span>
+          <span className="font-semibold">{t(`kinds.${content.kind}`)}</span>{" "}
+          <span className="text-ink-quiet">{day}</span>
+        </span>
+        {amount !== undefined && (
+          <span className={amount === null ? "text-ink-quiet" : "type-figure font-bold"}>
+            {amount === null ? t("noAmount") : words.money(amount)}
+          </span>
+        )}
+      </p>
+      {content.note && <p className="wrap-anywhere">{content.note}</p>}
+      <div className="flex flex-wrap gap-x-5">
+        {files.map(({ id, mediaType }) =>
+          mediaType === "application/pdf" ? (
+            <a key={id} href={addressOfProof(homeId, id)} className={link}>
+              <Icon name="clip" />
+              {t("proofPdf", { day })}
+            </a>
+          ) : (
+            <button
+              key={id}
+              type="button"
+              className={link}
+              onClick={() => {
+                setShown(id);
+                setOpen(true);
+              }}
+            >
+              <Icon name="clip" />
+              {t("proof", { day })}
+            </button>
+          ),
+        )}
+        {content.kind === "payment" && (
+          <button type="button" className={link} onClick={() => setAdding(true)}>
+            <Icon name="plus" />
+            {addPhoto}
+          </button>
+        )}
+      </div>
+      <AddProof
+        key={files.length} // empty again after each one
+        homeId={homeId}
+        entry={entry}
+        open={adding}
+        onOpenChange={setAdding}
+      />
+      <Dialog open={open} onOpenChange={setOpen} title={t("proofTitle", { day })} closeLabel={close}>
+        {shown && (
+          <img
+            src={addressOfProof(homeId, shown)}
+            alt={t("proofTitle", { day })}
+            className="min-h-40 w-full rounded-card bg-sunken"
+          />
+        )}
+      </Dialog>
+    </li>
+  );
+}
+
+type Asks = { homeId: string; open: boolean; onOpenChange: (open: boolean) => void };
+
+function Edit({ homeId, open, onOpenChange }: Asks) {
+  const t = useTranslations("thing");
+  const add = useTranslations("add");
+  const app = useTranslations("app");
+  const required = useTranslations("fields")("required");
+  const write = useWriteAmount();
+  const say = useMessage();
+  const router = useRouter();
+  const { whole, dates } = useLoaderData({ from: "/inside/things/$thingId" });
+  const schedule = whole.schedules[0];
+  const nextDay = dates[0]?.dueOn ?? "";
+  // The other ways to repeat get their own page, together with vehicles and appliances.
+  const canMove = schedule?.rule.mode === "fixed" || schedule?.rule.mode === "once";
+  const [name, setName] = useState(whole.name);
+  const [amount, setAmount] = useState(() => write(schedule?.expectedIdr ?? null));
+  const [due, setDue] = useState(nextDay);
+  const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
+  const wrong = useFieldError(problem);
+
+  const save = () =>
+    run(async () => {
+      if (name.trim() !== whole.name)
+        await api.changeThing(homeId, whole.id, { version: whole.version, name });
+      const expectedIdr = readAmount(amount);
+      const moved = canMove && due !== nextDay;
+      if (schedule && (moved || expectedIdr !== schedule.expectedIdr))
+        await api.changeSchedule(homeId, schedule.id, {
+          version: schedule.version,
+          expectedIdr,
+          ...(moved && { rule: { anchorDate: due } }),
+        });
+      onOpenChange(false);
+      await router.invalidate();
+      say({ text: t("changed") });
+    });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !busy && onOpenChange(next)}
+      title={t("editTitle", { thing: whole.name })}
+      closeLabel={app("close")}
+    >
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim() && (due || !canMove || !nextDay)) void save();
+        }}
+        className="grid gap-5"
+      >
+        <TextField
+          label={t("name")}
+          name="name"
+          autoComplete="off"
+          value={name}
+          onValueChange={setName}
+          error={name.trim() ? wrong("name") : required}
+        />
+        {schedule && (
+          <AmountField
+            label={add("amount")}
+            help={add("amountHelp")}
+            value={amount}
+            onChange={setAmount}
+            error={wrong("expectedIdr")}
+          />
+        )}
+        {canMove && nextDay && (
+          <TextField
+            label={t("due")}
+            name="due"
+            type="date"
+            value={due}
+            onValueChange={setDue}
+            error={due ? wrong("anchorDate") : required}
+          />
+        )}
+        <Trouble problem={problem} />
+        <Button type="submit" wide disabled={busy}>
+          {app("save")}
+        </Button>
+      </form>
+    </Dialog>
+  );
+}
+
+function Delete({ homeId, open, onOpenChange }: Asks) {
+  const t = useTranslations("thing");
+  const app = useTranslations("app");
+  const say = useMessage();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const { whole } = useLoaderData({ from: "/inside/things/$thingId" });
+  const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
+  const undo = useWork();
+  const { id, name: thing, version } = whole;
+
+  const bringBack = () =>
+    undo.run(async () => {
+      await api.restoreThing(homeId, id, version + 1);
+      await router.invalidate();
+      say({ text: t("restored", { thing }) });
+    });
+  const remove = () =>
+    run(async () => {
+      await api.deleteThing(homeId, id, version);
+      await navigate({ to: "/things" });
+      await router.invalidate();
+      say({ text: t("deleted", { thing }), undo: { label: app("undo"), onClick: () => void bringBack() } });
+    });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !busy && onOpenChange(next)}
+      title={t("deleteTitle", { thing })}
+      description={t("deleteText")}
+      closeLabel={app("close")}
+    >
+      <Trouble problem={problem} />
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={() => void remove()}>
+          {t("delete")}
+        </Button>
+        <Button look="quiet" disabled={busy} onClick={() => onOpenChange(false)}>
+          {app("cancel")}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
