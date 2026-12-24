@@ -1,0 +1,145 @@
+import { type ErrorCode, errorStatus, limits, problem, read } from "@app/contract";
+import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import type { z } from "zod";
+import { Refusal } from "./refusal.ts";
+
+export type Person = { id: string; email: string; sessionId: string };
+export type Env = { Variables: { requestId: string } };
+export type App = OpenAPIHono<Env>;
+
+/** Finds out who asks, or null. */
+export type WhoAsks = (c: Context<Env>) => Promise<Person | null>;
+
+type Schema = z.ZodType;
+type Shape = z.ZodObject;
+type Command<Params, Search, Body, Answer> = {
+  method: "get" | "post" | "patch";
+  /** As in OpenAPI, such as /api/v1/homes/{homeId}. */
+  path: `/api/v1/${string}`;
+  /** The name of the function in the clients. */
+  name: string;
+  params?: Params;
+  /** What stands after the question mark. */
+  search?: Search;
+  body?: Body;
+  /** Without it the answer is empty. */
+  answer?: Answer;
+  /** What it can refuse, beside what every command refuses. */
+  refuses?: ErrorCode[];
+};
+type Out<S> = S extends Schema ? z.output<S> : undefined;
+type In<S> = S extends Schema ? z.input<S> : void;
+type Asked<Params, Search, Body> = {
+  params: Out<Params>;
+  search: Out<Search>;
+  body: Out<Body>;
+  c: Context<Env>;
+};
+
+/**
+ * Adds commands to the app and to the OpenAPI file. Every request is read with its schema, and every
+ * answer too, so that a column that nobody meant to show never leaves the server.
+ */
+export function commands(app: App, whoAsks: WhoAsks) {
+  function add<Params, Search, Body, Answer>(
+    command: Command<Params, Search, Body, Answer>,
+    findPerson: ((c: Context<Env>) => Promise<Person>) | null,
+    work: (person: Person | null, asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
+  ) {
+    const {
+      method,
+      path,
+      name,
+      params,
+      search,
+      body,
+      answer,
+      refuses = [],
+    } = command as Command<Shape | undefined, Shape | undefined, Schema | undefined, Schema | undefined>;
+    const status = answer ? 200 : 204;
+    const codes: ErrorCode[] = [
+      ...(params || search || body ? (["invalid"] as const) : []),
+      ...(findPerson ? (["sign_in_needed"] as const) : []),
+      ...(method === "get" ? [] : (["wrong_origin"] as const)),
+      ...refuses,
+    ];
+    app.openAPIRegistry.registerPath({
+      method,
+      path,
+      operationId: name,
+      request: {
+        ...(params && { params }),
+        ...(search && { query: search }),
+        ...(body && { body: { required: true, content: { "application/json": { schema: body } } } }),
+      },
+      responses: {
+        [status]: {
+          description: "Done",
+          ...(answer && { content: { "application/json": { schema: answer } } }),
+        },
+        ...Object.fromEntries(
+          [...new Set(codes.map((code) => errorStatus[code]))].map((number) => [
+            number,
+            {
+              description: codes.filter((code) => errorStatus[code] === number).join(", "),
+              content: { "application/problem+json": { schema: problem } },
+            },
+          ]),
+        ),
+      },
+    });
+    app.on(method.toUpperCase(), path.replaceAll(/\{(\w+)\}/g, ":$1"), async (c) => {
+      // First of all, so that a stranger learns nothing about what a command expects.
+      const person = findPerson && (await findPerson(c));
+      const asked = {
+        params: params && readOrRefuse(params, c.req.param()),
+        search: search && readOrRefuse(search, c.req.query()),
+        body: body && readOrRefuse(body, await jsonOf(c)),
+        c,
+      } as Asked<Params, Search, Body>;
+      const result = await work(person, asked);
+      return answer ? c.json(answer.parse(result) as object, 200) : c.body(null, 204);
+    });
+  }
+
+  return {
+    /** For somebody who is not signed in yet. */
+    forAnyone<Params, Search, Body, Answer>(
+      command: Command<Params, Search, Body, Answer>,
+      work: (asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
+    ) {
+      add(command, null, (_, asked) => work(asked));
+    },
+    forPerson<Params, Search, Body, Answer>(
+      command: Command<Params, Search, Body, Answer>,
+      work: (person: Person, asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
+    ) {
+      add(command, personOrRefuse, (person, asked) => work(person!, asked));
+    },
+  };
+
+  async function personOrRefuse(c: Context<Env>): Promise<Person> {
+    const person = await whoAsks(c);
+    if (!person) throw new Refusal("sign_in_needed");
+    return person;
+  }
+}
+
+function readOrRefuse(schema: Schema, input: unknown): unknown {
+  const result = read(schema, input);
+  if (!result.ok) throw new Refusal("invalid", { fields: result.fields.slice(0, limits.pageSize) });
+  return result.value;
+}
+
+async function jsonOf(c: Context<Env>): Promise<unknown> {
+  if (!/^application\/json\s*(;|$)/i.test(c.req.header("Content-Type") ?? ""))
+    throw new Refusal("wrong_type");
+  try {
+    return await c.req.json();
+  } catch (error) {
+    // Too large is not the same as wrong, and only the first knows itself.
+    if (error instanceof SyntaxError) throw new Refusal("invalid");
+    throw error;
+  }
+}

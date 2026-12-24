@@ -6,6 +6,7 @@ import { start } from "./process.ts";
 import { messagesLeft } from "./reminders.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
+import { tidy } from "./tidy.ts";
 
 await start("worker", async () => {
   const settings = readSettings("worker", process.env);
@@ -34,8 +35,9 @@ await start("worker", async () => {
       log("messages are late");
     }
   });
+  const stopTidying = repeat("tidy", 60 * 60 * 1000, () => tidy(pool));
   return async () => {
-    await stop();
+    await Promise.all([stop(), stopTidying()]);
     await pool.end();
   };
 });

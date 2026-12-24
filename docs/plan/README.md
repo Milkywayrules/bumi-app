@@ -149,6 +149,6 @@ WCAG 2.2 AA is the target. The design rules for focus, contrast and motion apply
 | Browser push on iPhones needs the Home Screen | Telegram and email come first. Push is an extra |
 | Telegram could be blocked in Indonesia, or a person may not use it | In-app and email must work alone |
 | A free email plan has a daily limit | One summary for each person and day, and capacity kept free for sign-in codes. An alarm at 70% |
-| better-auth had many security reports in 2026, all fixed | Only the paths we need are open. Security updates within a day |
+| better-auth had many security reports in 2026, all fixed | None of its own paths are open. Security updates within a day |
 | Drizzle 1 changes its API | We use the part that stays. A monthly trial upgrade |
 | Tax rules change each year | Dated data with a source, checked every January |

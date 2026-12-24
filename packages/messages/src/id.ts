@@ -23,8 +23,15 @@ export const id = {
     text: "Datamu aman. Coba muat ulang halamannya.",
     again: "Muat ulang",
   },
+  mail: {
+    code: {
+      subject: "{code} adalah kode masuk {name}",
+      text: "Kode masukmu: {code}\n\nMasukkan kode ini di halaman tempat kamu memintanya. Kode berlaku 10 menit.\n\nJangan berikan kode ini ke siapa pun, termasuk yang mengaku dari {name}. Kalau kamu tidak memintanya, abaikan email ini.",
+    },
+  },
   errors: {
     invalid: "Ada isian yang belum benar.",
+    wrong_code: "Kodenya salah. Cek lagi email dari kami.",
     sign_in_needed: "Masuk dulu untuk melanjutkan.",
     fresh_code_needed: "Untuk langkah ini, masukkan kode baru dari email.",
     not_allowed: "Kamu tidak punya izin untuk ini.",

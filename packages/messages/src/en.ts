@@ -22,8 +22,15 @@ export const en = {
     text: "Your data is safe. Try loading the page again.",
     again: "Load again",
   },
+  mail: {
+    code: {
+      subject: "{code} is your code for {name}",
+      text: "Your code: {code}\n\nType it on the page where you asked for it. It works for 10 minutes.\n\nNever give this code to anyone, not even to somebody who says they are from {name}. If you did not ask for it, ignore this email.",
+    },
+  },
   errors: {
     invalid: "Something in the form is not right yet.",
+    wrong_code: "This code is wrong. Look at our email again.",
     sign_in_needed: "Sign in first.",
     fresh_code_needed: "This step needs a new code from your email.",
     not_allowed: "You are not allowed to do this.",

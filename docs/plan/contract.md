@@ -38,6 +38,8 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 
 | Command | Request | Page | CLI | AI |
 | --- | --- | --- | --- | --- |
+| Sign in, sign out | `POST /sign-in/code`, `POST /sign-in`, `POST /sign-out` | ✓ | | |
+| Where I am signed in | `GET /devices`, `POST /devices/{id}/off`, `POST /devices/all-off` | ✓ | | |
 | Who am I, language, time, tour | `GET PATCH /me` | ✓ | id and name | |
 | Agreements | `GET POST /consents`, `POST /consents/{id}/withdraw` | ✓ | | |
 | Homes | `GET POST /homes`, `PATCH /homes/{homeId}` | ✓ | read | read |

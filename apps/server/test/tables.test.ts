@@ -19,7 +19,7 @@ test("Drizzle knows every table and column as the migrations made them", async (
   await db.connect();
   const { rows } = await db
     .query<Column & { name: string }>(`
-      select c.relname || '.' || a.attname as name,
+      select n.nspname || '.' || c.relname || '.' || a.attname as name,
         format_type(a.atttypid, a.atttypmod) as type,
         a.attnotnull as required,
         a.atthasdef as "filledIn",
@@ -28,7 +28,8 @@ test("Drizzle knows every table and column as the migrations made them", async (
           from pg_constraint k where k.conrelid = c.oid and k.contype = 'c' and k.conkey = array[a.attnum]
             and pg_get_constraintdef(k.oid) like '%= ANY (ARRAY[%') as values
       from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-      where c.relnamespace = 'app'::regnamespace and c.relkind = 'r'
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname in ('app', 'auth') and c.relkind = 'r'
     `)
     .finally(() => db.end());
   const real = Object.fromEntries(rows.map(({ name, ...column }) => [name, column]));
@@ -36,11 +37,11 @@ test("Drizzle knows every table and column as the migrations made them", async (
   const known: Record<string, Column> = {};
   for (const table of Object.values(tables)) {
     if (!(table instanceof PgTable)) continue;
-    const { name, columns } = getTableConfig(table);
+    const { schema, name, columns } = getTableConfig(table);
     for (const [property, column] of Object.entries(getTableColumns(table)))
       expect(property.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)).toBe(column.name);
     for (const column of columns) {
-      known[`${name}.${column.name}`] = {
+      known[`${schema}.${name}.${column.name}`] = {
         type: column.getSQLType().replace(/^time$/, "time without time zone"),
         required: column.notNull,
         filledIn: column.hasDefault,

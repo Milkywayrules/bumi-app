@@ -6,6 +6,11 @@ const good = {
   PUBLIC_URL: "https://example.com/",
   DATABASE_WEB_URL: "postgres://app_web:secret@db:5432/app",
   HEALTHCHECKS_PING_KEY: "key",
+  DATABASE_AUTH_URL: "postgres://app_auth:secret@db:5432/app",
+  AUTH_SECRET: "a1".repeat(32),
+  SIGN_UP_EMAILS: "sari@example.com, Bagas@example.com",
+  MAIL_FROM: "Test <test@example.com>",
+  RESEND_API_KEY: "key",
 };
 
 test("complete settings are read", () => {
@@ -13,13 +18,20 @@ test("complete settings are read", () => {
     APP_ENV: "staging",
     PUBLIC_URL: "https://example.com",
     PORT: 3000,
+    SIGN_UP_EMAILS: ["sari@example.com", "bagas@example.com"],
   });
 });
 
 test("a mistake names every setting and shows no value", () => {
-  const bad = { APP_ENV: "prod-secret", PUBLIC_URL: " ", DATABASE_WEB_URL: "mysql://root:hunter2@db" };
+  const bad = {
+    ...good,
+    APP_ENV: "prod-secret",
+    PUBLIC_URL: " ",
+    DATABASE_WEB_URL: "mysql://root:hunter2@db",
+    SIGN_UP_EMAILS: "sari@example.com;bagas",
+  };
   expect(() => readSettings("server", bad)).toThrow(
-    /^These settings are missing or wrong: APP_ENV, DATABASE_WEB_URL, PUBLIC_URL$/,
+    /^These settings are missing or wrong: APP_ENV, DATABASE_WEB_URL, PUBLIC_URL, SIGN_UP_EMAILS$/,
   );
 });
 
@@ -30,6 +42,13 @@ test("a deployment needs HTTPS and the alarm, a local computer does not", () => 
   expect(() => readSettings("server", { ...good, HEALTHCHECKS_URL: "http://example.com" })).toThrow(
     /: HEALTHCHECKS_URL$/,
   );
+});
+
+test("a deployment needs email and a list of who may join, a local computer does not", () => {
+  const { MAIL_FROM: _, RESEND_API_KEY: _key, SIGN_UP_EMAILS: _list, ...rest } = good;
+  expect(() => readSettings("server", rest)).toThrow(/: MAIL_FROM, RESEND_API_KEY, SIGN_UP_EMAILS$/);
+  expect(readSettings("server", { ...rest, APP_ENV: "local" }).MAIL_PER_DAY).toBe(100);
+  expect(readSettings("server", { ...good, SIGN_UP_EMAILS: "*" }).SIGN_UP_EMAILS).toEqual(["*"]);
 });
 
 test.each([
@@ -55,9 +74,10 @@ test("a part refuses to start with the settings of another", () => {
 });
 
 test("the backup needs a whole key and a storage behind HTTPS", () => {
-  const { DATABASE_WEB_URL: _, ...every } = good;
   const ops = {
-    ...every,
+    APP_ENV: good.APP_ENV,
+    PUBLIC_URL: good.PUBLIC_URL,
+    HEALTHCHECKS_PING_KEY: "key",
     DATABASE_BACKUP_URL: "postgres://app_backup:secret@db/app",
     BACKUP_KEY: "a1".repeat(32),
     BACKUP_S3_ENDPOINT: "https://storage.example.com/",

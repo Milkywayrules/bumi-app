@@ -32,9 +32,9 @@ flowchart LR
 | `DATABASE_WEB_URL`, `DATABASE_AI_URL`, `DATABASE_AUTH_URL` | server |
 | `DATABASE_ADMIN_URL`, `DATABASE_WORKER_URL`, and the four other database settings | worker. It makes the logins and gives each the password from its address |
 | `DATABASE_BACKUP_URL`, `BACKUP_KEY`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | ops |
-| `AUTH_SECRET`, `TRUSTED_IP_HEADER` | server |
+| `AUTH_SECRET`, `TRUSTED_IP_HEADER`, `SIGN_UP_EMAILS` | server |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | server, worker |
-| `MAIL_FROM`, `MAIL_PER_DAY`, and `RESEND_API_KEY` or `SMTP_URL` | server, worker |
+| `MAIL_FROM`, `MAIL_PER_DAY`, `RESEND_API_KEY` | server, worker |
 | `TELEGRAM_BOT_TOKEN` | server, worker |
 | `HEALTHCHECKS_PING_KEY`, one project for each environment | server, worker, ops |
 
