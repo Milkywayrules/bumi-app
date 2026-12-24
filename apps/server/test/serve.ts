@@ -3,6 +3,7 @@
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { openPool } from "../src/db/pool.ts";
+import { openDownloads } from "../src/downloads/make.ts";
 import { planEverySchedule } from "../src/reminders/dates.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
 import { planSummaries, sendSummaries } from "../src/reminders/summaries.ts";
@@ -15,7 +16,7 @@ const now = () => new Date("2027-01-13T03:00:00Z");
 
 const { adminUrl, password, stop } = await startPostgres();
 const urls = loginUrls(at(adminUrl, "template_app"), password);
-const { app, mails, close } = buildApp(urls, publicUrl, { now });
+const { app, files, mails, close } = buildApp(urls, publicUrl, { now });
 const worker = openPool(urls.app_worker, "test worker");
 const admin = openPool(at(adminUrl, "template_app"), "test admin");
 const sending = {
@@ -26,6 +27,7 @@ const sending = {
   now,
 };
 
+const downloads = openDownloads(worker, files);
 const all = new Hono();
 all.get("/test/mails", (c) => c.json(mails.filter(({ to }) => to === c.req.query("to"))));
 all.post("/test/worker", async (c) => {
@@ -36,6 +38,7 @@ all.post("/test/worker", async (c) => {
   await planEverySchedule(worker, now());
   await planSummaries(worker, now());
   await sendSummaries(worker, sending);
+  await downloads.make();
   return c.body(null, 204);
 });
 all.all("*", (c) => app.fetch(c.req.raw, c.env));

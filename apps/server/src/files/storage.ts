@@ -4,7 +4,14 @@ import type { Settings } from "../settings.ts";
 /** Where proofs live. Nobody but the server and the worker can open it. */
 export type FileStorage = {
   put: (key: string, parts: Uint8Array[], mediaType: string) => Promise<void>;
-  get: (key: string) => Promise<ReadableStream<Uint8Array>>;
+  /** For what is too large for the memory. Its size has to be known before. */
+  putStream: (
+    key: string,
+    stream: ReadableStream<Uint8Array>,
+    bytes: number,
+    mediaType: string,
+  ) => Promise<void>;
+  get: (key: string, patience?: number) => Promise<ReadableStream<Uint8Array>>;
   /** Works too when nothing is there. */
   remove: (key: string) => Promise<void>;
 };
@@ -35,8 +42,13 @@ function inBucket(settings: BucketSettings): FileStorage {
       const answer = await ask("PUT", at(key), { body, headers: { "Content-Type": mediaType } });
       await answer.body?.cancel();
     },
-    async get(key) {
-      const { body } = await ask("GET", at(key), { patience: 2 * 60_000 });
+    async putStream(key, body, bytes, mediaType) {
+      const headers = { "Content-Type": mediaType, "Content-Length": String(bytes) };
+      const answer = await ask("PUT", at(key), { body, headers, patience: 15 * 60_000 });
+      await answer.body?.cancel();
+    },
+    async get(key, patience = 2 * 60_000) {
+      const { body } = await ask("GET", at(key), { patience });
       if (!body) throw new StorageError("empty");
       return body;
     },
@@ -54,6 +66,9 @@ export function inMemory(): FileStorage & { kept: Map<string, Blob> } {
     kept,
     async put(key, parts) {
       kept.set(key, new Blob(parts as Uint8Array<ArrayBuffer>[]));
+    },
+    async putStream(key, stream) {
+      kept.set(key, await new Response(stream).blob());
     },
     async get(key) {
       const file = kept.get(key);

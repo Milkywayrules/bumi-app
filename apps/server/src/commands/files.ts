@@ -8,7 +8,7 @@ import { uploadHours } from "../files/uploads.ts";
 import { bytesOut, passOn, readBytes } from "../http/bytes.ts";
 import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
-import { inTurn, takeTurn } from "../http/turns.ts";
+import { inTurn, takePlace } from "../http/turns.ts";
 import { type AtHome, type Homes, inHome, notInBin, thingRow } from "./at-home.ts";
 
 const inFile = inHome.extend({ fileId: id });
@@ -165,7 +165,11 @@ export function filesCommands(
       const body =
         c.req.method === "HEAD"
           ? null
-          : await passOn(c, await placeToOpen(person.id), () => storage.get(row.storageKey));
+          : await passOn(
+              c,
+              await takePlace([`files open by ${person.id}`, opensOfOne], ["every open file", opens]),
+              () => storage.get(row.storageKey),
+            );
       return new Response(body, {
         headers: {
           "Content-Type": row.mediaType,
@@ -176,21 +180,6 @@ export function filesCommands(
       });
     },
   );
-}
-
-/** A place that lasts until the last byte went out, not only until the answer begins. */
-async function placeToOpen(personId: string): Promise<() => void> {
-  const leaveOwn = await takeTurn(`files open by ${personId}`, opensOfOne);
-  try {
-    const leave = await takeTurn("every open file", opens);
-    return () => {
-      leave();
-      leaveOwn();
-    };
-  } catch (error) {
-    leaveOwn();
-    throw error;
-  }
 }
 
 async function entryThere({ db, home }: AtHome, entryId: string): Promise<void> {
@@ -234,11 +223,13 @@ const endings: Record<(typeof fileTypes)[number], RegExp> = {
 export function disposition(name: string, mediaType: (typeof fileTypes)[number]): string {
   const ending = `.${mediaType.split("/")[1]}`;
   const whole = endings[mediaType].test(name) ? name : name + ending;
-  // RFC 5987. Half a character would stop the whole answer.
-  const coded = encodeURIComponent(whole.toWellFormed()).replaceAll(
+  const how = mediaType === "application/pdf" ? "attachment" : "inline";
+  return `${how}; filename="proof${ending}"; filename*=UTF-8''${coded(whole)}`;
+}
+
+/** A name in a header, after RFC 5987. Half a character would stop the whole answer. */
+export const coded = (name: string) =>
+  encodeURIComponent(name.toWellFormed()).replaceAll(
     /['()*]/g,
     (sign) => `%${sign.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  const how = mediaType === "application/pdf" ? "attachment" : "inline";
-  return `${how}; filename="proof${ending}"; filename*=UTF-8''${coded}`;
-}

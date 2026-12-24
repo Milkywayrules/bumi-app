@@ -4,8 +4,6 @@ import type { Pool } from "pg";
 export async function tidy(pool: Pool): Promise<void> {
   await pool.query("delete from auth.code where expires_at < now()");
   await pool.query("delete from auth.session where expires_at < now()");
-  // What somebody could take along when they left. A file goes before its row, so a row with one stays.
-  await pool.query("delete from app.export where expires_at < now() and storage_key is null");
   // The oldest backup is 35 days old, so nobody has to repeat these any more.
   await pool.query("delete from app.journal where copied_at < now() - interval '60 days'");
   // The longest limit counts one day.

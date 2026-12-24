@@ -1,7 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { homesOfPerson, limits, notice } from "@app/contract";
-import { openPool } from "../src/db/pool.ts";
-import { tidy } from "../src/tidy.ts";
 import { newApp } from "./client.ts";
 import { query } from "./postgres.ts";
 
@@ -9,7 +7,7 @@ const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 afterEach(() => void (lines.length = 0));
 
-const { newBrowser, adminUrl, seal, urls } = await newApp();
+const { newBrowser, adminUrl, seal } = await newApp();
 
 let people = 0;
 async function newPerson(name: string) {
@@ -349,18 +347,4 @@ test("letting somebody in while they change their mind never breaks", async () =
     expect(answers.map(({ status }) => status)).not.toContain(500);
     expect(answers[1].status).toBe(204);
   }
-});
-
-test("the copy that somebody could take along is gone after its 30 days", async () => {
-  const { path, join } = await newHome();
-  const [bagas, citra] = [await join("Bagas"), await join("Citra")];
-  for (const who of [bagas, citra]) await ok(who, "POST", `${path}/members/${who.id}/leave`);
-  await query(adminUrl, `update app.export set expires_at = now() where person_id = '${bagas.id}'`);
-  const worker = openPool(urls.app_worker, "test worker");
-  await tidy(worker);
-  const { rows } = await worker.query(
-    `select person_id as id from app.export where person_id in ('${bagas.id}', '${citra.id}')`,
-  );
-  await worker.end();
-  expect(rows).toEqual([{ id: citra.id }]);
 });
