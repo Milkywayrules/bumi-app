@@ -2,6 +2,8 @@
 
 <!-- What changed and why, in a few sentences. Add a diagram if it helps. -->
 
+<!-- One of: Closes #12 / Part of #12 / No issue: <reason> -->
+
 ## How it was checked
 
 <!-- Commands you ran and what you saw. Then say what you did not check. -->

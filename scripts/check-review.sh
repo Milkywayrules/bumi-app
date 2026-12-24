@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a pull request's title, and that its description names the reviews of its last commit.
+# Checks a pull request's title, and that its description names an issue and the reviews of its last commit.
 #   PR_TITLE="..." PR_BODY="..." scripts/check-review.sh BASE
 # Everyone here shares one GitHub account, so this shows that a review
 # was recorded, not who did it. A pull request can also change this script, so it stops accidents, not intent.
@@ -29,6 +29,10 @@ python3 scripts/check_private.py --text "${PR_TITLE:-}" || failed=1
 
 # HTML comments are removed first, so the example in the template does not count.
 body="$(printf '%s' "${PR_BODY:-}" | tr -d '\r' | python3 -c 'import re, sys; print(re.sub(r"<!--.*?(-->|\Z)", "", sys.stdin.read(), flags=re.S))')"
+
+# Work that no issue knows about disappears from the board, so each change names one.
+grep -qiE '^((closes|fixes|resolves|part of) #[0-9]+|no issue: [^<[:space:]].*)' <<<"$body" ||
+  fail "the description needs a line such as: Closes #12, Part of #12, or No issue: <reason>"
 
 reviewed() {
   local kind="$1" sha

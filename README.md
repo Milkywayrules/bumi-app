@@ -21,6 +21,7 @@ Bumi records and reminds. It never moves money.
 | --- | --- |
 | see everything we still have to decide or build | [Topic tree](docs/topic-tree.md) |
 | know why something is the way it is | [Decisions](docs/decisions/README.md) |
+| meet the crew and see how work moves | [The crew](crew/README.md), [Workflow](docs/workflow.md) |
 | work on this repository | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | report a security problem | [SECURITY.md](SECURITY.md) |
 
