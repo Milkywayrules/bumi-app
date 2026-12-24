@@ -35,3 +35,10 @@ jobs:
         run: |
           bash scripts/check.sh --commits "origin/$BASE_REF"
           bash scripts/check-secrets.sh "origin/$BASE_REF"
+      - name: Install Node, pnpm and packages
+        run: |
+          tools="$(bash scripts/install-tools.sh)"
+          eval "$tools"
+          pnpm install --frozen-lockfile
+      - name: Check the code
+        run: bash scripts/check-code.sh

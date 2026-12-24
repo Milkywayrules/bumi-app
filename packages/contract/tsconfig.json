@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // The browser uses these files too, so nothing of Node may slip in.
+  "compilerOptions": { "types": [] },
+  "include": ["src"]
+}

@@ -13,7 +13,7 @@
 | Adding twice | Adding a thing, schedule or entry, and "done", carry a `clientId`. The second time returns the first result. For "done" without a payment, a date that is already closed with the same values counts as success |
 | Editing | Send `version`. An old one gets `409 stale` with the current row. A missing field stays as it is, `null` clears it |
 | Lists | `?after=` with a cursor, 50 at a time, 200 at most |
-| Unknown fields | Refused, so that a typing mistake cannot pass silently |
+| Unknown fields | Refused, so that a typing mistake cannot pass silently. The answer names the object around them and never the field itself, because somebody typed it |
 | Not yours | `404`, the same as something that does not exist |
 | Texts | The server returns codes and values. The words live in `packages/messages` |
 
@@ -78,7 +78,7 @@ It is the most used command, so it does the whole job in one transaction:
 ```ts
 export const markDone = z.strictObject({
   clientId: z.uuid(),
-  version: z.int().positive(),
+  version,
   settledOn: localDate,            // defaults to today in the household's zone, on the page
   payment: z.strictObject({
     amountIdr: rupiah.nullable(),

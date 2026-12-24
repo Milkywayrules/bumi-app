@@ -75,7 +75,7 @@ packages/cli        the command line tool
 deploy           one Dockerfile, a compose file for local work and tests
 ```
 
-`packages/contract` imports nothing from the others, and `apps/web` never imports from `apps/server`. A lint rule checks both.
+`packages/contract` imports nothing from the others, and `apps/web` never imports from `apps/server`. `scripts/check-layout.mjs` checks this and says what each part may import.
 
 **The name can still change.** It appears in `packages/contract/src/brand.ts` (product name, short name, name of the command, support address) and in the setting `PUBLIC_URL`. Packages are called `@app/…`, tables, roles, buckets, scopes and settings have neutral names. A check fails when the name appears anywhere else in the code.
 

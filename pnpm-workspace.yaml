@@ -1,0 +1,24 @@
+packages:
+  - apps/*
+  - packages/*
+
+# A new version waits seven days, so that a poisoned one is found before we install it.
+# A security fix that cannot wait gets its exact version in minimumReleaseAgeExclude, with the reason.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+# Install scripts of packages stay off, which is what pnpm does by itself. An exception needs a reason here.
+strictDepBuilds: false
+allowBuilds: {}
+blockExoticSubdeps: true
+savePrefix: ""
+catalogMode: strict
+
+catalog:
+  "@hono/zod-openapi": ^1.6.0
+  "@types/node": ^26.0.0
+  hono: ^4.13.0
+  oxfmt: ^0.83.0
+  oxlint: ^1.98.0
+  typescript: ^7.0.0
+  vitest: ^5.1.0
+  zod: ^4.6.0
