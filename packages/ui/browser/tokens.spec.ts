@@ -17,6 +17,7 @@ const pairs: [front: string, back: string, least: number][] = [
   ["--on-action", "--action-hover", 4.5],
   ["--on-scene-action", "--scene-action", 4.5],
   ["--on-tint", "--panel", 4.5],
+  ["--rest-on-panel", "--panel", 3],
 ];
 const onItem: typeof pairs = [
   ["--on-tint", "--tint-top", 4.5],

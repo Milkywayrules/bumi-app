@@ -5,6 +5,15 @@ const paths = {
   clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   check: "m5 12.5 4.5 4.5L19 7",
   plus: "M12 5v14M5 12h14",
+  close: "M6 6l12 12M18 6 6 18",
+  previous: "m14.5 5-7 7 7 7",
+  next: "m9.5 5 7 7-7 7",
+  home: "m3.5 11 8.5-7.5 8.5 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20",
+  calendar:
+    "M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5ZM4 10h16M8 3v4M16 3v4",
+  list: "M4 5h5v5H4ZM4 14h5v5H4ZM13 6h7M13 9.5h5M13 15h7M13 18.5h5",
+  people:
+    "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c.3-4 3-6 6.5-6s6.2 2 6.5 6M16 4.5a3.2 3.2 0 0 1 0 6M18 14.5c2 .8 3.3 2.6 3.5 5.5",
 } as const;
 export type IconName = keyof typeof paths;
 

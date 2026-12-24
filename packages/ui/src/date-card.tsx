@@ -38,7 +38,7 @@ export function DateShelf({ label, children }: { label: string; children: ReactN
   return (
     <ul
       aria-label={label}
-      className="-mx-4 flex snap-x scroll-px-4 list-none gap-4 overflow-x-auto px-4 py-1.5 [scrollbar-width:none]"
+      className="-mx-4 flex snap-x scroll-px-4 list-none gap-4 overflow-x-auto overflow-y-hidden px-4 py-1.5 [scrollbar-width:none]"
     >
       {children}
     </ul>

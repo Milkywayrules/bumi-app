@@ -31,7 +31,10 @@
   --color-scene-action: var(--scene-action);
   --color-on-scene-action: var(--on-scene-action);
   --color-scene-quiet: var(--scene-quiet);
+  --color-rest-on-panel: var(--rest-on-panel);
+  --color-shade: var(--shade);
   --color-tint: var(--tint);
+  --color-tint-glow: var(--tint-glow);
   --color-tint-soft: var(--tint-soft);
   --color-tint-hill: var(--tint-hill);
   --radius-control: var(--corner);
