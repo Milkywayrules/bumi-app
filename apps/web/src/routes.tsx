@@ -208,8 +208,12 @@ const settings = createRoute({
   getParentRoute: () => inside,
   path: "/settings",
   loader: async () => {
-    const [channels, devices] = await Promise.all([api.channels(), api.devices()]);
-    return { channels: channels.items, devices: devices.items };
+    const [channels, devices, downloads] = await Promise.all([
+      api.channels(),
+      api.devices(),
+      api.downloads(),
+    ]);
+    return { channels: channels.items, devices: devices.items, downloads: downloads.items };
   },
   component: lazyRouteComponent(() => import("./pages/settings.tsx"), "Settings"),
 });

@@ -75,13 +75,14 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const t = useTranslations("overview");
   const menu = useTranslations("menu");
   const words = useWords();
-  const { today, days, late, needsDate, soon, next } = overview;
+  const { days, late, needsDate, soon, next } = overview;
   const householdOf = useHouseholds(members);
   const pay = usePay({ days, householdOf });
   const { isPrivate, onlyMe } = usePrivate();
   const linkTo = useToThing();
 
   const nearest = late[0] ?? soon[0] ?? needsDate[0] ?? next!;
+  const today = days[nearest.homeId]!;
   const isNear = nearest.day !== null && daysBetween(today, nearest.day) <= soonDays;
   const coming = [...late, ...soon].filter((date) => date !== nearest);
   // Not the same bill again, one month later.
@@ -135,7 +136,7 @@ function Attention({ overview, members, unread }: { overview: Together; members:
           <Heading>{t("next")}</Heading>
           <DateShelf label={t("next")}>
             {coming.map((date) => (
-              <ShelfCard key={date.id} date={date} late={isLate(date, today)} />
+              <ShelfCard key={date.id} date={date} late={isLate(date, days[date.homeId]!)} />
             ))}
           </DateShelf>
         </section>

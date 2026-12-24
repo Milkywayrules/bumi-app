@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { useLanguage } from "../language.tsx";
 import { Heading, Page } from "../page.tsx";
 import { browserName } from "../parts/browser-name.ts";
+import { Downloads } from "../parts/downloads.tsx";
 import { Waiting } from "../parts/waiting.tsx";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
 import { accountChanged, chooseHome } from "../session.ts";
@@ -20,6 +21,7 @@ export function Settings() {
   const { session } = useRouteContext({ from: "/inside" });
   const { me, home, homes, waiting, personal } = session;
   const mine = useTranslations("private");
+  const copies = useTranslations("downloads");
   return (
     <Page title={t("title")}>
       <div className="mt-6 grid gap-x-10 gap-y-9 md:grid-cols-2">
@@ -76,6 +78,9 @@ export function Settings() {
         </Part>
         <Part title={t("look")}>
           <Look me={me} />
+        </Part>
+        <Part title={copies("title")}>
+          <Downloads />
         </Part>
         <Part title={t("devices")}>
           <Devices />
