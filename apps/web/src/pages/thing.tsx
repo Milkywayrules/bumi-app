@@ -116,6 +116,8 @@ export function ThingPage() {
           homeId={homeId}
           today={today}
           date={next}
+          repeats={whole.schedules.find(({ id }) => id === next.schedule.id)?.rule.mode !== "once"}
+          several={household.several}
           open={asking === "shift"}
           onClose={() => setAsking(null)}
         />
@@ -155,7 +157,7 @@ function Rule({ schedule, household }: { schedule: Schedule; household: Househol
         {expectedIdr !== null && `, ${t("usual", { amount: words.money(expectedIdr) })}`}
       </p>
       {assigneeId && <p>{charge("takesCare", { name: household.nameOf(assigneeId) })}</p>}
-      {backupId && <p>{charge("isBackup", { name: household.nameOf(backupId) })}</p>}
+      {assigneeId && backupId && <p>{charge("isBackup", { name: household.nameOf(backupId) })}</p>}
     </li>
   );
 }
@@ -323,7 +325,10 @@ function Edit({
   const [amount, setAmount] = useState(() => write(schedule?.expectedIdr ?? null));
   const [due, setDue] = useState(nextDay);
   const [assigneeId, setAssigneeId] = useState(schedule?.assigneeId ?? null);
-  const [backupId, setBackupId] = useState(schedule?.backupId ?? null);
+  const [backupId, setBackupId] = useState(
+    // When the person in charge left, everybody is told, and there is nothing to be a backup for.
+    schedule?.assigneeId ? schedule.backupId : null,
+  );
   const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
   const wrong = useFieldError(problem);
 

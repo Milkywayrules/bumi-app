@@ -139,20 +139,23 @@ test("a bill that is late already is there, and an unknown amount is counted", a
 });
 
 test("a bill can be paid in parts", async () => {
-  const { ok, bill, dates } = await newHome();
+  const { ok, send, bill, dates } = await newHome();
   await bill(monthly, { expectedIdr: 100 });
   const [{ id, version }] = await dates();
   const billed = await ok("PATCH", `/occurrences/${id}`, { version, billedIdr: 500 });
-  const pay = (amountIdr: number, partial: boolean) =>
-    ok("POST", `/occurrences/${id}/done`, {
+  const pay = (amountIdr: number, partial: boolean, seen: number) =>
+    send("POST", `/occurrences/${id}/done`, {
       clientId: uuid(),
-      version: billed.version,
+      version: seen,
       settledOn: "2027-01-10",
       payment: { amountIdr, paidBy: null, partial },
     });
-  expect((await pay(200, true)).date).toMatchObject({ status: "open", paidIdr: 200, billedIdr: 500 });
+  const { date } = (await pay(200, true, billed.version)).body;
+  expect(date).toMatchObject({ status: "open", paidIdr: 200, billedIdr: 500 });
+  // Somebody else, whose page is older, does not note the same part again.
+  expect(await pay(200, true, billed.version)).toMatchObject({ status: 409, body: { code: "stale" } });
   expect((await ok("GET", "/overview")).month).toEqual({ paidIdr: 200, openIdr: 300, unknown: 0 });
-  expect((await pay(300, false)).date).toMatchObject({ status: "done", paidIdr: 500 });
+  expect((await pay(300, false, date.version)).body.date).toMatchObject({ status: "done", paidIdr: 500 });
 });
 
 test("work, papers and purchases count from the day they were done", async () => {
@@ -286,6 +289,16 @@ test("a new day does not bring back a bill that somebody just paid", async () =>
   expect((await dates("&status=open"))[0]).toMatchObject({ day: "2027-02-25" });
 });
 
+test("one date does not go out of sight, or silent for years", async () => {
+  const { send, bill, dates } = await newHome();
+  await bill(monthly);
+  const [{ id, version }] = await dates();
+  for (const field of ["movedTo", "snoozedUntil"]) {
+    const { body } = await send("PATCH", `/occurrences/${id}`, { version, [field]: "2072-01-20" });
+    expect(body.fields).toEqual([{ path: field, code: "date_too_far" }]);
+  }
+});
+
 test("a new day does not double a bill that somebody just paid in part", async () => {
   const { ok, send, bill, dates, days } = await newHome();
   const { schedule } = await bill(monthly);
@@ -300,9 +313,14 @@ test("a new day does not double a bill that somebody just paid in part", async (
   const change = { version: 1, nextDate: { id, version }, rule: { anchorDate: "2027-01-25" } };
   const refused = await send("PATCH", `/schedules/${schedule.id}`, change);
   expect(refused).toMatchObject({ status: 409, body: { code: "stale" } });
+  // Also for somebody who has seen the payment, because the money stays with its date.
+  const nextDate = { id, version: version + 1 };
+  const again = await send("PATCH", `/schedules/${schedule.id}`, { ...change, nextDate });
+  expect(again).toMatchObject({ status: 409, body: { code: "stale" } });
   expect(await days()).toEqual(before);
-  // An amount changes nothing about the days.
-  await ok("PATCH", `/schedules/${schedule.id}`, { version: 1, nextDate: { id, version }, expectedIdr: 5 });
+  // An amount changes nothing about the days, and neither does the rule of before.
+  const same = { version: 1, nextDate, expectedIdr: 5, rule: { anchorDate: monthly.anchorDate } };
+  await ok("PATCH", `/schedules/${schedule.id}`, same);
 });
 
 test("a new rule keeps a bill that is paid in part, and what people said about the others", async () => {
@@ -339,7 +357,13 @@ test("a bill with one day that is paid in part moves, and is over when the rest 
   };
   const { date } = await pay(true);
   await ok("PATCH", `/occurrences/${date.id}`, { version: date.version, movedTo: "2027-02-03" });
-  await ok("PATCH", `/schedules/${schedule.id}`, { version: 1, rule: { anchorDate: "2027-03-01" } });
+  const [{ version }] = await dates();
+  const nextDate = { id: date.id, version };
+  await ok("PATCH", `/schedules/${schedule.id}`, {
+    version: 1,
+    nextDate,
+    rule: { anchorDate: "2027-03-01" },
+  });
   expect(await dates()).toMatchObject([{ id: date.id, day: "2027-03-01", movedTo: null, paidIdr: 100 }]);
   expect(await pay(false)).toMatchObject({ date: { status: "done", paidIdr: 200 }, next: null });
   expect(await dates("&status=open")).toEqual([]);

@@ -47,7 +47,8 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
   const { read, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
-  const [amount, setAmount] = useState(() => write(askedFor(date)));
+  const whole = write(askedFor(date));
+  const [amount, setAmount] = useState(whole);
   const [day, setDay] = useState(today);
   const [partial, setPartial] = useState(false);
   const [paidBy, setPaidBy] = useState(household.myId);
@@ -62,21 +63,30 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
 
   const save = () =>
     run(async () => {
-      const { next, entry } = await api.markDone(homeId, date.id, {
+      const {
+        date: after,
+        next,
+        entry,
+      } = await api.markDone(homeId, date.id, {
         clientId,
         version: date.version,
         settledOn: day,
         payment: { amountIdr: read(amount), paidBy, partial },
       });
-      let text = partial
-        ? t("partialDone", { thing, amount: words.money(read(amount)!) })
+      // The second try after a lost answer gives back what the first one noted, so the form does not decide.
+      const isOpen = after.status === "open";
+      const noted = entry && "amountIdr" in entry.content ? entry.content.amountIdr : null;
+      let text = isOpen
+        ? t("partialDone", { thing, amount: words.money(noted ?? 0) })
         : next?.day
           ? t("doneNext", { thing, day: words.day(next.day) })
           : t("done", { thing });
       if (file && entry) {
         setSending(true);
         // The payment is noted already, so a photo that fails must not look like a failed payment.
-        await sendProof(homeId, entry, file).catch(() => (text = t("photoFailed", { thing })));
+        await sendProof(homeId, entry, file).catch(
+          () => (text = t(isOpen ? "partPhotoFailed" : "photoFailed", { thing })),
+        );
         setSending(false);
       }
       // The form closes when the page shows the payment. Before that, another form would start from old values.
@@ -111,7 +121,17 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
           onChange={setAmount}
           error={(missing && partial && !read(amount) && fields("required")) || wrong("amountIdr")}
         />
-        <SwitchRow label={t("partial")} detail={t("partialText")} checked={partial} onChange={setPartial} />
+        <SwitchRow
+          label={t("partial")}
+          detail={t("partialText")}
+          checked={partial}
+          onChange={(on) => {
+            setPartial(on);
+            // The whole amount is not a part, and two quick taps would leave a bill of nothing open.
+            if (on && amount === whole) setAmount("");
+            if (!on && amount === "") setAmount(whole);
+          }}
+        />
         {household.several && (
           <div className="grid gap-2">
             {/* The group below has the same name for a screen reader. */}

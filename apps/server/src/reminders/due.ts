@@ -1,5 +1,5 @@
 import { calendar, type Day, dayThatCounts, reminderDays, templateOn } from "@app/contract";
-import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import type { Db } from "../db/as-person.ts";
 import {
   deliveries,
@@ -40,20 +40,26 @@ const mostDates = 5000;
 
 const theDay = sql<Day | null>`coalesce(${occurrences.movedTo}, least(${occurrences.dueOn}, ${occurrences.guessOn}))`;
 
+/** Whether the named person can still hear of it. Otherwise it would reach nobody. */
+const hears = (person: typeof occurrences.claimedBy | typeof schedules.assigneeId) =>
+  sql`exists (select from app.membership m where m.household_id = ${occurrences.householdId}
+    and m.person_id = ${person} and m.approved_at is not null and m.left_at is null and not m.muted)`;
+
 /**
  * What this person has to know today on this channel: first what they can still do in time, then what is late,
  * the newest first, so that old things never hide the bill of today. Null is the app itself.
  *
  * The person in charge is told. When somebody else said "Saya urus", only they are. The backup hears it
- * from two days before. Without anybody in charge, everybody at home does.
+ * from two days before. Without anybody in charge, everybody at home does. Whoever left or muted the home
+ * counts as nobody.
  */
 export async function dueFor(db: Db, personId: string, channelId: string | null, today: Day): Promise<Due[]> {
   const theirs = or(
     eq(occurrences.claimedBy, personId),
     and(
-      isNull(occurrences.claimedBy),
+      not(hears(occurrences.claimedBy)),
       or(
-        isNull(schedules.assigneeId),
+        not(hears(schedules.assigneeId)),
         eq(schedules.assigneeId, personId),
         and(eq(schedules.backupId, personId), sql`${theDay} <= ${today}::date + 2`),
       ),

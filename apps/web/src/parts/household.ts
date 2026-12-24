@@ -8,10 +8,16 @@ export function useHousehold(members: Member[]) {
   const { session } = useRouteContext({ from: "__root__" });
   const myId = session!.me.id;
   const atHome = members.filter(({ state }) => state === "at_home");
-  const nameOf = (id: string) =>
-    id === myId ? t("me") : (members.find(({ personId }) => personId === id)?.name ?? t("somebody"));
+  const nameOf = (id: string) => {
+    if (id === myId) return t("me");
+    const member = members.find(({ personId }) => personId === id);
+    const name = member?.name ?? t("somebody");
+    // People can change their name after they left, so it must not pass for somebody who lives here.
+    return member?.state === "at_home" ? name : t("left", { name });
+  };
   return {
     myId,
+    isMuted: session!.home?.muted === true,
     several: atHome.length > 1,
     nameOf,
     /** For a choice, with this person first. */

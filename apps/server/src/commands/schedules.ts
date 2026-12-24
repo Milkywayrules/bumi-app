@@ -61,8 +61,10 @@ export function schedulesCommands(atHome: HomeCommands) {
     },
     async (at, { params: { scheduleId }, body: { version, nextDate, rule: wanted, ...values } }) => {
       const { db, today } = at;
-      await mustLiveHere(at, { assigneeId: values.assigneeId, backupId: values.backupId });
       const row = sameVersion(await lockSchedule(at, scheduleId), version);
+      // After the version, because somebody who left took their name off the schedule.
+      await mustLiveHere(at, { assigneeId: values.assigneeId, backupId: values.backupId });
+      const newRule = wanted && changedRule(row, wanted);
       const isPaidInPart = await paidInPart(db, row.id);
       if (nextDate) {
         const dates = await datesOf(db, row);
@@ -70,10 +72,11 @@ export function schedulesCommands(atHome: HomeCommands) {
           dates.find((date) => date.id === nextDate.id),
           nextDate.version,
         );
-        // Such a date stays where its money is, and the new rule would add the same bill beside it.
-        if (wanted && isPaidInPart(seen)) throw new Refusal("stale", { params: { version: seen.version } });
+        // Such a date stays where its money is, and the new rule would add the same bill beside it. A bill
+        // without a rule has only this one date, which moves.
+        if (newRule && row.mode !== "once" && isPaidInPart(seen))
+          throw new Refusal("stale", { params: { version: seen.version } });
       }
-      const newRule = wanted && changedRule(row, wanted);
       const changes = changesOf(row, values);
       if (newRule) {
         const { rule, replace, move } = changeRule(

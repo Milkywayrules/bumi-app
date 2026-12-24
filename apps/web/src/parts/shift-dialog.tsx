@@ -9,23 +9,34 @@ import { Trouble, useFieldError, useSave } from "../work.tsx";
 const ways = ["move", "snooze", "skip"] as const;
 type Way = (typeof ways)[number];
 
-type Props = { homeId: string; today: Day; date: DueDate; open: boolean; onClose: () => void };
+type Props = {
+  homeId: string;
+  today: Day;
+  date: DueDate;
+  /** Whether more dates follow this one. */
+  repeats: boolean;
+  /** Whether others live here too. */
+  several: boolean;
+  open: boolean;
+  onClose: () => void;
+};
 
 /** What somebody does with one date that cannot go as planned. The rule and all other dates stay. */
-export function ShiftDialog({ homeId, today, date, open, onClose }: Props) {
+export function ShiftDialog({ homeId, today, date, repeats, several, open, onClose }: Props) {
   const t = useTranslations("shift");
   const app = useTranslations("app");
   const required = useTranslations("fields")("required");
-  const past = useTranslations("fields")("date_in_past");
   const words = useWords();
   const [way, setWay] = useState<Way>("move");
   const [movedTo, setMovedTo] = useState(date.day ?? "");
-  const [snoozedUntil, setSnoozedUntil] = useState(date.snoozedUntil ?? addDays(today, 1));
+  const [snoozedUntil, setSnoozedUntil] = useState(
+    date.snoozedUntil && date.snoozedUntil > today ? date.snoozedUntil : addDays(today, 1),
+  );
   const { busy, problem, show, run } = useSave({ onOld: onClose });
   const wrong = useFieldError(problem);
   const { id, version } = date;
   const work = {
-    move: () => api.changeDate(homeId, id, { version, movedTo }),
+    move: () => api.changeDate(homeId, id, { version, movedTo: movedTo === date.dueOn ? null : movedTo }),
     snooze: () => api.changeDate(homeId, id, { version, snoozedUntil }),
     skip: () => api.skipDate(homeId, id, { version }),
   }[way];
@@ -43,6 +54,7 @@ export function ShiftDialog({ homeId, today, date, open, onClose }: Props) {
         onSubmit={(event) => {
           event.preventDefault();
           if (day === "" || isPast) return;
+          if (way === "move" && movedTo === date.day) return onClose();
           void run(async () => {
             await work();
             await show(t(`${way}.done`, { thing: date.thing.name, day: words.day(day) }));
@@ -58,17 +70,27 @@ export function ShiftDialog({ homeId, today, date, open, onClose }: Props) {
           onChange={setWay}
         />
         {way === "skip" ? (
-          <p>{t("skip.text")}</p>
+          <p>{t(repeats ? "skip.text" : "skip.onceText")}</p>
         ) : (
           <TextField
             key={way}
             label={t(`${way}.day`)}
-            help={t(`${way}.text`)}
+            help={
+              way === "move"
+                ? t(repeats ? "move.text" : "move.onceText")
+                : t(several ? "snooze.text" : "snooze.aloneText")
+            }
             name={way}
             type="date"
             value={day}
             onValueChange={way === "move" ? setMovedTo : setSnoozedUntil}
-            error={day === "" ? required : isPast ? past : wrong(way === "move" ? "movedTo" : "snoozedUntil")}
+            error={
+              day === ""
+                ? required
+                : isPast
+                  ? t("snooze.past")
+                  : wrong(way === "move" ? "movedTo" : "snoozedUntil")
+            }
           />
         )}
         <Trouble problem={problem} />

@@ -88,7 +88,8 @@ test("a bill is paid in two parts by two people", async ({ page, browser }) => {
   await button(page, "Tandai lunas").click();
   const dialog = page.getByRole("dialog", { name: "Air sudah dibayar?" });
   await dialog.getByRole("switch", { name: "Baru sebagian" }).click();
-  await dialog.getByLabel("Dibayar berapa?").fill("");
+  // The whole amount is not a part.
+  await expect(dialog.getByLabel("Dibayar berapa?")).toHaveValue("");
   await dialog.getByRole("button", { name: "Catat pembayaran" }).click();
   await expect(dialog.getByText("Bagian ini perlu diisi.")).toBeVisible();
   await dialog.getByLabel("Dibayar berapa?").fill("100.000");
@@ -106,6 +107,73 @@ test("a bill is paid in two parts by two people", async ({ page, browser }) => {
   await message(page, "Air ditandai lunas.");
   await expect(page.getByText("13 Jan 2027, Bagas")).toBeVisible();
   await expect(page.getByText("13 Jan 2027, Kamu")).toBeVisible();
+  await phone.context().close();
+});
+
+test("a second try after a lost answer says what the first one noted", async ({ page, mistakes }) => {
+  const { ask } = await signedIn(page);
+  const { things } = await newHome(ask, january);
+  await page.goto(`/things/${things[1]!.id}`);
+  await button(page, "Tandai lunas").click();
+  const dialog = page.getByRole("dialog", { name: "Listrik sudah dibayar?" });
+  await dialog.getByRole("switch", { name: "Baru sebagian" }).click();
+  await dialog.getByLabel("Dibayar berapa?").fill("100.000");
+  // The server notes it, and only its answer is lost.
+  await page.route(
+    "**/done",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await dialog.getByRole("button", { name: "Catat pembayaran" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  // The browser notes the lost connection.
+  expect(mistakes.splice(0)).toHaveLength(1);
+  await dialog.getByRole("switch", { name: "Baru sebagian" }).click();
+  await dialog.getByRole("button", { name: "Tandai lunas" }).click();
+  await message(page, "100.000 untuk Listrik dicatat. Sisanya tetap kami ingatkan.");
+  await expect(page.getByText(/^Sudah dibayar Rp.100.000$/)).toBeVisible();
+});
+
+test("a part whose photo fails is not called paid", async ({ page, mistakes }) => {
+  const { ask } = await signedIn(page);
+  const { things } = await newHome(ask, january);
+  await page.route("**/files", (route) => route.abort());
+  await page.goto(`/things/${things[1]!.id}`);
+  await button(page, "Tandai lunas").click();
+  const dialog = page.getByRole("dialog", { name: "Listrik sudah dibayar?" });
+  await dialog.getByRole("switch", { name: "Baru sebagian" }).click();
+  await dialog.getByLabel("Dibayar berapa?").fill("100.000");
+  await dialog
+    .locator("input[type=file]")
+    .setInputFiles({ name: "struk.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await dialog.getByRole("button", { name: "Catat pembayaran" }).click();
+  await message(page, "Pembayaran Listrik dicatat, tapi fotonya belum tersimpan.");
+  expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("somebody leaves while the other one edits their bill", async ({ page, browser, mistakes }) => {
+  const { sari, bagas, phone, home, things } = await together(page, browser);
+  const { id } = await bagas.ask("GET", "/me");
+  const whole = await sari.ask("GET", `/homes/${home.id}/things/${things[1]!.id}`);
+  const [schedule] = whole.schedules;
+  const path = `/homes/${home.id}/schedules/${schedule.id}`;
+  await sari.ask("PATCH", path, { version: schedule.version, assigneeId: id });
+  await page.goto(`/things/${things[1]!.id}`);
+  await button(page, "Ubah").click();
+  await page.getByLabel("Biasanya berapa?").fill("500.000");
+  await bagas.ask("POST", `/homes/${home.id}/members/${id}/leave`, {});
+  await button(page, "Simpan").click();
+  // The page shows what is true now, and the next try works.
+  await expect(page.getByRole("dialog", { name: "Ubah Listrik" })).toBeHidden();
+  // The browser notes that the server said no.
+  expect(mistakes.splice(0)).toHaveLength(1);
+  await button(page, "Ubah").click();
+  await page.getByLabel("Biasanya berapa?").fill("500.000");
+  await button(page, "Simpan").click();
+  await message(page, "Perubahan tersimpan.");
   await phone.context().close();
 });
 
@@ -135,7 +203,7 @@ test("a new day for a bill that is paid in part moves only that date", async ({ 
   expect(days).toEqual(["2027-01-25", "2027-02-20"]);
 });
 
-test("one date moves, waits or is left out, and the next ones stay", async ({ page }) => {
+test("one date moves, waits or is left out, and the next ones stay", async ({ page, mistakes }) => {
   const { ask } = await signedIn(page);
   const { things } = await newHome(ask, january);
   await page.goto(`/things/${things[1]!.id}`);
@@ -145,6 +213,11 @@ test("one date moves, waits or is left out, and the next ones stay", async ({ pa
     await dialog.getByRole("radio", { name: way }).click();
   };
   await open("Geser tanggal");
+  await dialog.getByLabel("Pindah ke").fill("2072-01-22");
+  await dialog.getByRole("button", { name: "Geser tanggal" }).click();
+  await expect(dialog.getByText("Tanggal ini terlalu jauh. Cek lagi tahunnya.")).toBeVisible();
+  // The browser notes that the server said no.
+  expect(mistakes.splice(0)).toHaveLength(1);
   await dialog.getByLabel("Pindah ke").fill("2027-01-22");
   await looksRight(page);
   await dialog.getByRole("button", { name: "Geser tanggal" }).click();
@@ -154,7 +227,7 @@ test("one date moves, waits or is left out, and the next ones stay", async ({ pa
   await open("Tunda pengingat");
   await dialog.getByLabel("Ingatkan lagi mulai").fill("2027-01-13");
   await dialog.getByRole("button", { name: "Tunda pengingat" }).click();
-  await expect(dialog.getByText("Tanggal ini sudah lewat.")).toBeVisible();
+  await expect(dialog.getByText("Pilih mulai besok.")).toBeVisible();
   await dialog.getByLabel("Ingatkan lagi mulai").fill("2027-01-18");
   await dialog.getByRole("button", { name: "Tunda pengingat" }).click();
   await message(page, "Pengingat Listrik ditunda sampai Senin, 18 Januari.");

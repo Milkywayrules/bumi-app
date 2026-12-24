@@ -8,7 +8,7 @@ import type { Household } from "./household.ts";
 type Props = { homeId: string; date: DueDate; household: Household; look: "quiet" | "scene-quiet" };
 
 /** "Saya urus": the others at home are not reminded of this date any more. */
-export function Claim({ homeId, date, household: { several, myId }, look }: Props) {
+export function Claim({ homeId, date, household: { several, myId, isMuted }, look }: Props) {
   const t = useTranslations("charge");
   const { busy, save } = useSave({ inMessage: true });
   if (!several) return null;
@@ -20,7 +20,7 @@ export function Claim({ homeId, date, household: { several, myId }, look }: Prop
       onClick={() =>
         void save(
           () => api.changeDate(homeId, date.id, { version: date.version, claimed: !isMine }),
-          t(isMine ? "released" : "claimed"),
+          t(isMine ? "released" : isMuted ? "claimedMuted" : "claimed"),
         )
       }
     >

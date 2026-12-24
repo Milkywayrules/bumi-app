@@ -8,6 +8,7 @@ export const limits = {
   remindDays: 12,
   everyDays: 730,
   everyOther: 120, // weeks, months or years
+  shiftDays: 366, // how far one date can move, or be quiet
   everyKm: 1_000_000,
   quantityMilli: 99_999_999,
   schedulesAtOnce: 5,
