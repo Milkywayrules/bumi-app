@@ -59,13 +59,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const language = useMemo(
     () => ({
-      locale: shown?.locale ?? wanted,
+      // Already while it loads, so that a quick second thought still counts as a change.
+      locale: wanted,
       choose: (locale: Locale) => {
         want(locale);
         remember(locale);
       },
     }),
-    [shown, wanted],
+    [wanted],
   );
   if (!shown) return null;
   return (

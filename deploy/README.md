@@ -1,0 +1,83 @@
+# Deploy
+
+[The plan](../docs/plan/hosting.md) says why it is built like this. This page has the steps.
+
+| File | For |
+| --- | --- |
+| [Dockerfile](Dockerfile) | The three images |
+| [compose.yaml](compose.yaml) | One environment: `bumi-web`, `bumi-server`, `bumi-worker`, `bumi-ops` |
+| [compose.test.yaml](compose.test.yaml), [test.sh](test.sh) | Tries all of it, from an empty database to a restored backup |
+| [Caddyfile](Caddyfile) | What `bumi-web` sends itself, and what it hands to the server |
+| [staging.yml](../.github/workflows/staging.yml) | Every merge: build, try, publish, tell the server, look whether it arrived |
+
+## A new environment
+
+It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database already runs, in the same project and without a public port.
+
+1. After the very first merge, make the three packages of the repository public in GitHub, or the server may not download them.
+2. Make a resource of the type Docker Compose from this repository, branch `main`, file `deploy/compose.yaml`.
+3. **Turn on raw Compose deployment.** Without it, Coolify gives every part the settings of all. `bumi-server`, `bumi-worker` and `bumi-ops` then refuse to start, but `bumi-web` does not notice. If that ever happened, replace all passwords and keys.
+4. Turn off automatic deployment, because the images are not ready at the moment of a push. Keep preview deployments off, because a stranger could bring another compose file.
+5. Fill in the settings below. Set no domain in Coolify, because the compose file already names it for the proxy.
+6. Copy `SERVICE_HEX_64_BACKUP` into the password manager of the owner. **Without it no backup can be read.** It must never change while old backups matter. When this environment replaces a lost one, enter its old key here before the first deployment.
+7. In the storage for backups, set these rules. They need the owner's account, because the key of the app must not be able to change them.
+
+   | Folder | Cannot be deleted for | Is deleted after |
+   | --- | --- | --- |
+   | `hourly/` | 6 days | 7 days |
+   | `weekly/` | 34 days | 35 days |
+
+8. Deploy. Run `env` in the terminal of `bumi-web`, and look that it shows no password or key.
+9. Give each sign in the alarm service the time from [the plan](../docs/plan/hosting.md#alarms). Then stop `bumi-worker` for 15 minutes and look whether the owner gets the email.
+
+| Setting | Value |
+| --- | --- |
+| `APP_ENV` | `staging` or `production` |
+| `STACK_NAME` | A different one for each environment, such as `bumi-staging` |
+| `IMAGE_TAG` | `staging`, which follows every merge |
+| `PUBLIC_HOST`, `PUBLIC_URL` | `<domain>` and `https://<domain>` |
+| `PROXY_NETWORK` | The id of this resource, from its address in Coolify. Coolify makes a network with that name for the proxy |
+| `DATABASE_ADMIN_URL` | The internal address from the page of the database |
+| `DATABASE_HOST`, `DATABASE_NAME` | The host and the name in that address |
+| `DATABASE_NETWORK` | The network of the database. Coolify calls it `coolify` |
+| `SERVICE_PASSWORD_…`, `SERVICE_HEX_64_BACKUP` | Coolify makes them up. If one stays empty, enter what `openssl rand -hex 32` prints |
+| `HEALTHCHECKS_PING_KEY`, `BACKUP_S3_…` | From the owner. [The plan](../docs/plan/hosting.md#settings) has the list |
+| `WEB_MEMORY`, `WEB_CPUS`, and the same for `SERVER`, `WORKER` and `OPS` | The limits, such as `512m` and `0.5` |
+
+The workflow reads three secrets from the GitHub environment `staging`. Without them it publishes the images and stops there. **First let the environment accept only the branch `main`**, or a workflow on any branch could read them.
+
+| Secret | Value |
+| --- | --- |
+| `DEPLOY_URL` | The deploy webhook of the resource in Coolify |
+| `DEPLOY_TOKEN` | A token that can only deploy, and only this environment |
+| `PUBLIC_URL` | The same as above |
+
+Production is not ready yet. It will name its images by digest, because a tag can be moved after it was tried on staging.
+
+## Going back
+
+Set `IMAGE_TAG` to the full commit that worked, and deploy. The database stays as it is, because its tables always fit the version before.
+
+## Restoring a backup
+
+Try this on staging first. Stored copies are named after their time, such as `hourly/2027-01-20T080000Z`.
+
+1. Stop `bumi-server` and `bumi-worker`.
+2. Make a new, empty database next to the old one. Keep the old one. On another database server the logins are missing, so before this, start `bumi-worker` there once with any other empty database. It makes them.
+3. In the terminal of `bumi-ops`, fetch the copy. After a loss, name the last good one instead of `newest`, because an empty new app makes copies too.
+
+   ```bash
+   node src/fetch-backup.ts newest /tmp/backup
+   ```
+
+4. Restore it as the administrator of the database. It asks for the password, which would be readable for others in the command itself:
+
+   ```bash
+   pg_restore --exit-on-error --host <host> --username <administrator> --password --dbname <new name> /tmp/backup
+   ```
+
+   Then remove the readable copy, also when the restore failed: `rm /tmp/backup`
+
+5. Change `DATABASE_NAME` and `DATABASE_ADMIN_URL` to the new name, and deploy the whole resource. A restart is not enough: it keeps the old settings, and `bumi-ops` would go on copying the old database.
+
+Before other households join, a restore must also end all sessions, AI connections and invitations, and repeat the journal, as [the plan](../docs/plan/hosting.md#backups) says. Neither exists yet.

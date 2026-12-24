@@ -53,6 +53,8 @@ pnpm install
 pnpm check                                               # the same as CI
 ```
 
+A change to `deploy/`, to a package or to how a part starts also needs `bash deploy/test.sh`. It builds the images and tries them together, which takes a minute. CI always runs it.
+
 The server tests start PostgreSQL in Docker. The browser tests need `pnpm --filter @app/web exec playwright install chromium-headless-shell` once. Where that download is blocked, set `TEST_BROWSER` to the path of a Chromium that is already there.
 
 [The plan](docs/plan/README.md) says how the parts fit together. A new version of a package waits seven days before pnpm installs it. When an install fails for that reason, take the version before it. pnpm itself has no such guard, so check the age of a new one by hand.
@@ -64,7 +66,8 @@ The server tests start PostgreSQL in Docker. The browser tests need `pnpm --filt
 | `commit-msg` hook | Rejects a message that breaks the convention |
 | `pre-commit` hook | Warns when you commit on `main` |
 | `pre-push` hook | Blocks a push straight to `main` |
-| `ci` check | Runs `scripts/check.sh`: links, JSON, skills, decision and lesson headers, crew files, email addresses, common key formats, commit messages and authors. Then [gitleaks](https://github.com/gitleaks/gitleaks) looks for secrets, and `scripts/check-code.sh` checks format, lint, layout, types and tests |
+| `ci` check | Runs `scripts/check.sh`: links, JSON, skills, decision and lesson headers, crew files, email addresses, common key formats, commit messages and authors. Then [gitleaks](https://github.com/gitleaks/gitleaks) looks for secrets, `scripts/check-code.sh` checks format, lint, layout, types and tests, and `deploy/test.sh` tries the images together |
+| `staging` workflow | After a merge: builds and tries the images, publishes them and brings them to staging |
 | `review` check | Runs `scripts/check-review.sh`: the title, the issue and the `Reviewed:` lines |
 
 The hooks are copies from [verasic-skills](https://github.com/Milkywayrules/verasic-skills). Fix a problem there first, then copy the new version. A hook is easy to skip, so anything that must hold belongs in a check.

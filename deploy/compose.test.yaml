@@ -1,0 +1,48 @@
+# What the server has around the app, for deploy/test.sh: a database, a storage and an alarm service.
+services:
+  bumi-web:
+    ports: ["127.0.0.1::8080"]
+
+  bumi-server:
+    environment: &quick
+      HEALTHCHECKS_URL: http://alarm:3000
+      SIGN_EVERY_SECONDS: "2"
+  bumi-worker:
+    environment: *quick
+  bumi-ops:
+    environment: *quick
+
+  database:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?}
+    tmpfs: [/var/lib/postgresql]
+    networks: [database]
+
+  storage:
+    image: versity/versitygw@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: ["posix", "/data"]
+    environment:
+      ROOT_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:?}
+      ROOT_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:?}
+    tmpfs: ["/data/test-backups:mode=0777"]
+
+  # Remembers when it last heard each sign, and tells how many seconds ago that was.
+  alarm:
+    image: ${IMAGES:?}/server:${IMAGE_TAG:?}
+    pull_policy: never
+    command:
+      - node
+      - --eval
+      - |
+        const heard = {};
+        // Starts an answer and breaks off.
+        const breakOff = (answer) => answer.writeHead(200, { "Content-Length": 9 }).write("a", () => answer.destroy());
+        require("node:http").createServer((request, answer) => {
+          if (request.url.startsWith("/api/broken")) return breakOff(answer);
+          const sign = /^\/key\/(\w+)\?create=1$$/.exec(request.url)?.[1];
+          if (request.method === "POST" && sign) heard[sign] = Date.now();
+          const ago = Object.entries(heard).map(([name, at]) => [name, (Date.now() - at) / 1000]);
+          answer.end(JSON.stringify(Object.fromEntries(ago)));
+        }).listen(3000);
+    init: true

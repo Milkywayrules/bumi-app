@@ -1,0 +1,80 @@
+# Brings every merge to staging: build, try, publish, tell the server, and look whether it arrived.
+# The log is public, so it never shows an address. deploy/README.md says where the secrets come from.
+name: staging
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# One after the other. A newer merge replaces one that still waits.
+concurrency:
+  group: staging
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Node
+        run: bash scripts/install-tools.sh
+      - name: Build the images and try them together
+        run: bash deploy/test.sh "$GITHUB_SHA"
+      - name: Publish exactly these images
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          trap 'docker logout ghcr.io' EXIT
+          printf %s "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          images="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for part in web server ops; do
+            docker tag "local/$part:$GITHUB_SHA" "$images/$part:$GITHUB_SHA"
+            docker push --quiet "$images/$part:$GITHUB_SHA"
+          done
+          # Only when all three are there, so that staging never gets a mix.
+          for part in web server ops; do
+            docker tag "local/$part:$GITHUB_SHA" "$images/$part:staging"
+            docker push --quiet "$images/$part:staging"
+          done
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    steps:
+      - name: Tell the server and wait for the new version
+        env:
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          PUBLIC_URL: ${{ secrets.PUBLIC_URL }}
+        run: |
+          if [ -z "$DEPLOY_URL" ] || [ -z "$DEPLOY_TOKEN" ] || [ -z "$PUBLIC_URL" ]; then
+            echo "::notice::Staging is not connected yet, so the images are only published."
+            exit 0
+          fi
+          # From a file, because arguments and errors of curl can show the address.
+          ask() { curl --silent --max-time 30 --proto =https --output "$1" --write-out '%{http_code}' --config - || true; }
+          code="$(printf 'url = "%s"\nheader = "Authorization: Bearer %s"\n' "$DEPLOY_URL" "$DEPLOY_TOKEN" | ask /dev/null)"
+          if [ "$code" != 200 ]; then
+            echo "::error::The server did not accept the new version. It answered $code."
+            exit 1
+          fi
+          end=$((SECONDS + 480))
+          while [ "$SECONDS" -lt "$end" ]; do
+            code="$(printf 'url = "%s/api/health"\n' "$PUBLIC_URL" | ask health.json)"
+            if [ "$code" = 200 ] && jq -e --arg version "$GITHUB_SHA" '.status == "ok" and .version == $version' health.json >/dev/null 2>&1; then
+              echo "Staging runs this version."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Staging does not answer with this version. The last answer was $code."
+          exit 1

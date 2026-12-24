@@ -5,7 +5,7 @@ import type { Settings } from "./settings.ts";
 type Sign = "site" | "reminders" | "mail" | "backup";
 
 /** Tells the alarm service that something works. Only the name of the sign leaves the server. */
-export async function signOfLife(settings: Settings<"server" | "worker">, sign: Sign): Promise<void> {
+export async function signOfLife(settings: Settings<"server" | "worker" | "ops">, sign: Sign): Promise<void> {
   if (!settings.HEALTHCHECKS_PING_KEY) return;
   try {
     const key = encodeURIComponent(settings.HEALTHCHECKS_PING_KEY);

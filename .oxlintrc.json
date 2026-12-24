@@ -17,7 +17,7 @@
   },
   "overrides": [
     {
-      "files": ["scripts/**", "**/browser/**"],
+      "files": ["scripts/**", "deploy/**", "**/browser/**"],
       "rules": {
         "eslint/no-console": "off"
       }

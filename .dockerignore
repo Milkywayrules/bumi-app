@@ -1,0 +1,15 @@
+# Only what the images need. A new file stays out until it is named here.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!apps
+!packages
+!deploy/Caddyfile
+!deploy/write-headers.mjs
+**/node_modules
+**/dist
+**/test-results
+**/storybook-static
+**/.env*

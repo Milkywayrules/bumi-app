@@ -123,11 +123,56 @@ test("the first page stays within its budget of script", async ({ page }) => {
   expect(bytes, "compressed bytes, see docs/plan/README.md").toBeLessThan(170_000);
 });
 
-test("another language of the browser gets Indonesian", async ({ browser }) => {
-  const context = await browser.newContext({ locale: "nl-NL" });
-  const page = await context.newPage();
-  await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "id");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Urusan rumah, dicatat bareng");
-  await context.close();
+test.describe("with a browser in another language", () => {
+  test.use({ locale: "nl-NL" });
+
+  test("the page opens in Indonesian", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "id");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Urusan rumah, dicatat bareng");
+  });
+});
+
+test.describe("while the other language loads", () => {
+  test.use({ locale: "id-ID" });
+
+  test("a second thought brings the first language back", async ({ page }) => {
+    const connection = Promise.withResolvers<void>();
+    await page.route("**/en-*.js", async (route) => {
+      await connection.promise;
+      await route.continue();
+    });
+    await page.goto("/");
+    await page.getByText("English").click();
+    await expect(page.getByRole("radio", { name: "English" })).toBeChecked();
+    await page.getByText("Indonesia", { exact: true }).click();
+    const loaded = page.waitForResponse("**/en-*.js");
+    connection.resolve();
+    await (await loaded).finished();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Urusan rumah, dicatat bareng");
+    await expect(page.getByRole("radio", { name: "Indonesia" })).toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem("language"))).toBe("id");
+  });
+});
+
+// Written out again, so that a change in headers.ts does not pass by itself.
+test("the browser lets in only what comes from us", async ({ request }) => {
+  const headers = (await request.get("/")).headers();
+  expect(headers["content-security-policy"]?.split("; ").toSorted()).toEqual([
+    "base-uri 'none'",
+    "connect-src 'self'",
+    "default-src 'none'",
+    "font-src 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "img-src 'self'",
+    "manifest-src 'self'",
+    "require-trusted-types-for 'script'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "worker-src 'self'",
+  ]);
+  expect(headers["strict-transport-security"]).toBe("max-age=31536000");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["referrer-policy"]).toBe("no-referrer");
 });
