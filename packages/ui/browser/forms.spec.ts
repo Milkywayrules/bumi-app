@@ -34,3 +34,9 @@ test("the dialog starts at its first field. Escape closes it, and the focus retu
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(button).toBeFocused();
 });
+
+test("the way out of a long dialog stays in view", async ({ page }) => {
+  await page.goto(open("dialog--long-text"));
+  await page.getByLabel(/nomor 9/).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Tutup" })).toBeInViewport({ ratio: 1 });
+});

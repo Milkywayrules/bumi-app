@@ -27,7 +27,7 @@ export function Icon({ name, className = "size-5" }: { name: IconName; className
       strokeWidth={2.4}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 forced-colors:stroke-[CanvasText] ${className}`}
     >
       <path d={paths[name]} />
     </svg>

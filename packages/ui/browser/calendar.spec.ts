@@ -37,3 +37,10 @@ test("a holiday has a mark besides its color, also on a day with a bill", async 
     await expect(number).toHaveCSS("text-decoration-line", "underline");
   }
 });
+
+test("Alt with an arrow is left to the browser", async ({ page }) => {
+  const day = page.getByRole("button", { name: /20 Desember/ });
+  await day.focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(day).toBeFocused();
+});

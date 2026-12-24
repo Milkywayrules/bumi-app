@@ -37,6 +37,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const December: Story = { args: { chosen: "2026-12-20" } };
+export const ChosenWithTwoBills: Story = { args: { chosen: "2026-12-28" } };
 export const TodayHasABill: Story = { args: { today: "2026-12-28" } };
 export const StartsOnSunday: Story = { args: { month: "2027-08" } };
 export const English: Story = {

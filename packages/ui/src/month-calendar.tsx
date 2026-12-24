@@ -56,7 +56,9 @@ export function MonthCalendar(props: Props) {
   // The page may draw the other month a little later, and only then can its day take the focus.
   useEffect(() => {
     if (!wanted.current?.startsWith(month)) return;
-    focus(wanted.current);
+    // Meanwhile the person may have gone somewhere else, and then the focus stays there.
+    const { activeElement } = document;
+    if (activeElement === document.body || table.current?.contains(activeElement)) focus(wanted.current);
     wanted.current = null;
   }, [month]);
   const move = (event: KeyboardEvent<HTMLButtonElement>, day: Day) => {
@@ -197,7 +199,7 @@ function DayButton({
       onClick={() => onChoose(day)}
       onFocus={() => onFocus(day)}
       onKeyDown={(event) => onMove(event, day)}
-      className={`relative flex h-17 w-full cursor-pointer flex-col items-center overflow-hidden rounded-control pt-1.5 md:h-24 ${first ? "bg-tint" : "hover:bg-sunken"} ${isChosen ? "shadow-[inset_0_0_0_3px_var(--ink),inset_0_0_0_5px_var(--paper)]" : ""}`}
+      className={`relative flex h-17 w-full cursor-pointer flex-col items-center overflow-hidden rounded-control pt-1.5 md:h-24 ${first ? "bg-tint" : "hover:bg-sunken"} ${isChosen ? "shadow-[inset_0_0_0_3px_var(--ink),inset_0_0_0_5px_var(--paper)] forced-colors:border-4" : ""}`}
     >
       <span className="sr-only">{name}</span>
       <span
@@ -205,14 +207,17 @@ function DayButton({
         className="flex flex-wrap items-center justify-center text-[min(1rem,4.7vw)] font-bold tabular-nums"
       >
         <span
-          className={`min-w-[1.625em] rounded-full text-center leading-[1.625] ${number} ${isHoliday ? "underline decoration-2 underline-offset-3" : ""}`}
+          className={`min-w-[1.625em] rounded-full text-center leading-[1.625] ${number} ${isToday ? "forced-colors:border-2" : ""} ${isHoliday ? "underline decoration-2 underline-offset-3" : ""}`}
         >
           {Number(day.slice(8))}
         </span>
         {first && <Icon name={icons[first.state]} className="size-[0.875em] text-on-tint" />}
       </span>
       {first && (
-        <span aria-hidden="true" className="flex w-full items-center justify-center gap-0.5 px-0.5">
+        <span
+          aria-hidden="true"
+          className={`flex w-full items-center justify-center gap-0.5 ${isChosen ? "px-1.5" : "px-0.5"}`}
+        >
           <ItemPicture item={first.item} className="max-w-9 min-w-0 md:max-w-14" />
           {others.length > 0 && (
             <span className="text-[min(0.8125rem,3.8vw)] font-bold text-on-tint">+{others.length}</span>
