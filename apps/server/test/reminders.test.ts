@@ -16,6 +16,7 @@ vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(Strin
 
 const uuid = () => crypto.randomUUID();
 const monthly = { mode: "fixed", anchorDate: "2027-01-20", everyN: 1, everyUnit: "month" };
+const yearly = (anchorDate: string) => ({ ...monthly, anchorDate, everyUnit: "year" });
 
 const ok = async (who: Browser, method: string, path: string, body?: unknown) => {
   const answer = await who.send(method, `/api/v1${path}`, body);
@@ -430,6 +431,48 @@ test("a name cannot bring a link or a line of its own into our email", async () 
   await bill(browser, await home(browser), "Buka https://evil.example/a\n\nSalam \u202eibu");
   const [mail] = await at("2027-01-13T01:00:00Z");
   expect(mail!.text).toBe("- Buka https evil. example/a Salam ibu: Tagihan, jatuh tempo Rabu, 20 Januari");
+});
+
+test("no way to write a dot makes a web address, and numbers stay as they are", async () => {
+  const { at, person } = await newWorld();
+  const { browser } = await person("sari");
+  await bill(
+    browser,
+    await home(browser),
+    "kafe\u0301.example a。example b．example 1.example x.\u217dom Rp 1.500.000 (dll.)...",
+  );
+  const [mail] = await at("2027-01-13T01:00:00Z");
+  expect(mail!.text).toContain(
+    "- kafe\u0301. example a. example b. example 1. example x. \u217dom Rp 1.500.000 (dll.)...:",
+  );
+});
+
+test("a name with letters written as numbers brings no address either", async () => {
+  const { at, person } = await newWorld();
+  const { browser } = await person("sari");
+  const name = "www.%65xample.%63om/a www.1%2Eexample%2Ecom www.\uff0563om Diskon 50% (20%)";
+  await bill(browser, await home(browser), name);
+  const [mail] = await at("2027-01-13T01:00:00Z");
+  expect(mail!.text).toContain(
+    "- www.% 65xample.% 63om/a www.1% 2Eexample% 2Ecom www.% 63om Diskon 50% (20%):",
+  );
+});
+
+test("first comes what can still be paid in time, then what has no day, then what is late", async () => {
+  const { at, person, sql } = await newWorld();
+  const { browser } = await person("sari");
+  const path = await home(browser);
+  const days = { Lama: "2026-12-20", Telat: "2027-01-05", Nanti: "2027-01-20", Besok: "2027-01-14" };
+  for (const [name, day] of Object.entries(days)) await bill(browser, path, name, {}, yearly(day));
+  await bill(browser, path, "Kosong", {}, yearly("2027-03-01"));
+  // Written down at one in the morning of the 6th in Jakarta, which is still the 5th in London.
+  await sql(`update app.occurrence set due_on = null, needs_date = true, created_at = '2027-01-05T18:00:00Z'
+    where due_on = '2027-03-01'`);
+  const names = async (clock: string) =>
+    [...(await at(clock))[0]!.text!.matchAll(/^- (\w+):/gm)].map(([, name]) => name);
+  expect(await names("2027-01-12T01:00:00Z")).not.toContain("Kosong");
+  await sql("delete from app.delivery");
+  expect(await names("2027-01-13T01:00:00Z")).toEqual(["Besok", "Nanti", "Kosong", "Telat", "Lama"]);
 });
 
 test("the link in the email ends the emails without a sign-in, and does nothing else", async () => {
