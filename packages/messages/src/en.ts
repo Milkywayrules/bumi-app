@@ -22,10 +22,34 @@ export const en = {
     text: "Your data is safe. Try loading the page again.",
     again: "Load again",
   },
+  stopEmail: {
+    title: "Turn off reminders by email",
+    text: "We will stop sending the daily reminder to your email. Everything stays in the app.",
+    stop: "Turn off",
+    done: "They are off. You can turn them on again in the app at any time.",
+    failed: "That did not work. Try again in a moment.",
+    wrong: "This link is not complete. Open it again from our last email.",
+  },
   mail: {
     code: {
       subject: "{code} is your code for {name}",
       text: "Your code: {code}\n\nType it on the page where you asked for it. It works for 10 minutes.\n\nNever give this code to anyone, not even to somebody who says they are from {name}. If you did not ask for it, ignore this email.",
+    },
+    day: {
+      subject: "{count, plural, one {# thing needs you} other {# things need you}}",
+      line: "{thing}: {title}, {when}",
+      lineAtHome: "{thing} at {home}: {title}, {when}",
+      more: "{count, plural, other {and # more}}",
+      personal: "{count, plural, one {# thing in your private space} other {# things in your private space}}",
+      when: {
+        late: "late since {day}",
+        today: "due today",
+        tomorrow: "due tomorrow",
+        later: "due {day}",
+        unknown: "the next date is still missing",
+      },
+      open: "Already done? Mark it in {name}: {url}",
+      stop: "No more reminders by email? Turn them off here: {url}",
     },
   },
   errors: {

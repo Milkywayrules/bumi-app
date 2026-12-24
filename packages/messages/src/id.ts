@@ -23,10 +23,34 @@ export const id = {
     text: "Datamu aman. Coba muat ulang halamannya.",
     again: "Muat ulang",
   },
+  stopEmail: {
+    title: "Matikan pengingat lewat email",
+    text: "Pengingat harian tidak akan dikirim ke emailmu lagi. Di aplikasi, semuanya tetap ada.",
+    stop: "Matikan",
+    done: "Sudah dimatikan. Kamu bisa menyalakannya lagi kapan saja di aplikasi.",
+    failed: "Belum berhasil. Coba lagi sebentar lagi.",
+    wrong: "Link ini tidak lengkap. Buka lagi dari email terakhir dari kami.",
+  },
   mail: {
     code: {
       subject: "{code} adalah kode masuk {name}",
       text: "Kode masukmu: {code}\n\nMasukkan kode ini di halaman tempat kamu memintanya. Kode berlaku 10 menit.\n\nJangan berikan kode ini ke siapa pun, termasuk yang mengaku dari {name}. Kalau kamu tidak memintanya, abaikan email ini.",
+    },
+    day: {
+      subject: "{count, plural, other {# hal perlu kamu urus}}",
+      line: "{thing}: {title}, {when}",
+      lineAtHome: "{thing} di {home}: {title}, {when}",
+      more: "{count, plural, other {dan # lagi}}",
+      personal: "{count, plural, other {# hal di ruang pribadimu}}",
+      when: {
+        late: "sudah lewat sejak {day}",
+        today: "jatuh tempo hari ini",
+        tomorrow: "jatuh tempo besok",
+        later: "jatuh tempo {day}",
+        unknown: "tanggal berikutnya belum diisi",
+      },
+      open: "Sudah beres? Tandai di {name}: {url}",
+      stop: "Tidak mau pengingat lewat email lagi? Matikan di sini: {url}",
     },
   },
   errors: {

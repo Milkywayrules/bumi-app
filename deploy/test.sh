@@ -119,8 +119,25 @@ code_came() { code="$(compose logs --no-color bumi-server | sed -n 's/.*Kode mas
 until_ok "a code comes by email" 10 code_came
 [[ "$(post /api/v1/sign-in "{\"code\":\"$code\"}")" == 204 ]] || fail "the code does not sign in"
 [[ "$(curl -s -b "$cookies" "$site/api/v1/me")" == *'"email":"sari@example.com"'* ]] || fail "the session does not work"
-rm "$cookies"
 ok "a person signs in"
+
+# A reminder. Its hour is 5 in the morning, in a time zone where that has passed.
+send() { curl -s -b "$cookies" -H "Origin: $PUBLIC_URL" --json "$2" "$site$1"; }
+uuid() { cat /proc/sys/kernel/random/uuid; }
+home="$(send /api/v1/homes '{"name":"Rumah","timeZone":"Asia/Jakarta"}' | sed 's/^{"id":"\([^"]*\)".*/\1/')"
+bill="{\"clientId\":\"$(uuid)\",\"title\":\"Tagihan\",\"rule\":{\"mode\":\"once\",\"anchorDate\":\"$(date -u -d '-3 days' +%F)\"}}"
+send "/api/v1/homes/$home/things" "{\"clientId\":\"$(uuid)\",\"kind\":\"utility\",\"name\":\"Listrik\",\"schedules\":[$bill]}" >/dev/null
+zone=UTC && [[ "$(date -u +%-H)" -ge 5 ]] || zone=Asia/Singapore
+sql "update app.person_setting set remind_at = '05:00', time_zone = '$zone'" >/dev/null
+reminded() { compose logs --no-color bumi-worker | grep -q "Listrik: Tagihan, sudah lewat"; }
+until_ok "a reminder comes by email" 45 reminded
+[[ "$(curl -s -b "$cookies" "$site/api/v1/messages")" == *'"name":"Listrik"'* ]] || fail "the app does not show the reminder"
+stop="$(compose logs --no-color bumi-worker | sed -n 's/.*stop-email#\([^ ]*\).*/\1/p' | tail -1)"
+gives /stop-email 200 || fail "the page of the link does not open"
+[[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$site/api/v1/mail/unsubscribe?token=$stop")" == 204 ]] || fail "the link does not end the emails"
+[[ "$(sql "select status from app.channel")" == off ]] || fail "the emails go on"
+rm "$cookies"
+ok "a link ends the emails"
 
 # The backup
 until_ok "a backup is stored and restored in a test" 60 heard backup

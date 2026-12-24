@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { readSettings } from "../src/settings.ts";
 
+const urlOf = (login: string) => `postgres://${login}:secret@db:5432/app`;
 const good = {
   APP_ENV: "staging",
   PUBLIC_URL: "https://example.com/",
@@ -47,6 +48,19 @@ test("a deployment needs HTTPS and the alarm, a local computer does not", () => 
 test("a deployment needs email and a list of who may join, a local computer does not", () => {
   const { MAIL_FROM: _, RESEND_API_KEY: _key, SIGN_UP_EMAILS: _list, ...rest } = good;
   expect(() => readSettings("server", rest)).toThrow(/: MAIL_FROM, RESEND_API_KEY, SIGN_UP_EMAILS$/);
+  const { DATABASE_WEB_URL, DATABASE_AUTH_URL } = good;
+  const worker = {
+    APP_ENV: "staging",
+    PUBLIC_URL: "https://example.com",
+    HEALTHCHECKS_PING_KEY: "key",
+    DATABASE_WEB_URL,
+    DATABASE_AUTH_URL,
+    DATABASE_ADMIN_URL: urlOf("postgres"),
+    DATABASE_WORKER_URL: urlOf("app_worker"),
+    DATABASE_AI_URL: urlOf("app_ai"),
+    DATABASE_BACKUP_URL: urlOf("app_backup"),
+  };
+  expect(() => readSettings("worker", worker)).toThrow(/: MAIL_FROM, RESEND_API_KEY$/);
   expect(readSettings("server", { ...rest, APP_ENV: "local" }).MAIL_PER_DAY).toBe(100);
   expect(readSettings("server", { ...good, SIGN_UP_EMAILS: "*" }).SIGN_UP_EMAILS).toEqual(["*"]);
 });

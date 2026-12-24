@@ -312,9 +312,10 @@ test("these are all the addresses, and none of the sign-in library is open", asy
     expect((await browser.send("GET", path)).status, path).toBe(404);
     expect((await browser.send("POST", path, {})).status, path).toBe(404);
   }
-  // Every address that is not for signing in asks who you are, before it looks at anything else.
+  // Every address that is not for signing in, or behind a signed link, asks who you are, before it looks at anything else.
   for (const [path, methods] of Object.entries(paths)) {
-    if (path === "/api/health" || path.startsWith("/api/v1/sign-in")) continue;
+    if (["/api/health", "/api/v1/mail/unsubscribe"].includes(path) || path.startsWith("/api/v1/sign-in"))
+      continue;
     for (const method of Object.keys(methods))
       expect((await browser.send(method.toUpperCase(), path, method === "get" ? undefined : {})).status).toBe(
         401,

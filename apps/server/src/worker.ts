@@ -2,11 +2,18 @@ import { signOfLife } from "./alarm.ts";
 import { migrate } from "./db/migrate.ts";
 import { openPool } from "./db/pool.ts";
 import { log } from "./log.ts";
+import { openMail } from "./mail.ts";
+import { enoughEmailLeft } from "./mail-of-today.ts";
 import { start } from "./process.ts";
-import { messagesLeft } from "./reminders.ts";
+import { planEverySchedule } from "./reminders/dates.ts";
+import { messagesLeft } from "./reminders/late.ts";
+import { openSigner } from "./reminders/stop-link.ts";
+import { planSummaries, sendSummaries } from "./reminders/summaries.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
 import { tidy } from "./tidy.ts";
+
+const hour = 60 * 60 * 1000;
 
 await start("worker", async () => {
   const settings = readSettings("worker", process.env);
@@ -24,20 +31,40 @@ await start("worker", async () => {
   });
 
   const pool = openPool(settings.DATABASE_WORKER_URL, "worker");
+  const sending = {
+    sendMail: openMail(settings),
+    mailPerDay: settings.MAIL_PER_DAY,
+    publicUrl: settings.PUBLIC_URL,
+    tokenFor: await openSigner(pool),
+    now: () => new Date(),
+  };
   const signEvery = settings.SIGN_EVERY_SECONDS * 1000;
   let lastSign = -Infinity;
-  const stop = repeat("reminders", Math.min(30_000, signEvery), async () => {
-    if (performance.now() - lastSign < signEvery) return;
-    if (await messagesLeft(pool)) {
-      await signOfLife(settings, "reminders");
-      lastSign = performance.now();
-    } else {
-      log("messages are late");
-    }
-  });
-  const stopTidying = repeat("tidy", 60 * 60 * 1000, () => tidy(pool));
+  let datesWork = true;
+  const stops = [
+    // Every hour, so that a new day is planned soon in every time zone.
+    repeat("dates", hour, async (stopped) => {
+      datesWork = await planEverySchedule(pool, new Date(), stopped);
+    }),
+    repeat("reminders", Math.min(30_000, signEvery), async (stopped) => {
+      const failed = await planSummaries(pool, new Date(), stopped);
+      await sendSummaries(pool, sending, stopped);
+      if (performance.now() - lastSign < signEvery) return;
+      if (datesWork && failed === 0 && (await messagesLeft(pool))) {
+        await signOfLife(settings, "reminders");
+        lastSign = performance.now();
+      } else {
+        log("messages are late or dates are missing");
+      }
+    }),
+    repeat("mail", Math.min(hour, signEvery * 12), async () => {
+      if (await enoughEmailLeft(pool, settings.MAIL_PER_DAY)) await signOfLife(settings, "mail");
+      else log("most emails of today are gone");
+    }),
+    repeat("tidy", hour, () => tidy(pool)),
+  ];
   return async () => {
-    await Promise.all([stop(), stopTidying()]);
+    await Promise.all(stops.map((stop) => stop()));
     await pool.end();
   };
 });

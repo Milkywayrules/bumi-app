@@ -85,7 +85,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
           [...new Set(codes.map((code) => errorStatus[code]))].map((number) => [
             number,
             {
-              description: codes.filter((code) => errorStatus[code] === number).join(", "),
+              description: [...new Set(codes)].filter((code) => errorStatus[code] === number).join(", "),
               content: { "application/problem+json": { schema: problem } },
             },
           ]),

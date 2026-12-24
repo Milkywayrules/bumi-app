@@ -1,0 +1,55 @@
+import { addDays, brand, type Day, type Locale } from "@app/contract";
+import { loadMessages } from "@app/messages";
+import { createFormatter, createTranslator } from "use-intl/core";
+import type { Due } from "./due.ts";
+
+const mostLines = 20;
+
+/**
+ * A name comes from somebody at home, and the email comes from us. So a name never brings a line of its own,
+ * hidden characters, or anything that a mail program turns into a link.
+ */
+const harmless = (text: string) =>
+  text
+    .replaceAll(/\s+/g, " ")
+    .replaceAll(/[\p{Cc}\p{Cf}]/gu, "")
+    .replaceAll("://", " ")
+    .replaceAll(/(?<=[\p{L}\p{N}])\.(?=\p{L})/gu, ". ");
+
+/** The email of a day. It has names and days, and no amount, because a locked phone may show it. */
+export async function textOf(
+  due: Due[],
+  { locale, today, url, stopUrl }: { locale: Locale; today: Day; url: string; stopUrl: string },
+): Promise<{ subject: string; text: string }> {
+  const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.day" });
+  const format = createFormatter({ locale });
+  const when = (day: Day | null) => {
+    if (day === null) return t("when.unknown");
+    if (day === today) return t("when.today");
+    if (day === addDays(today, 1)) return t("when.tomorrow");
+    const written = format.dateTime(new Date(`${day}T00:00:00Z`), {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+    return day < today ? t("when.late", { day: written }) : t("when.later", { day: written });
+  };
+  const shared = due.filter((one) => !one.personal);
+  const hidden = due.length - shared.length;
+  const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;
+  const lines = shared.slice(0, mostLines).map(({ thing, title, home, day }) => {
+    const values = { thing: harmless(thing), title: harmless(title), when: when(day) };
+    return manyHomes ? t("lineAtHome", { ...values, home: harmless(home) }) : t("line", values);
+  });
+  if (shared.length > mostLines) lines.push(t("more", { count: shared.length - mostLines }));
+  if (hidden > 0) lines.push(t("personal", { count: hidden }));
+  return {
+    subject: t("subject", { count: due.length }),
+    text: [
+      lines.map((line) => `- ${line}`).join("\n"),
+      t("open", { name: brand.name, url }),
+      t("stop", { url: stopUrl }),
+    ].join("\n\n"),
+  };
+}

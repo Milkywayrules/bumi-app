@@ -60,6 +60,47 @@ for (const [locale, title, missing] of [
   });
 }
 
+test.describe("the link that ends the emails", () => {
+  test.use({ locale: "id-ID" });
+
+  test("asks first, and says when it worked", async ({ page }) => {
+    const asked: string[] = [];
+    await page.route("**/api/v1/mail/unsubscribe*", (route) => {
+      asked.push(`${route.request().method()} ${new URL(route.request().url()).search}`);
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto("/stop-email#a.b.c-_");
+    const button = page.getByRole("button", { name: "Matikan" });
+    await expect(button).toBeVisible();
+    await looksRight(page);
+    expect(asked).toEqual([]);
+    await button.click();
+    await expect(page.getByRole("status")).toContainText("Sudah dimatikan");
+    await expect(button).toHaveCount(0);
+    expect(asked).toEqual(["POST ?token=a.b.c-_"]);
+    await looksRight(page);
+  });
+
+  test("says when it did not work, and lets the person try again", async ({ page, mistakes }) => {
+    await page.route("**/api/v1/mail/unsubscribe*", (route) => route.fulfill({ status: 500 }), { times: 1 });
+    await page.route("**/api/v1/mail/unsubscribe*", (route) => route.fulfill({ status: 410 }), { times: 1 });
+    await page.goto("/stop-email#x");
+    const button = page.getByRole("button", { name: "Matikan" });
+    await button.click();
+    await expect(page.getByRole("status")).toContainText("Link ini tidak lengkap");
+    await page.goto("/");
+    await page.goto("/stop-email#x");
+    await button.click();
+    await expect(page.getByRole("status")).toContainText("Belum berhasil");
+    await expect(button).toBeEnabled();
+    expect(mistakes.splice(0)).toHaveLength(2);
+
+    await page.goto("/");
+    await page.goto("/stop-email");
+    await expect(page.getByRole("status")).toContainText("Link ini tidak lengkap");
+  });
+});
+
 const ring = (page: Page) =>
   page.evaluate(() => {
     const control = document.activeElement!.closest("label") ?? document.activeElement!;

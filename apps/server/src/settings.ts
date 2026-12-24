@@ -24,6 +24,12 @@ const everyPart = z.object({
   SIGN_EVERY_SECONDS: z.coerce.number().int().min(1).max(300).default(300),
 });
 
+const mail = {
+  MAIL_FROM: z.string().min(3).optional(),
+  MAIL_PER_DAY: z.coerce.number().int().min(1).default(100),
+  RESEND_API_KEY: z.string().min(1).optional(),
+};
+
 const parts = {
   server: everyPart.extend({
     PORT: z.coerce.number().int().min(0).max(65535).default(3000),
@@ -39,11 +45,10 @@ const parts = {
       .transform((list) => list.split(",").map((address) => address.trim().toLowerCase()))
       .refine((list) => list[0] === "*" || list.every((address) => z.email().safeParse(address).success))
       .optional(),
-    MAIL_FROM: z.string().min(3).optional(),
-    MAIL_PER_DAY: z.coerce.number().int().min(1).default(100),
-    RESEND_API_KEY: z.string().min(1).optional(),
+    ...mail,
   }),
   worker: everyPart.extend({
+    ...mail,
     DATABASE_ADMIN_URL: databaseUrl,
     DATABASE_WORKER_URL: databaseUrlOf("app_worker"),
     // The worker gives each login its password, so it knows all of them.
@@ -84,12 +89,12 @@ export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): S
     if (!result.data.PUBLIC_URL.startsWith("https:")) wrong.add("PUBLIC_URL");
     if (!result.data.HEALTHCHECKS_URL.startsWith("https:")) wrong.add("HEALTHCHECKS_URL");
     if (!result.data.HEALTHCHECKS_PING_KEY) wrong.add("HEALTHCHECKS_PING_KEY");
-    if (part === "server") {
-      const { MAIL_FROM, RESEND_API_KEY, SIGN_UP_EMAILS } = result.data as Settings<"server">;
-      if (!SIGN_UP_EMAILS) wrong.add("SIGN_UP_EMAILS");
+    if (part !== "ops") {
+      const { MAIL_FROM, RESEND_API_KEY } = result.data as Settings<"worker">;
       if (!MAIL_FROM) wrong.add("MAIL_FROM");
       if (!RESEND_API_KEY) wrong.add("RESEND_API_KEY");
     }
+    if (part === "server" && !(result.data as Settings<"server">).SIGN_UP_EMAILS) wrong.add("SIGN_UP_EMAILS");
     const storage = (result.data as Partial<Settings<"ops">>).BACKUP_S3_ENDPOINT;
     if (storage && !storage.startsWith("https:")) wrong.add("BACKUP_S3_ENDPOINT");
   }
