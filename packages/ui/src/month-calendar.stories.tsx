@@ -42,3 +42,17 @@ export const StartsOnSunday: Story = { args: { month: "2027-08" } };
 export const English: Story = {
   args: { locale: "en", labels: { previous: "Previous month", next: "Next month" } },
 };
+export const LongText: Story = {
+  args: {
+    today: "2026-12-02",
+    chosen: "2026-12-17",
+    marks: {
+      "2026-12-25": Array.from({ length: 4 }, () => ({
+        item: "receipt" as const,
+        state: "soon" as const,
+        text: "Iuran keamanan dan kebersihan cluster Melati, 23 hari lagi",
+      })),
+    },
+    holidays: { "2026-12-24": "Cuti Bersama Hari Raya Natal", "2026-12-25": "Hari Raya Natal" },
+  },
+};

@@ -1,5 +1,5 @@
 import { addDays, addInterval, type Day, daysBetween, weekday } from "@app/contract";
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Icon } from "./icon.tsx";
 import { ItemPicture } from "./item-picture.tsx";
 import type { ItemName } from "./items.ts";
@@ -34,6 +34,8 @@ const icons = { late: "alert", soon: "clock", done: "check" } as const;
 export function MonthCalendar(props: Props) {
   const { month, locale, today, marks, holidays = {}, chosen, onChoose, onMonth, labels } = props;
   const table = useRef<HTMLTableElement>(null);
+  const wanted = useRef<Day>(null);
+  const [focused, setFocused] = useState<Day | null>(null);
   const first = `${month}-01`;
   const next = addInterval(first, { n: 1, unit: "month" });
   const monday = addDays(first, 1 - weekday(first));
@@ -48,18 +50,28 @@ export function MonthCalendar(props: Props) {
   const whole = write({ weekday: "long", day: "numeric", month: "long" });
   const short = write({ weekday: "short" });
   const long = write({ weekday: "long" });
-  const inTab = [chosen, today].find((day) => day?.startsWith(month)) ?? first;
+  const inTab = [focused, chosen, today].find((day) => day?.startsWith(month)) ?? first;
 
+  const focus = (day: Day) => table.current?.querySelector<HTMLButtonElement>(`[data-day="${day}"]`)?.focus();
+  // The page may draw the other month a little later, and only then can its day take the focus.
+  useEffect(() => {
+    if (!wanted.current?.startsWith(month)) return;
+    focus(wanted.current);
+    wanted.current = null;
+  }, [month]);
   const move = (event: KeyboardEvent<HTMLButtonElement>, day: Day) => {
     const step = steps[event.key];
-    if (!step) return;
+    // With one of these keys the arrow belongs to the browser, such as Alt and left for "back".
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const target = addDays(day, step);
-    if (!target.startsWith(month)) onMonth(target.slice(0, 7));
-    // The other month is drawn first, and then its day can take the focus.
-    requestAnimationFrame(() =>
-      table.current?.querySelector<HTMLButtonElement>(`[data-day="${target}"]`)?.focus(),
-    );
+    if (target.startsWith(month)) return focus(target);
+    wanted.current = target;
+    onMonth(target.slice(0, 7));
+  };
+  const turnTo = (day: Day) => {
+    wanted.current = null;
+    onMonth(day.slice(0, 7));
   };
 
   return (
@@ -68,14 +80,13 @@ export function MonthCalendar(props: Props) {
         <h2 aria-live="polite" className="type-display me-auto text-3xl leading-none">
           {title}
         </h2>
-        <MonthButton
-          icon="previous"
-          label={labels.previous}
-          onClick={() => onMonth(addDays(first, -1).slice(0, 7))}
-        />
-        <MonthButton icon="next" label={labels.next} onClick={() => onMonth(next.slice(0, 7))} />
+        <MonthButton icon="previous" label={labels.previous} onClick={() => turnTo(addDays(first, -1))} />
+        <MonthButton icon="next" label={labels.next} onClick={() => turnTo(next)} />
       </div>
-      <table ref={table} className="w-full table-fixed border-separate border-spacing-1">
+      <table
+        ref={table}
+        className="w-full table-fixed border-separate border-spacing-0.5 md:border-spacing-1"
+      >
         <thead>
           <tr>
             {weeks[0]?.map((day) => (
@@ -105,10 +116,12 @@ export function MonthCalendar(props: Props) {
                       marks={marks[day] ?? []}
                       isToday={day === today}
                       isFree={column === 6 || day in holidays}
+                      isHoliday={day in holidays}
                       isChosen={day === chosen}
                       inTab={day === inTab}
                       onChoose={onChoose}
                       onMove={move}
+                      onFocus={setFocused}
                     />
                   )}
                 </td>
@@ -148,13 +161,28 @@ type DayProps = {
   marks: readonly DayMark[];
   isToday: boolean;
   isFree: boolean;
+  /** Underlined, because a red number alone says nothing to someone who cannot see red. */
+  isHoliday: boolean;
   isChosen: boolean;
   inTab: boolean;
   onChoose: (day: Day) => void;
+  onFocus: (day: Day) => void;
   onMove: (event: KeyboardEvent<HTMLButtonElement>, day: Day) => void;
 };
 
-function DayButton({ day, name, marks, isToday, isFree, isChosen, inTab, onChoose, onMove }: DayProps) {
+function DayButton({
+  day,
+  name,
+  marks,
+  isToday,
+  isFree,
+  isHoliday,
+  isChosen,
+  inTab,
+  onChoose,
+  onFocus,
+  onMove,
+}: DayProps) {
   const [first, ...others] = marks;
   let number = first ? "text-on-tint" : isFree ? "text-late" : "text-ink";
   if (isToday) number = first ? "bg-scene-action text-on-scene-action" : "bg-action text-on-action";
@@ -167,15 +195,18 @@ function DayButton({ day, name, marks, isToday, isFree, isChosen, inTab, onChoos
       aria-pressed={isChosen}
       tabIndex={inTab ? 0 : -1}
       onClick={() => onChoose(day)}
+      onFocus={() => onFocus(day)}
       onKeyDown={(event) => onMove(event, day)}
-      className={`relative flex h-17 w-full cursor-pointer flex-col items-center overflow-hidden rounded-control pt-1.5 md:h-24 ${first ? "bg-tint" : "hover:bg-sunken"} ${isChosen ? "ring-3 ring-focus ring-offset-3 ring-offset-paper" : ""}`}
+      className={`relative flex h-17 w-full cursor-pointer flex-col items-center overflow-hidden rounded-control pt-1.5 md:h-24 ${first ? "bg-tint" : "hover:bg-sunken"} ${isChosen ? "shadow-[inset_0_0_0_3px_var(--ink),inset_0_0_0_5px_var(--paper)]" : ""}`}
     >
       <span className="sr-only">{name}</span>
       <span
         aria-hidden="true"
-        className="flex flex-wrap items-center justify-center gap-x-0.5 text-[min(1rem,4.7vw)] font-bold tabular-nums"
+        className="flex flex-wrap items-center justify-center text-[min(1rem,4.7vw)] font-bold tabular-nums"
       >
-        <span className={`min-w-[1.625em] rounded-full text-center leading-[1.625] ${number}`}>
+        <span
+          className={`min-w-[1.625em] rounded-full text-center leading-[1.625] ${number} ${isHoliday ? "underline decoration-2 underline-offset-3" : ""}`}
+        >
           {Number(day.slice(8))}
         </span>
         {first && <Icon name={icons[first.state]} className="size-[0.875em] text-on-tint" />}

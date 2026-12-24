@@ -9,7 +9,7 @@ type Props<Value extends string> = {
   onChange: (value: Value) => void;
 };
 
-/** A few short options, one of them chosen. In a narrow place the row slides sideways. */
+/** A few short options, one of them chosen. In a narrow place they take more lines. */
 export function Choice<Value extends string>({ label, options, value, onChange }: Props<Value>) {
   const id = useId();
   return (
@@ -17,14 +17,14 @@ export function Choice<Value extends string>({ label, options, value, onChange }
       aria-label={label}
       value={value}
       onValueChange={(next) => onChange(next as Value)}
-      className="-m-1.5 flex gap-2 overflow-x-auto overflow-y-hidden p-1.5 [scrollbar-width:none]"
+      className="flex flex-wrap gap-2"
     >
       {options.map((option) => (
         <Radio.Root
           key={option.value}
           value={option.value}
           aria-labelledby={`${id}-${option.value}`}
-          className="flex min-h-11 shrink-0 cursor-pointer items-center rounded-control bg-raised px-4 font-semibold hover:bg-sunken data-checked:bg-action data-checked:text-on-action"
+          className="flex min-h-11 cursor-pointer items-center rounded-control bg-raised px-4 py-2 font-semibold hover:bg-sunken data-checked:bg-action data-checked:text-on-action"
         >
           <span id={`${id}-${option.value}`}>{option.label}</span>
         </Radio.Root>

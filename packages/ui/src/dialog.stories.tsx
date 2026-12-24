@@ -34,4 +34,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Open: Story = {};
+export const LongText: Story = {
+  args: {
+    title: "Hapus tagihan air rumah orang tua di Yogyakarta?",
+    description:
+      "Riwayat pembayarannya ikut hilang untuk semua orang di rumah, dan tidak bisa dikembalikan lagi.",
+    children: Array.from({ length: 9 }, (_, index) => (
+      <TextField key={index} label={`Catatan yang mau disimpan dulu, nomor ${index + 1}`} />
+    )),
+  },
+};
 export const Closed: Story = { args: { open: false } };

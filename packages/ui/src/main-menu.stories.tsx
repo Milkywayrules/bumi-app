@@ -17,3 +17,14 @@ const meta = {
 export default meta;
 
 export const OnTheFirstPage: StoryObj<typeof meta> = {};
+export const LongText: StoryObj<typeof meta> = {
+  args: {
+    places: [
+      { icon: "home", label: "Hari ini", link: <a href="#home" /> },
+      { icon: "calendar", label: "Kalender", link: <a href="#calendar" aria-current="page" /> },
+      { icon: "list", label: "Semua barang", link: <a href="#all" /> },
+      { icon: "people", label: "Orang rumah", link: <a href="#household" /> },
+    ],
+    add: { label: "Tambah", onClick: () => {} },
+  },
+};

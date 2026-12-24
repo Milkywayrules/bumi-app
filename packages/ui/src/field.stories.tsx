@@ -25,3 +25,6 @@ export const Refused: Story = {
   },
 };
 export const Disabled: Story = { args: { disabled: true } };
+export const LongLabel: Story = {
+  args: { label: "Nomor pelanggan yang tertulis di pojok kanan atas lembar tagihan bulan lalu" },
+};

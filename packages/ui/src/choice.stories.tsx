@@ -17,3 +17,18 @@ export const HowOften: StoryObj = {
     return <Choice label="Seberapa sering" options={often} value={value} onChange={setValue} />;
   },
 };
+
+export const LongText: StoryObj = {
+  render: () => (
+    <Choice
+      label="Siapa yang diingatkan"
+      options={[
+        { value: "all", label: "Semua orang di rumah, termasuk yang jarang membuka aplikasi" },
+        { value: "me", label: "Cuma aku" },
+        { value: "payer", label: "Siapa pun yang terakhir membayar tagihan ini" },
+      ]}
+      value="payer"
+      onChange={() => {}}
+    />
+  ),
+};
