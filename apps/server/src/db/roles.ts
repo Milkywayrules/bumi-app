@@ -7,7 +7,7 @@ const attributes = {
   app_ai: "login nobypassrls",
   app_auth: "login nobypassrls",
   app_worker: "login nobypassrls",
-  app_backup: "login bypassrls", // read only
+  app_backup: "login bypassrls", // it reads everything, and notes what it copied of the journal
 } as const;
 
 type Login = keyof typeof attributes;

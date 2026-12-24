@@ -26,6 +26,7 @@ It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database alr
    | --- | --- | --- |
    | `hourly/` | 6 days | 7 days |
    | `weekly/` | 34 days | 35 days |
+   | `journal/` | 59 days | 60 days |
 
 8. Deploy. Run `env` in the terminal of `bumi-web`, and look that it shows no password or key.
 9. Give each sign in the alarm service the time from [the plan](../docs/plan/hosting.md#alarms). Then stop `bumi-worker` for 15 minutes and look whether the owner gets the email.
@@ -79,8 +80,12 @@ Try this on staging first. Stored copies are named after their time, such as `ho
    pg_restore --exit-on-error --host <host> --username <administrator> --password --dbname <new name> /tmp/backup
    ```
 
-   Then remove the readable copy, also when the restore failed: `rm /tmp/backup`
+5. Beside the copy lies `/tmp/backup.sql`. It erases again what was erased since then, keeps away who left, and ends all sessions, AI connections and open invitations. When the fetch said `unread` with more than 0, find out why first, because then something is missing.
 
-5. Change `DATABASE_NAME` and `DATABASE_ADMIN_URL` to the new name, and deploy the whole resource. A restart is not enough: it keeps the old settings, and `bumi-ops` would go on copying the old database.
+   ```bash
+   psql --set ON_ERROR_STOP=1 --host <host> --username <administrator> --password --dbname <new name> --file /tmp/backup.sql
+   ```
 
-Before other households join, a restore must also end all sessions, AI connections and invitations, and repeat the journal, as [the plan](../docs/plan/hosting.md#backups) says. Neither exists yet.
+   Then remove both files, also when a step failed: `rm /tmp/backup /tmp/backup.sql`
+
+6. Change `DATABASE_NAME` and `DATABASE_ADMIN_URL` to the new name, and deploy the whole resource. A restart is not enough: it keeps the old settings, and `bumi-ops` would go on copying the old database.

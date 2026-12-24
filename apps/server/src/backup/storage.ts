@@ -41,6 +41,19 @@ export function openStorage(settings: Settings<"ops">) {
         createWriteStream(file, { mode: 0o600 }),
       );
     },
+    /** Everything in a folder from this name on, however much it is. */
+    async namesAfter(from: string): Promise<string[]> {
+      const prefix = `${from.split("/")[0]}/`;
+      const names: string[] = [];
+      for (;;) {
+        const after = names.at(-1) ?? from;
+        const query = new URLSearchParams({ "list-type": "2", prefix, "start-after": after });
+        const text = await (await bucket("GET", `?${query}`)).text();
+        const more = Array.from(text.matchAll(/<Key>([^<]+)<\/Key>/g), ([, key]) => key!);
+        names.push(...more.filter((name) => /^[a-z]+\/[\w-]+$/.test(name)));
+        if (more.length === 0 || !/<IsTruncated>true</.test(text)) return names;
+      }
+    },
     /**
      * The time of the newest copy between two moments. A name in the future is a trick or a wrong
      * clock, and would look new for years.

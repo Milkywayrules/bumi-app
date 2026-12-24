@@ -79,6 +79,7 @@ const makesOne = { code: "ECONNREFUSED" };
 /** A storage with these copies. What it gives for one is the name it was really sealed with, or an error. */
 const holding = (copies: Partial<Record<Kind, [Date, string | Error]>>): Storage => ({
   put: () => Promise.reject(new Error("nothing to store")),
+  namesAfter: async () => [],
   newest: async (kind, since) => {
     const time = copies[kind]?.[0];
     return time && time >= since ? time : undefined;

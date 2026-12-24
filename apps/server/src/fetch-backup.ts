@@ -1,6 +1,7 @@
 // Brings a backup back for a real restore: node src/fetch-backup.ts <newest | hourly/… | weekly/…> <file>
-// deploy/README.md has the steps around it.
+// Beside it comes <file>.sql, which repeats what happened since then. deploy/README.md has the steps around it.
 import { rm } from "node:fs/promises";
+import { writeRepeat } from "./backup/journal.ts";
 import { keyOf, openStorage, timeOf } from "./backup/storage.ts";
 import { unseal } from "./backup/seal.ts";
 import { log } from "./log.ts";
@@ -22,6 +23,7 @@ await start("fetch-backup", async () => {
   } finally {
     await rm(sealed, { force: true });
   }
-  log("backup fetched", { key });
+  const repeated = await writeRepeat(settings, storage, time, `${file}.sql`);
+  log("backup fetched", { key, ...repeated });
   return async () => {};
 });

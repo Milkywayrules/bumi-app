@@ -177,10 +177,18 @@ async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inf
     .from(events)
     .where(and(eq(events.householdId, home.id), inArray(events.objectId, all)))
     .orderBy(events.objectId, desc(events.at), desc(events.id));
+  const paidDates = rows.flatMap(({ objectType, after }) =>
+    objectType === "entry" ? (text((after as Record<string, unknown>)["occurrence_id"]) ?? []) : [],
+  );
   const dates = await db
     .select({ id: occurrences.id, scheduleId: occurrences.scheduleId })
     .from(occurrences)
-    .where(and(eq(occurrences.householdId, home.id), inArray(occurrences.id, idsOf("occurrence"))));
+    .where(
+      and(
+        eq(occurrences.householdId, home.id),
+        inArray(occurrences.id, [...idsOf("occurrence"), ...paidDates]),
+      ),
+    );
   const proofs = await db
     .select({
       id: files.id,
@@ -299,6 +307,7 @@ async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inf
     datesOf: (planId: string) => aliveOf.get(planId) ?? [],
     plansOf: (thingId: string) => plans.filter((plan) => plan.thingId === thingId && !plan.isDeleted),
     isUsed: (thingId: string) => used.some((one) => one.id === thingId),
+    isOfDate: (part: Part) => dateOf.has(text(part.after["occurrence_id"]) ?? ""),
     isProof: (part: Part) => proofOf.get(part.id)?.status === "ready",
     isGone: (part: Part) => {
       if (part.type === "entry") return entryOf.get(part.id)?.isGone === true;
@@ -372,7 +381,6 @@ function meaningOf(parts: Part[], context: Context): Meaning | null {
       : {
           kind: "paid",
           amountIdr: amount(entry?.after["amount_idr"]),
-          day: text(closed.after["settled_on"]),
         };
   if (dates.some((date) => ["done", "skipped"].includes(String(date.before["status"]))))
     return { kind: "reopened" };
@@ -396,8 +404,10 @@ function meaningOf(parts: Part[], context: Context): Meaning | null {
     const bin = binned(entry);
     if (bin) return { kind: `entry_${bin}` };
     const amountIdr = amount(entry.after["amount_idr"]);
+    // Its schedule was erased, and that is all that happened to it.
+    if (Object.keys(entry.before).every((column) => column === "occurrence_id") && !entry.isNew) return null;
     if (!entry.isNew) return { kind: "entry_changed", amountIdr };
-    return { kind: entry.after["occurrence_id"] ? "paid_in_part" : "entry_added", amountIdr };
+    return { kind: context.isOfDate(entry) ? "paid_in_part" : "entry_added", amountIdr };
   }
   const date = dates.find((one) => !one.isNew);
   if (date) {
@@ -482,7 +492,10 @@ function wouldLose(parts: Part[], kind: ChangeKind, context: Context): boolean {
         (part) =>
           part.type === "schedule" &&
           Object.hasOwn(part.before, "rule_version") &&
-          datesOfRule(part.id, own, context).some(isDealtWith),
+          (datesOfRule(part.id, own, context).some(isDealtWith) ||
+            // A bill with one day would ask twice.
+            (context.planOf(part)?.mode === "once" &&
+              context.datesOf(part.id).some((date) => date.status === "open" && !known.has(date.id)))),
       );
     case "date_given":
       return ids("schedule").some((one) =>
