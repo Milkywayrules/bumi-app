@@ -123,4 +123,4 @@ Before stage 5. The product team also made this a condition.
 - [ ] Signed data agreements with the hosting, email and storage companies
 - [ ] A security review of the whole app by someone who did not build it
 - [ ] Limits for new accounts, and a contact address for abuse and security
-- [ ] An alarm for many wrong codes in the whole app, a limit of codes for an address over a month, and a part of the daily email kept for people who have an account
+- [ ] An alarm for many wrong codes in the whole app, a limit of codes for an address over a month, a part of the daily email kept for people who have an account, and an IPv6 limit that does not put all phones of a mobile provider together

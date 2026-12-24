@@ -1,0 +1,100 @@
+import { addHome, changeHome, home, id, listOf, member } from "@app/contract";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import type { Pool } from "pg";
+import type { z } from "zod";
+import { asPerson, type Db } from "../db/as-person.ts";
+import { households, memberships, people } from "../db/tables.ts";
+import type { commands } from "../http/command.ts";
+import { Refusal } from "../http/refusal.ts";
+import { type HomeCommands, inHome, mentioned, sameVersion } from "./at-home.ts";
+
+export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome: HomeCommands, web: Pool) {
+  forPerson({ method: "get", path: "/api/v1/homes", name: "listHomes", answer: listOf(home) }, (person) =>
+    asPerson(web, person.id, async (db) => ({ items: await homesOf(db, person.id) })),
+  );
+
+  forPerson(
+    { method: "post", path: "/api/v1/homes", name: "addHome", body: addHome, answer: home },
+    (person, { body }) =>
+      asPerson(web, person.id, async (db) => {
+        const { rows } = await db.execute<{ id: string }>(
+          sql`select app.create_household(${body.name}, ${body.timeZone}) as id`,
+        );
+        return (await homesOf(db, person.id, id.parse(rows[0]?.id)))[0]!;
+      }),
+  );
+
+  atHome(
+    {
+      method: "patch",
+      path: "",
+      name: "changeHome",
+      params: inHome,
+      body: changeHome,
+      answer: home,
+      refuses: ["not_allowed", "stale"],
+    },
+    async ({ db, person, home: { id: homeId, role } }, { body: { version, ...values } }) => {
+      if (role !== "owner") throw new Refusal("not_allowed");
+      const [row] = await db.select().from(households).where(eq(households.id, homeId)).for("update");
+      sameVersion(row, version);
+      const changes = mentioned(values);
+      if (changes) await db.update(households).set(changes).where(eq(households.id, homeId));
+      return (await homesOf(db, person.id, homeId))[0]!;
+    },
+  );
+
+  atHome(
+    { method: "get", path: "/members", name: "listMembers", params: inHome, answer: listOf(member) },
+    async ({ db, home: { id: homeId } }) => {
+      const rows = await db
+        .select({
+          personId: memberships.personId,
+          name: people.name,
+          role: memberships.role,
+          approvedAt: memberships.approvedAt,
+          leftAt: memberships.leftAt,
+        })
+        .from(memberships)
+        .innerJoin(people, eq(people.id, memberships.personId))
+        .where(eq(memberships.householdId, homeId))
+        .orderBy(asc(memberships.joinedAt), asc(memberships.personId));
+      return {
+        items: rows.map(({ approvedAt, leftAt, ...row }) => ({
+          ...row,
+          state: leftAt ? ("left" as const) : approvedAt ? ("at_home" as const) : ("waiting" as const),
+        })),
+      };
+    },
+  );
+}
+
+async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.input<typeof home>[]> {
+  const rows = await db
+    .select({
+      id: households.id,
+      personalOf: households.personalOf,
+      name: households.name,
+      timeZone: households.timeZone,
+      role: memberships.role,
+      muted: memberships.muted,
+      version: households.version,
+      eraseAfter: households.eraseAfter,
+    })
+    .from(households)
+    .innerJoin(memberships, eq(memberships.householdId, households.id))
+    .where(
+      and(
+        eq(memberships.personId, personId),
+        isNotNull(memberships.approvedAt),
+        isNull(memberships.leftAt),
+        homeId ? eq(households.id, homeId) : undefined,
+      ),
+    )
+    .orderBy(asc(households.id));
+  return rows.map(({ personalOf, eraseAfter, ...row }) => ({
+    ...row,
+    personal: personalOf !== null,
+    erasedOn: eraseAfter?.toISOString() ?? null,
+  }));
+}

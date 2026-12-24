@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { askCode, brand, device, id, type Locale, signIn } from "@app/contract";
+import { askCode, brand, device, id, listOf, type Locale, signIn } from "@app/contract";
 import { loadMessages } from "@app/messages";
 import { isAPIError } from "better-auth/api";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -110,7 +110,7 @@ export function signInCommands(
       const browser = getCookie(c, cookie);
       if (!browser) throw new Refusal("gone");
       const email = await useCode(auth, seal, browser, code);
-      // Somebody can guess a code that we never sent. The answer does not say that the guess was right.
+      // Somebody can guess a code that we never sent, and that must not open an account.
       if (!(await mayEnter(email))) throw new Refusal("wrong_code");
       const before = await whoAsks(c);
       const { headers, response } = await library.api.openSession({
@@ -138,7 +138,7 @@ export function signInCommands(
       method: "get",
       path: "/api/v1/devices",
       name: "listDevices",
-      answer: z.object({ items: z.array(device) }),
+      answer: listOf(device),
     },
     async (person) => {
       const { rows } = await auth.query<{ id: string; browser: string; signedInAt: Date; seenAt: Date }>(

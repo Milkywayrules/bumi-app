@@ -48,3 +48,6 @@ export const changeThing = z.strictObject({
   forWhom: values.forWhom.optional(),
   note: values.note.optional(),
 });
+
+/** Sold or thrown away, or back again. */
+export const archiveThing = z.strictObject({ version, archived: z.boolean() });

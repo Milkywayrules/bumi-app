@@ -3,8 +3,14 @@ import { errorStatus, health, limits, type Problem } from "@app/contract";
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { homeCommands } from "../commands/at-home.ts";
+import { datesCommands } from "../commands/dates.ts";
+import { entriesCommands } from "../commands/entries.ts";
+import { homesCommands } from "../commands/homes.ts";
 import { meCommands } from "../commands/me.ts";
+import { schedulesCommands } from "../commands/schedules.ts";
 import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.ts";
+import { thingsCommands } from "../commands/things.ts";
 import { errorKind, log } from "../log.ts";
 import { commands, type Env } from "./command.ts";
 import { Refusal } from "./refusal.ts";
@@ -12,6 +18,8 @@ import { Refusal } from "./refusal.ts";
 export type Needs = SignInNeeds & {
   /** Where the page is. Only it may change something. */
   publicUrl: string;
+  /** A test can say what time it is. */
+  now?: () => Date;
   version: string;
   /** Whether the database answers and has the tables that this version needs. */
   isReady: () => Promise<boolean>;
@@ -67,6 +75,12 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   const ours = commands(app, personOf(library));
   signInCommands(ours, needs);
   meCommands(ours, web);
+  const atHome = homeCommands(ours, web, needs.now ?? (() => new Date()));
+  homesCommands(ours, atHome, web);
+  thingsCommands(atHome);
+  schedulesCommands(atHome);
+  datesCommands(atHome);
+  entriesCommands(atHome);
 
   app.notFound((c) => refuse(c, new Refusal("not_found")));
   app.onError((error, c) => {

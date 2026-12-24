@@ -11,7 +11,7 @@
 | Dates | `2027-01-20` for a day, ISO time in UTC for a moment. Never one in place of the other |
 | Ids | UUIDv7. An id is never a secret and never a permission |
 | Adding twice | Adding a thing, schedule or entry, and "done", carry a `clientId`. The second time returns the first result. For "done" without a payment, a date that is already closed with the same values counts as success |
-| Editing | Send `version`. An old one gets `409 stale` with the current row. A missing field stays as it is, `null` clears it |
+| Editing | Send `version`. An old one gets `409 stale` with the current version. A change that changes nothing writes nothing. A missing field stays as it is, `null` clears it |
 | Lists | `?after=` with a cursor, 50 at a time, 200 at most |
 | Unknown fields | Refused, so that a typing mistake cannot pass silently. The answer names the object around them and never the field itself, because somebody typed it |
 | Not yours | `404`, the same as something that does not exist |
@@ -94,7 +94,7 @@ export const markDone = z.strictObject({
 });
 ```
 
-The answer holds the closed date, the next date and the entry, so that the page needs no second request.
+The answer holds the closed date, the next date and the entry, so that the page needs no second request. With an odometer reading the entry is a `service`, else a `payment`. Without a payment and without a reading there is no entry.
 
 ### Things, schedules and entries
 

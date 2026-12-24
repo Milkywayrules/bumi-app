@@ -12,8 +12,8 @@ export type App = OpenAPIHono<Env>;
 export type WhoAsks = (c: Context<Env>) => Promise<Person | null>;
 
 type Schema = z.ZodType;
-type Shape = z.ZodObject;
-type Command<Params, Search, Body, Answer> = {
+export type Shape = z.ZodObject;
+export type Command<Params, Search, Body, Answer> = {
   method: "get" | "post" | "patch";
   /** As in OpenAPI, such as /api/v1/homes/{homeId}. */
   path: `/api/v1/${string}`;
@@ -29,8 +29,8 @@ type Command<Params, Search, Body, Answer> = {
   refuses?: ErrorCode[];
 };
 type Out<S> = S extends Schema ? z.output<S> : undefined;
-type In<S> = S extends Schema ? z.input<S> : void;
-type Asked<Params, Search, Body> = {
+export type In<S> = S extends Schema ? z.input<S> : void;
+export type Asked<Params, Search, Body> = {
   params: Out<Params>;
   search: Out<Search>;
   body: Out<Body>;
