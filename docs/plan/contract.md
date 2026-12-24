@@ -59,7 +59,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Move, snooze, "Saya urus", the amount of this bill, the date on a new paper | `PATCH …/occurrences/{id}` | ✓ | ✓ | ✓ |
 | Entries: payment, fuel, service, odometer | `GET POST …/entries`, `PATCH …/entries/{id}` | ✓ | ✓ | ✓ |
 | Costs | `GET …/costs?by=month\|thing` | ✓ | ✓ | ✓ |
-| Proof | `POST …/files`, `POST …/files/{id}/ready`, `GET …/files/{id}/link` | ✓ | | |
+| Proof | `POST …/files`, `GET …/files?thingId=`, `POST GET …/files/{id}/content`, which carry the file itself | ✓ | | |
 | History, undo | `GET …/history`, `POST …/history/{id}/undo` | ✓ | read | read |
 | Bin | `POST …/{type}/{id}/delete`, `…/restore`, `…/erase`, `GET …/bin` | ✓ | | |
 | Ask for a deletion | `POST …/deletion-requests` | | ✓ | ✓ |

@@ -12,6 +12,10 @@ const good = {
   SIGN_UP_EMAILS: "sari@example.com, Bagas@example.com",
   MAIL_FROM: "Test <test@example.com>",
   RESEND_API_KEY: "key",
+  S3_ENDPOINT: "https://storage.example.com/",
+  S3_BUCKET: "app-files",
+  S3_ACCESS_KEY_ID: "id",
+  S3_SECRET_ACCESS_KEY: "secret",
 };
 
 test("complete settings are read", () => {
@@ -45,14 +49,37 @@ test("a deployment needs HTTPS and the alarm, a local computer does not", () => 
   );
 });
 
+test("a deployment needs a storage for proofs behind HTTPS, a local computer does not", () => {
+  const {
+    S3_ENDPOINT: _,
+    S3_BUCKET: _name,
+    S3_ACCESS_KEY_ID: _id,
+    S3_SECRET_ACCESS_KEY: _key,
+    ...rest
+  } = good;
+  expect(() => readSettings("server", rest)).toThrow(
+    /: S3_ACCESS_KEY_ID, S3_BUCKET, S3_ENDPOINT, S3_SECRET_ACCESS_KEY$/,
+  );
+  expect(() => readSettings("server", { ...good, S3_ENDPOINT: "http://storage.example.com" })).toThrow(
+    /: S3_ENDPOINT$/,
+  );
+  expect(readSettings("server", { ...rest, APP_ENV: "local" }).S3_ENDPOINT).toBeUndefined();
+  expect(readSettings("server", good).S3_ENDPOINT).toBe("https://storage.example.com");
+});
+
 test("a deployment needs email and a list of who may join, a local computer does not", () => {
   const { MAIL_FROM: _, RESEND_API_KEY: _key, SIGN_UP_EMAILS: _list, ...rest } = good;
+  const { S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = good;
   expect(() => readSettings("server", rest)).toThrow(/: MAIL_FROM, RESEND_API_KEY, SIGN_UP_EMAILS$/);
   const { DATABASE_WEB_URL, DATABASE_AUTH_URL } = good;
   const worker = {
     APP_ENV: "staging",
     PUBLIC_URL: "https://example.com",
     HEALTHCHECKS_PING_KEY: "key",
+    S3_ENDPOINT,
+    S3_BUCKET,
+    S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY,
     DATABASE_WEB_URL,
     DATABASE_AUTH_URL,
     DATABASE_ADMIN_URL: urlOf("postgres"),

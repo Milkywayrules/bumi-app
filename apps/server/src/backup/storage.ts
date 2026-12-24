@@ -1,58 +1,33 @@
 import { createWriteStream, openAsBlob } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { AwsV4Signer } from "aws4fetch";
+import { openBucket, StorageError } from "../bucket.ts";
 import type { Settings } from "../settings.ts";
 
 /** Every hour one, and once a week one that was restored in a test. */
 export type Kind = "hourly" | "weekly";
-
-export class StorageError extends Error {
-  override name = "StorageError";
-  readonly code: string;
-  constructor(why: string) {
-    super("The storage did not give what we need");
-    this.code = why;
-  }
-}
 
 /**
  * The bucket for backups. It speaks S3. The provider must lock and delete by folder without
  * asking for a checksum with each upload, as the bucket rules of Cloudflare R2 do.
  */
 export function openStorage(settings: Settings<"ops">) {
-  const bucket = `${settings.BACKUP_S3_ENDPOINT}/${settings.BACKUP_S3_BUCKET}`;
-
-  async function ask(method: "GET" | "PUT", url: string, body?: Blob): Promise<Response> {
-    const signed = await new AwsV4Signer({
-      method,
-      url,
-      service: "s3",
-      headers: { "X-Amz-Content-Sha256": "UNSIGNED-PAYLOAD" }, // the seal of the file proves its content
-      accessKeyId: settings.BACKUP_S3_ACCESS_KEY_ID,
-      secretAccessKey: settings.BACKUP_S3_SECRET_ACCESS_KEY,
-    }).sign();
-    const answer = await fetch(signed.url, {
-      method,
-      headers: signed.headers,
-      ...(body && { body }),
-      redirect: "error",
-      signal: AbortSignal.timeout(15 * 60_000),
-    });
-    if (!answer.ok) {
-      await answer.body?.cancel();
-      throw new StorageError(String(answer.status));
-    }
-    return answer;
-  }
+  // The seal of a copy proves its content, so the request does not sign it.
+  const bucket = openBucket({
+    endpoint: settings.BACKUP_S3_ENDPOINT,
+    name: settings.BACKUP_S3_BUCKET,
+    keyId: settings.BACKUP_S3_ACCESS_KEY_ID,
+    secret: settings.BACKUP_S3_SECRET_ACCESS_KEY,
+  });
+  const patience = 15 * 60_000;
 
   return {
     async put(key: string, file: string): Promise<void> {
-      const answer = await ask("PUT", `${bucket}/${key}`, await openAsBlob(file));
+      const answer = await bucket("PUT", `/${key}`, { body: await openAsBlob(file), patience });
       await answer.body?.cancel();
     },
     async get(key: string, file: string, biggest: number): Promise<void> {
-      const answer = await ask("GET", `${bucket}/${key}`);
+      const answer = await bucket("GET", `/${key}`, { patience });
       let size = 0;
       await pipeline(
         Readable.from(answer.body ?? []),
@@ -76,7 +51,7 @@ export function openStorage(settings: Settings<"ops">) {
         prefix: `${kind}/`,
         "start-after": keyOf(kind, since),
       });
-      const text = await (await ask("GET", `${bucket}?${query}`)).text();
+      const text = await (await bucket("GET", `?${query}`)).text();
       const times = Array.from(text.matchAll(/<Key>([^<]+)<\/Key>/g), ([, key]) => timeOf(key!));
       return times
         .filter((time) => time !== undefined)

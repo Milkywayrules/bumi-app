@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { signOfLife } from "./alarm.ts";
 import { openBackground } from "./background.ts";
 import { openPool } from "./db/pool.ts";
+import { openFiles } from "./files/storage.ts";
 import { createApp } from "./http/app.ts";
 import { log } from "./log.ts";
 import { openMail } from "./mail.ts";
@@ -28,6 +29,7 @@ await start("server", async () => {
     library: openLibrary(auth, { publicUrl, secret }),
     seal: sealWith(secret),
     sendMail: openMail(settings),
+    files: openFiles(settings),
     mailPerDay: settings.MAIL_PER_DAY,
     inBackground,
     mayJoin: (email) => mayJoin[0] === "*" || mayJoin.includes(email),

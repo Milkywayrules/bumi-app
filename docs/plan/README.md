@@ -25,7 +25,7 @@ flowchart LR
   S[Server] --> D[(PostgreSQL)]
   K[Worker] --> D
   K --> M[Email, Telegram,<br/>browser push]
-  W <-->|signed link| F[(File storage)]
+  S <-->|photos and PDFs| F[(File storage)]
   K -->|erase| F
   O[Ops] -->|encrypted backup| B[(Backup storage)]
   O --> D

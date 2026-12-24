@@ -13,6 +13,7 @@ import {
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { entries, files, things } from "../db/tables.ts";
+import { toFile } from "../files/row.ts";
 import { Refusal } from "../http/refusal.ts";
 import {
   type AtHome,
@@ -201,18 +202,11 @@ function contentOf(row: EntryRow): EntryContent {
 export async function toEntries({ db }: AtHome, rows: EntryRow[]): Promise<z.input<typeof entry>[]> {
   if (rows.length === 0) return [];
   const proofs = await db
-    .select({
-      id: files.id,
-      entryId: files.entryId,
-      name: files.name,
-      mediaType: files.mediaType,
-      bytes: files.bytes,
-      state: files.status,
-      createdAt: files.createdAt,
-    })
+    .select()
     .from(files)
     .where(
       and(
+        eq(files.status, "ready"),
         inArray(
           files.entryId,
           rows.map((row) => row.id),
@@ -227,9 +221,7 @@ export async function toEntries({ db }: AtHome, rows: EntryRow[]): Promise<z.inp
     dateId: row.occurrenceId,
     content: contentOf(row),
     createdBy: row.createdBy,
-    files: proofs
-      .filter((proof) => proof.entryId === row.id)
-      .map((proof) => ({ ...proof, createdAt: proof.createdAt.toISOString() })),
+    files: proofs.filter((proof) => proof.entryId === row.id).map(toFile),
     version: row.version,
     createdAt: row.createdAt.toISOString(),
   }));

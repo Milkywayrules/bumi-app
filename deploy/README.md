@@ -44,7 +44,7 @@ It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database alr
 | `MAIL_FROM`, `RESEND_API_KEY` | The sender, such as `Name <hello@example.com>`, and the key of the email company. Both from the owner |
 | `MAIL_PER_DAY` | How many emails the plan of the email company allows, 100 when it is empty |
 | `SERVICE_PASSWORD_…`, `SERVICE_HEX_64_BACKUP`, `SERVICE_HEX_64_AUTH` | Coolify makes them up. If one stays empty, enter what `openssl rand -hex 32` prints |
-| `HEALTHCHECKS_PING_KEY`, `BACKUP_S3_…` | From the owner. [The plan](../docs/plan/hosting.md#settings) has the list |
+| `HEALTHCHECKS_PING_KEY`, `S3_…`, `BACKUP_S3_…` | From the owner. [The plan](../docs/plan/hosting.md#settings) has the list |
 | `WEB_MEMORY`, `WEB_CPUS`, and the same for `SERVER`, `WORKER` and `OPS` | The limits, such as `512m` and `0.5` |
 
 The workflow reads three secrets from the GitHub environment `staging`. Without them it publishes the images and stops there. **First let the environment accept only the branch `main`**, or a workflow on any branch could read them.

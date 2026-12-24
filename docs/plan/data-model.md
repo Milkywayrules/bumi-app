@@ -163,6 +163,7 @@ A broken channel shows a notice in the app, and the message goes to the next wor
 Rules for the worker that erases:
 
 - The stored file goes first, then its row, then the thing. The database refuses another order.
+- A refused upload counts as thrown away until the worker clears it after a day. The command that shares a thing (stage 2) has to leave such a file out, because `share_thing` refuses while something is in the bin.
 - What is erased also leaves `event`, with everything under it. A trigger does this.
 - `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. The worker copies each row to the storage for backups, and it erases only after that copy exists. After a restore it reads the list **from there** and repeats it before the server starts. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
 - Backups end after 35 days, and the privacy text says so.

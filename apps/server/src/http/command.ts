@@ -2,6 +2,7 @@ import { type ErrorCode, errorStatus, limits, problem, read } from "@app/contrac
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { z } from "zod";
+import { bytesOut } from "./bytes.ts";
 import { Refusal } from "./refusal.ts";
 import { inTurn } from "./turns.ts";
 
@@ -13,6 +14,7 @@ export type App = OpenAPIHono<Env>;
 export type WhoAsks = (c: Context<Env>) => Promise<Person | null>;
 
 type Schema = z.ZodType;
+const bytes = { schema: { type: "string", format: "binary" } } as const;
 export type Shape = z.ZodObject;
 export type Command<Params, Search, Body, Answer> = {
   method: "get" | "post" | "patch";
@@ -24,10 +26,14 @@ export type Command<Params, Search, Body, Answer> = {
   /** What stands after the question mark. */
   search?: Search;
   body?: Body;
+  /** The body is a file. The command reads it itself, with `readBytes`. */
+  takesBytes?: boolean;
   /** Without it the answer is empty. */
   answer?: Answer;
   /** What it can refuse, beside what every command refuses. */
   refuses?: ErrorCode[];
+  /** Files can take minutes, so they wait apart from everything else that the person does. */
+  line?: "uploads" | "opens";
 };
 type Out<S> = S extends Schema ? z.output<S> : undefined;
 export type In<S> = S extends Schema ? z.input<S> : void;
@@ -56,6 +62,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
       search,
       body,
       answer,
+      takesBytes,
       refuses = [],
     } = command as Command<Shape | undefined, Shape | undefined, Schema | undefined, Schema | undefined>;
     const status = answer ? 200 : 204;
@@ -63,7 +70,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
       ...(params || search || body ? (["invalid"] as const) : []),
       ...(findPerson ? (["sign_in_needed", "too_many"] as const) : []),
       ...(method === "get" ? [] : (["wrong_origin"] as const)),
-      ...(body ? (["wrong_type", "too_large"] as const) : []),
+      ...(body || takesBytes ? (["wrong_type", "too_large"] as const) : []),
       ...refuses,
       "broken",
     ];
@@ -75,11 +82,14 @@ export function commands(app: App, whoAsks: WhoAsks) {
         ...(params && { params }),
         ...(search && { query: search }),
         ...(body && { body: { required: true, content: { "application/json": { schema: body } } } }),
+        ...(takesBytes && { body: { required: true, content: { "application/octet-stream": bytes } } }),
       },
       responses: {
         [status]: {
           description: "Done",
-          ...(answer && { content: { "application/json": { schema: answer } } }),
+          ...(answer && {
+            content: answer === bytesOut ? { "*/*": bytes } : { "application/json": { schema: answer } },
+          }),
         },
         ...Object.fromEntries(
           [...new Set(codes.map((code) => errorStatus[code]))].map((number) => [
@@ -102,6 +112,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
         c,
       } as Asked<Params, Search, Body>;
       const result = await work(person, asked);
+      if (result instanceof Response) return result;
       return answer ? c.json(answer.parse(result) as object, 200) : c.body(null, 204);
     });
   }
@@ -118,7 +129,9 @@ export function commands(app: App, whoAsks: WhoAsks) {
       command: Command<Params, Search, Body, Answer>,
       work: (person: Person, asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
     ) {
-      add(command, personOrRefuse, (person, asked) => inTurn(person!.id, () => work(person!, asked)));
+      add(command, personOrRefuse, (person, asked) =>
+        inTurn(command.line ? `${command.line} ${person!.id}` : person!.id, () => work(person!, asked)),
+      );
     },
   };
 

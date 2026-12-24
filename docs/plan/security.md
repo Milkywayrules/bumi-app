@@ -58,7 +58,17 @@ One origin for web and API, so there is no CORS. Requests that change something 
 
 ## Files
 
-The page asks for a signed link for one file with a fixed size and type and uploads to `in/<key>` in the private storage. The server then checks the real type and size, refuses pictures above 50 megapixels, writes photos again without location data to `files/<key>`, and removes the first copy. Only `files/` is ever shown, so nobody can swap a file after the check. PDFs are not rewritten, and the page says that they may hold hidden details. A file is shown only through a link that lasts 5 minutes and is always downloaded or shown in isolation. JPEG, PNG, WebP and PDF, 10 MB at most.
+A proof goes through our server in both directions, and nobody ever gets an address of the storage ([why](../decisions/2026-12-24-proofs-go-through-the-server.md)).
+
+- The page announces a file and then sends its bytes. The server knows who sends before it reads anything, takes no more than what was announced, and 10 MB at most.
+- It looks at what the file really is: JPEG, PNG, WebP or PDF. A picture above 51 megapixels is refused, because it could fill the memory of a phone.
+- From a photo it keeps only the picture, its color profile and which way up it is. Place, time, phone, preview, comments and whatever stands behind the end never reach the storage. It copies pieces and never decodes the picture, so a broken photo can pass, but it cannot attack a decoder on the server.
+- A PDF stays as it is, and the page says that it may hold hidden details. It is always saved, never shown inside the app.
+- Opening one asks every time whether that person is signed in and lives there, and whether it is in the bin. The browser keeps no copy.
+- One payment or thing has 20 proofs at most, and one home 1 GB with its bin.
+- One person sends two files at a time and reads four, and the whole server takes six and sends forty. A place is free again after a minute for an upload and two for reading. So one slow person stops nobody else, but several together still can.
+- One file takes one upload at a time, so nobody can replace a file that we have looked at.
+- What never arrived whole is cleared away after a day.
 
 ## AI access
 
@@ -127,4 +137,4 @@ Before stage 5. The product team also made this a condition.
 - [ ] Signed data agreements with the hosting, email and storage companies
 - [ ] A security review of the whole app by someone who did not build it
 - [ ] Limits for new accounts, and a contact address for abuse and security
-- [ ] An alarm for many wrong codes in the whole app, a limit of requests for each network and for all slow requests together, a limit of codes for an address over a month, a part of the emails for codes kept for people who have an account, an alarm for free disk space, clearing the replaced dates of old rules, and an IPv6 limit that does not put all phones of a mobile provider together
+- [ ] An alarm for many wrong codes in the whole app, a limit of requests for each network and for all slow requests together, a limit of codes for an address over a month, a lowest speed for uploads and downloads so that a few accounts cannot hold every place, a part of the emails for codes kept for people who have an account, an alarm for free disk space, clearing the replaced dates of old rules, and an IPv6 limit that does not put all phones of a mobile provider together

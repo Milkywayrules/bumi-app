@@ -3,7 +3,8 @@ import { locales } from "./languages.ts";
 import { limits } from "./limits.ts";
 
 /** UUIDv7 for new rows. An id is never a secret and never a permission. */
-export const id = z.uuid();
+// Small letters, as the database writes them. Otherwise the same row has two names.
+export const id = z.uuid().toLowerCase();
 
 // Outside these years it is a typing mistake, and the database knows no year 0.
 const inOurTime = (text: string) => text >= "1900" && text < "2200";

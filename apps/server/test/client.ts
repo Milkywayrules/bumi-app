@@ -1,6 +1,7 @@
 import { afterAll } from "vitest";
 import { openBackground } from "../src/background.ts";
 import { openPool } from "../src/db/pool.ts";
+import { inMemory } from "../src/files/storage.ts";
 import { createApp, type Needs } from "../src/http/app.ts";
 import type { Mail } from "../src/mail.ts";
 import { openLibrary } from "../src/sign-in/library.ts";
@@ -17,6 +18,7 @@ export async function newApp(changed: Partial<Needs> = {}) {
   const auth = openPool(urls.app_auth, "test auth");
   afterAll(() => Promise.all([web.end(), auth.end()]));
   const mails: Mail[] = [];
+  const files = inMemory();
   const { inBackground, finished } = openBackground();
   const seal = sealWith(secret);
   const app = createApp({
@@ -29,13 +31,25 @@ export async function newApp(changed: Partial<Needs> = {}) {
     seal,
     sendMail: async (mail) => void mails.push(mail),
     mailPerDay: 1000,
+    files,
     inBackground,
     mayJoin: () => true,
     secure: true,
     ipHeader: "x-real-ip",
     ...changed,
   });
-  return { app, seal, mails, finished, web, auth, urls, adminUrl, newBrowser: () => new Browser(app, mails) };
+  return {
+    app,
+    seal,
+    files,
+    mails,
+    finished,
+    web,
+    auth,
+    urls,
+    adminUrl,
+    newBrowser: () => new Browser(app, mails),
+  };
 }
 
 /** Keeps cookies as a browser does. */

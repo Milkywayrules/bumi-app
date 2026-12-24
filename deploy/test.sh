@@ -24,6 +24,7 @@ export DATABASE_PASSWORD SERVICE_PASSWORD_WEB SERVICE_PASSWORD_WORKER SERVICE_PA
 export SIGN_UP_EMAILS="sari@example.com" MAIL_FROM="Test <test@example.com>"
 export DATABASE_ADMIN_URL="postgres://postgres:$DATABASE_PASSWORD@database/postgres"
 export BACKUP_S3_ENDPOINT=http://storage:7070 BACKUP_S3_BUCKET=test-backups BACKUP_S3_ACCESS_KEY_ID=test
+export S3_ENDPOINT="$BACKUP_S3_ENDPOINT" S3_BUCKET=test-files S3_ACCESS_KEY_ID=test S3_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
 export WEB_MEMORY=128m SERVER_MEMORY=512m WORKER_MEMORY=512m OPS_MEMORY=512m
 export WEB_CPUS=1 SERVER_CPUS=1 WORKER_CPUS=1 OPS_CPUS=1
 
@@ -136,8 +137,23 @@ stop="$(compose logs --no-color bumi-worker | sed -n 's/.*stop-email#\([^ ]*\).*
 gives /stop-email 200 || fail "the page of the link does not open"
 [[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$site/api/v1/mail/unsubscribe?token=$stop")" == 204 ]] || fail "the link does not end the emails"
 [[ "$(sql "select status from app.channel")" == off ]] || fail "the emails go on"
-rm "$cookies"
 ok "a link ends the emails"
+
+# A proof, from the browser through the server into the storage and back
+files="/api/v1/homes/$home/files"
+photo="$(mktemp)"
+node --input-type=module --eval 'process.stdout.write((await import("./apps/server/test/photos.ts")).noted.jpeg)' >"$photo"
+thing="$(sql "select id from app.thing")"
+about="{\"of\":{\"type\":\"thing\",\"id\":\"$thing\"},\"name\":\"Struk.jpg\",\"mediaType\":\"image/jpeg\",\"bytes\":$(wc -c <"$photo")}"
+proof="$(send "$files" "$about" | sed 's/^{"id":"\([^"]*\)".*/\1/')"
+[[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$cookies" -H "Origin: $PUBLIC_URL" --data-binary "@$photo" "$site$files/$proof/content")" == 200 ]] ||
+  fail "a photo does not arrive"
+[[ "$(curl -s -b "$cookies" "$site$files/$proof/content" | head -c 2 | od -An -tx1)" == " ff d8" ]] || fail "a photo does not open"
+gives "$files/$proof/content" 401 || fail "a stranger opens a photo"
+[[ -n "$(compose exec -T storage find /data/test-files/files -type f)" ]] || fail "the photo is not in the storage"
+if compose exec -T storage grep -rqa SECRET /data/test-files; then fail "the storage has the place of a photo"; fi
+rm "$cookies" "$photo"
+ok "a photo is stored without its place, and opens only for the family"
 
 # The backup
 until_ok "a backup is stored and restored in a test" 60 heard backup
