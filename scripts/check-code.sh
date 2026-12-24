@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Checks the code: format, lint, layout, types and tests. CI runs this same script.
+# It needs `pnpm install` first. scripts/check.sh checks everything else.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+failed=0
+step() {
+  local name="$1"
+  shift
+  echo "== $name"
+  "$@" || {
+    echo "FAIL: $name" >&2
+    failed=1
+  }
+}
+
+types() {
+  local project count=0 bad=0
+  for project in packages/*/tsconfig.json apps/*/tsconfig.json; do
+    [[ -f "$project" ]] || continue
+    count=$((count + 1))
+    pnpm exec tsc -p "$project" || bad=1
+  done
+  [[ "$count" -gt 0 && "$bad" -eq 0 ]]
+}
+
+step "format" pnpm exec oxfmt --check
+step "lint" pnpm exec oxlint --deny-warnings
+step "layout" node scripts/check-layout.mjs
+step "tests of the layout check" node --test --test-reporter=dot scripts/check-layout.test.mjs
+step "types" types
+step "tests" pnpm exec vitest run
+
+if [[ "$failed" -ne 0 ]]; then
+  echo "check-code: failed" >&2
+  exit 1
+fi
+echo "check-code: passed"

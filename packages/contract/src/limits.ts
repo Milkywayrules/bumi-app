@@ -1,0 +1,16 @@
+// What a person may type or send at most. The database repeats the lengths, so change both together.
+export const limits = {
+  name: 80,
+  note: 2000,
+  forWhom: 40,
+  odometerKm: 9_999_999,
+  amountIdr: 999_999_999_999,
+  remindDays: 12,
+  pageSize: 50,
+  pageSizeMax: 200,
+  file: { bytes: 10 * 1024 * 1024, megapixels: 50 },
+  aiChangesPerHour: 60,
+  bodyBytes: 100 * 1024,
+} as const;
+
+export const fileTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
