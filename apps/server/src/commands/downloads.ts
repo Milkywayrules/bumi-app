@@ -1,10 +1,10 @@
 import { download, downloadLink, id, limits, listOf } from "@app/contract";
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, isNull, lte, ne, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { StorageError } from "../bucket.ts";
 import { asPerson } from "../db/as-person.ts";
-import { downloads } from "../db/tables.ts";
+import { downloads, memberships } from "../db/tables.ts";
 import type { FileStorage } from "../files/storage.ts";
 import { bytesOut, passOn } from "../http/bytes.ts";
 import type { commands, Person } from "../http/command.ts";
@@ -22,7 +22,8 @@ const filePath = "/api/v1/downloads/{downloadId}/file";
 // A home with many proofs is up to a gigabyte, and a slow line needs long for it.
 const patience = 30 * 60_000;
 const all = { atOnce: 10, waiting: 50 };
-const ofOne = { atOnce: 1, waiting: 2 };
+// Nobody waits in line for half an hour, so one more is refused.
+const ofOne = { atOnce: 2, waiting: 0 };
 
 /**
  * A copy of a home to keep. Somebody who left finds the one of that moment here too. It holds everything at once,
@@ -64,7 +65,27 @@ export function downloadsCommands(
         db
           .select(shown)
           .from(downloads)
-          .where(and(works(), eq(downloads.householdId, homeId), eq(downloads.status, "waiting"))),
+          .where(
+            and(
+              works(),
+              eq(downloads.householdId, homeId),
+              eq(downloads.status, "waiting"),
+              // Not one from before they left and came back, because it holds what was there then.
+              exists(
+                db
+                  .select({ id: memberships.personId })
+                  .from(memberships)
+                  .where(
+                    and(
+                      eq(memberships.householdId, homeId),
+                      eq(memberships.personId, person.id),
+                      isNull(memberships.leftAt),
+                      lte(memberships.joinedAt, downloads.createdAt),
+                    ),
+                  ),
+              ),
+            ),
+          ),
       );
       if (waiting[0]) return toDownload(waiting[0]);
       const seconds = await secondsToWait(
@@ -118,8 +139,8 @@ export function downloadsCommands(
       name: "openDownload",
       params: oneDownload,
       answer: bytesOut,
-      refuses: ["not_found", "fresh_code_needed", "gone"],
-      line: "opens",
+      refuses: ["not_found", "fresh_code_needed", "gone", "too_many"],
+      line: "downloads",
     },
     async (person, { params: { downloadId }, c }) => {
       const { key, bytes, homeName, createdAt } = await find(person, downloadId);
@@ -147,19 +168,23 @@ export function downloadsCommands(
 
 const shown = {
   id: downloads.id,
+  homeId: downloads.householdId,
   homeName: downloads.homeName,
   status: downloads.status,
   createdAt: downloads.createdAt,
   expiresAt: downloads.expiresAt,
   bytes: downloads.bytes,
 };
-const works = () => and(gt(downloads.expiresAt, sql`now()`), inArray(downloads.status, ["waiting", "ready"]));
+const works = () => and(gt(downloads.expiresAt, sql`now()`), ne(downloads.status, "gone"));
 
-type Shown = Pick<typeof downloads.$inferSelect, keyof typeof shown>;
-const toDownload = ({ id: which, homeName, status, createdAt, expiresAt, bytes }: Shown) => ({
+type Shown = Pick<typeof downloads.$inferSelect, Exclude<keyof typeof shown, "homeId">> & {
+  homeId: string;
+};
+const toDownload = ({ id: which, homeId, homeName, status, createdAt, expiresAt, bytes }: Shown) => ({
   id: which,
+  homeId,
   home: homeName,
-  status: status as "waiting" | "ready",
+  status: status as "waiting" | "ready" | "failed",
   askedAt: createdAt.toISOString(),
   until: expiresAt.toISOString(),
   bytes,

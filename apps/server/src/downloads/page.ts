@@ -3,6 +3,15 @@ import { loadMessages } from "@app/messages";
 import { createFormatter, createTranslator } from "use-intl/core";
 
 type Row = { id: string };
+type DateRow = Row & {
+  schedule_id: string;
+  status: "open" | "done" | "skipped";
+  due_on: Day | null;
+  guess_on: Day | null;
+  moved_to: Day | null;
+  billed_idr: number | null;
+  settled_on: Day | null;
+};
 /** What `app.household_snapshot` gives, as far as the page shows it. A list without rows is null. */
 export type Snapshot = {
   people: (Row & { name: string | null })[] | null;
@@ -16,13 +25,15 @@ export type Snapshot = {
         mode: string;
         every_n: number | null;
         every_unit: EveryUnit | null;
+        every_km: number | null;
         expected_idr: number | null;
       })[]
     | null;
-  dates: (Row & { schedule_id: string; status: string; due_on: Day | null; moved_to: Day | null })[] | null;
+  dates: DateRow[] | null;
   entries:
     | (Row & {
         thing_id: string;
+        occurrence_id: string | null;
         kind: "payment" | "fuel" | "service" | "odometer" | "note";
         happened_on: Day;
         amount_idr: number | null;
@@ -51,6 +62,9 @@ type About = {
   proofs: Map<string, string>;
 };
 
+const dayOf = (date: DateRow) => date.moved_to ?? date.due_on ?? date.guess_on;
+const newestFirst = (a: { day: Day }, b: { day: Day }) => b.day.localeCompare(a.day);
+
 /** The first thing somebody opens. It works without us, without the internet, and in many years. */
 export async function pageOf(snapshot: Snapshot, { locale, day, home, proofs }: About): Promise<string> {
   const messages = await loadMessages[locale]();
@@ -64,57 +78,80 @@ export async function pageOf(snapshot: Snapshot, { locale, day, home, proofs }: 
   const nameOf = new Map((snapshot.people ?? []).map(({ id, name }) => [id, name]));
   const { things, schedules, dates, entries, files } = snapshot;
 
-  const links = (of: "thing_id" | "entry_id", id: string) =>
-    (files ?? [])
-      .filter((file) => file[of] === id)
+  // Grouped once, because a home can have thousands of each.
+  const schedulesOf = Map.groupBy(schedules ?? [], (one) => one.thing_id);
+  const datesOf = Map.groupBy(dates ?? [], (one) => one.schedule_id);
+  const entriesOf = Map.groupBy(entries ?? [], (one) => one.thing_id);
+  const filesOf = Map.groupBy(files ?? [], (one) => one.entry_id ?? one.thing_id);
+  const noted = new Set((entries ?? []).map((one) => one.occurrence_id));
+
+  const links = (id: string) =>
+    (filesOf.get(id) ?? [])
       .map((file) => {
         const path = proofs.get(file.id);
         if (!path) return `<li>${safe(t("missing", { name: file.name }))}</li>`;
         return `<li><a href="${safe(path.split("/").map(encodeURIComponent).join("/"))}">${safe(file.name)}</a></li>`;
       })
       .join("");
+  const row = (on: Day, what: string, amount: string, more: (string | null | false)[], under = "") =>
+    `<tr><td>${safe(written(on))}</td><td>${safe(what)}</td><td class="money">${safe(amount)}</td><td>${safe(more.filter(Boolean).join(". "))}${list(under)}</td></tr>`;
 
   const sections = (things ?? [])
     .toSorted((a, b) => a.name.localeCompare(b.name))
     .map((one) => {
-      const rules = (schedules ?? [])
-        .filter(({ thing_id: of }) => of === one.id)
+      const itsSchedules = schedulesOf.get(one.id) ?? [];
+      const rules = itsSchedules
         .map((rule) => {
           const often =
-            rule.mode === "once" || rule.every_n === null || rule.every_unit === null
-              ? thing("rule.once")
-              : thing(`rule.${rule.every_unit}`, { count: rule.every_n });
-          const next = (dates ?? [])
-            .filter(({ schedule_id: of, status }) => of === rule.id && status === "open")
-            .map((date) => date.moved_to ?? date.due_on)
-            .filter((date) => date !== null)
-            .toSorted()[0];
+            rule.every_n !== null && rule.every_unit !== null
+              ? thing(`rule.${rule.every_unit}`, { count: rule.every_n })
+              : rule.every_km === null
+                ? thing("rule.once")
+                : null;
+          const open = (datesOf.get(rule.id) ?? [])
+            .filter(({ status }) => status === "open")
+            .map((date) => ({ day: dayOf(date), billed: date.billed_idr }))
+            .filter((date): date is { day: Day; billed: number | null } => date.day !== null)
+            .toSorted((a, b) => a.day.localeCompare(b.day))
+            .map(({ day: due, billed }) =>
+              billed === null ? written(due) : `${written(due)} (${money(billed)})`,
+            );
           const parts = [
             often,
+            rule.every_km !== null && t("everyKm", { count: rule.every_km }),
             rule.expected_idr !== null && thing("usual", { amount: money(rule.expected_idr) }),
-            next && t("next", { day: written(next) }),
           ].filter(Boolean);
-          return `<li><strong>${safe(rule.title)}</strong>: ${safe(parts.join(", "))}</li>`;
+          const due = open.length > 0 ? `. ${t("due", { days: open.join(", ") })}` : "";
+          return `<li><strong>${safe(rule.title)}</strong>: ${safe(parts.join(", ") + due)}</li>`;
         })
         .join("");
-      const lines = (entries ?? [])
-        .filter(({ thing_id: of }) => of === one.id)
-        .toSorted((a, b) => b.happened_on.localeCompare(a.happened_on))
-        .map((entry) => {
-          const paidBy = entry.paid_by && nameOf.get(entry.paid_by);
-          const amount =
-            entry.amount_idr === null
-              ? entry.kind === "payment"
-                ? thing("noAmount")
-                : ""
-              : money(entry.amount_idr);
-          const more = [
-            paidBy && t("paidBy", { name: paidBy }),
-            entry.odometer_km !== null && t("km", { count: entry.odometer_km }),
-            entry.note,
-          ].filter(Boolean);
-          return `<tr><td>${safe(written(entry.happened_on))}</td><td>${safe(thing(`kinds.${entry.kind}`))}</td><td class="money">${safe(amount)}</td><td>${safe(more.join(". "))}${list(links("entry_id", entry.id))}</td></tr>`;
-        })
+      const paid = (entriesOf.get(one.id) ?? []).map((entry) => {
+        const amount =
+          entry.amount_idr === null
+            ? entry.kind === "payment"
+              ? thing("noAmount")
+              : ""
+            : money(entry.amount_idr);
+        const paidBy = entry.paid_by && nameOf.get(entry.paid_by);
+        const more = [
+          paidBy ? t("paidBy", { name: paidBy }) : null,
+          entry.odometer_km !== null && t("km", { count: entry.odometer_km }),
+          entry.note,
+        ];
+        const on = entry.happened_on;
+        return { day: on, line: row(on, thing(`kinds.${entry.kind}`), amount, more, links(entry.id)) };
+      });
+      // Done or left out, without a payment that would tell of it.
+      const closed = itsSchedules.flatMap((rule) =>
+        (datesOf.get(rule.id) ?? []).flatMap((date) => {
+          const on = date.settled_on ?? dayOf(date);
+          if (date.status === "open" || noted.has(date.id) || on === null) return [];
+          return [{ day: on, line: row(on, t(date.status), "", [rule.title]) }];
+        }),
+      );
+      const lines = [...paid, ...closed]
+        .toSorted(newestFirst)
+        .map(({ line }) => line)
         .join("");
       return [
         `<section><h2>${safe(one.name)}</h2>`,
@@ -122,7 +159,7 @@ export async function pageOf(snapshot: Snapshot, { locale, day, home, proofs }: 
         one.for_whom && `<p>${safe(t("forWhom", { name: one.for_whom }))}</p>`,
         one.note && `<p class="note">${safe(one.note)}</p>`,
         list(rules),
-        list(links("thing_id", one.id)),
+        list(links(one.id)),
         lines &&
           `<table><thead><tr>${(["day", "what", "amount", "more"] as const).map((key) => `<th scope="col">${safe(t(key))}</th>`).join("")}</tr></thead><tbody>${lines}</tbody></table>`,
         "</section>",

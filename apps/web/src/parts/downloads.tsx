@@ -1,6 +1,6 @@
 import type { Download } from "@app/contract";
 import { Button } from "@app/ui";
-import { useLoaderData, useRouteContext, useRouter } from "@tanstack/react-router";
+import { useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
@@ -13,9 +13,11 @@ export function Downloads() {
   const t = useTranslations("downloads");
   const mine = useTranslations("private")("title");
   const words = useWords();
-  const router = useRouter();
   const { places } = useRouteContext({ from: "/inside" }).session;
-  const { downloads } = useLoaderData({ from: "/inside/settings" });
+  const loaded = useLoaderData({ from: "/inside/settings" }).downloads;
+  // What the page learned since it was loaded.
+  const [newer, setNewer] = useState({ than: loaded, downloads: loaded });
+  const { downloads } = newer.than === loaded ? newer : { downloads: loaded };
   const [asked, setAsked] = useState<Download | null>(null);
   const { busy, problem, save } = useSave();
   const isWaiting = downloads.some(({ status }) => status === "waiting");
@@ -23,9 +25,15 @@ export function Downloads() {
 
   useEffect(() => {
     if (!isWaiting) return;
-    const timer = setInterval(() => void router.invalidate(), 10_000);
+    // Only the list, so that a bad connection or an open form loses nothing. The next look is soon.
+    const look = async () => {
+      if (document.hidden) return;
+      const answer = await api.downloads().catch(() => null);
+      if (answer) setNewer({ than: loaded, downloads: answer.items });
+    };
+    const timer = setInterval(() => void look(), 10_000);
     return () => clearInterval(timer);
-  }, [isWaiting, router]);
+  }, [isWaiting, loaded]);
 
   return (
     <>
@@ -41,7 +49,7 @@ export function Downloads() {
                 <br />
                 <span className="text-ink-quiet">
                   {one.bytes === null
-                    ? t("waiting")
+                    ? t(one.status === "failed" ? "failed" : "waiting")
                     : t("ready", {
                         day: words.day(todayAt(phoneZone() ?? homeZone(), new Date(one.until))),
                         size: t("size", { size: Math.max(0.1, Math.round(one.bytes / 100_000) / 10) }),
@@ -62,7 +70,7 @@ export function Downloads() {
           <Button
             key={id}
             look="quiet"
-            disabled={busy || isWaiting}
+            disabled={busy || downloads.some((one) => one.homeId === id && one.status === "waiting")}
             onClick={() => void save(() => api.askDownload(id), t("waiting"))}
           >
             {t("ask", { home: personal ? mine : name })}

@@ -12,6 +12,7 @@ export type FileStorage = {
     mediaType: string,
   ) => Promise<void>;
   get: (key: string, patience?: number) => Promise<ReadableStream<Uint8Array>>;
+  has: (key: string) => Promise<boolean>;
   /** Works too when nothing is there. */
   remove: (key: string) => Promise<void>;
 };
@@ -52,6 +53,15 @@ function inBucket(settings: BucketSettings): FileStorage {
       if (!body) throw new StorageError("empty");
       return body;
     },
+    async has(key) {
+      try {
+        await ask("HEAD", at(key));
+        return true;
+      } catch (error) {
+        if (error instanceof StorageError && error.code === "404") return false;
+        throw error;
+      }
+    },
     async remove(key) {
       const answer = await ask("DELETE", at(key));
       await answer.body?.cancel();
@@ -75,6 +85,7 @@ export function inMemory(): FileStorage & { kept: Map<string, Blob> } {
       if (!file) throw new StorageError("404");
       return file.stream();
     },
+    has: async (key) => kept.has(key),
     async remove(key) {
       kept.delete(key);
     },

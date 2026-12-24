@@ -88,11 +88,13 @@ export function filesCommands(
         .select({
           proofs: sql<number>`(count(*) filter (where ${column} = ${of.id} and ${files.deletedAt} is null and (${files.status} = 'ready' or (${waiting} and ${files.uploadedBy} = ${person.id}))))::int`,
           waiting: sql<number>`(count(*) filter (where ${files.uploadedBy} = ${person.id} and ${waiting}))::int`,
+          all: sql<number>`(count(*) filter (where ${counts}))::int`,
           bytes: sql<number>`coalesce(sum(${files.bytes}) filter (where ${counts}), 0)::float8`,
         })
         .from(files)
         .where(eq(files.householdId, home.id));
       if (used!.proofs > limits.proofs) throw new Refusal("full", { params: { most: limits.proofs } });
+      if (used!.all > limits.files) throw new Refusal("full", { params: { most: limits.files } });
       if (used!.waiting > limits.uploadsWaiting) throw new Refusal("too_many");
       if (used!.bytes > limits.homeFilesBytes)
         throw new Refusal("full", { params: { mostBytes: limits.homeFilesBytes } });

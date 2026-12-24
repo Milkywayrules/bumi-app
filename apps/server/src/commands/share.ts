@@ -51,6 +51,7 @@ export function shareCommands({ atHome, open }: Homes) {
       }
       await mustFit(to, things, limits.things);
       await mustFit(to, schedules, limits.schedules);
+      await mustFit(to, entries, limits.entries);
       return { homeId: to.home.id, thingId: row.id };
     },
   );

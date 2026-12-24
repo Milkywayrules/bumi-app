@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { limits } from "@app/contract";
 import { Pool } from "pg";
 import { afterAll, expect, test, vi } from "vitest";
 import { openPool } from "../src/db/pool.ts";
@@ -103,11 +104,24 @@ async function start() {
 }
 
 test("a copy holds everything of the home, and a page that anybody can read", async () => {
-  const { sari, bagas, path, home, proof } = await start();
+  const { sari, bagas, path, home, thing, proof } = await start();
   await proof("../nota.pdf", "%PDF-satu");
   const lost = await proof("hilang.pdf", "%PDF-dua");
   await proof("struk.pdf", "%PDF-tiga");
   await files.remove(lost);
+  const once = { mode: "once", anchorDate: "2027-01-15" };
+  await ok(sari, "POST", `${path}/things/${thing.id}/schedules`, {
+    clientId: uuid(),
+    title: "Ambil struk",
+    rule: once,
+  });
+  for (const date of (await ok(sari, "GET", `${path}/occurrences?from=2027-01-11&to=2027-02-28&status=open`))
+    .items) {
+    const of = `${path}/occurrences/${date.id}`;
+    if (date.day === "2027-01-15")
+      await ok(sari, "POST", `${of}/done`, { clientId: uuid(), version: 1, settledOn: "2027-01-10" });
+    else await ok(sari, "PATCH", of, { version: date.version, billedIdr: 777_000 });
+  }
   await ok(sari, "POST", "/private-space", { timeZone: "Asia/Jakarta" });
   const asked = await ok(sari, "POST", `${path}/downloads`);
   expect(asked).toMatchObject({ home: "Rumah <Sari>", status: "waiting", bytes: null });
@@ -138,6 +152,9 @@ test("a copy holds everything of the home, and a page that anybody can read", as
   expect(page).toContain('href="bukti/2027-01-09%20Listrik%202.pdf"');
   expect(page).not.toContain("<script>");
   expect(page).toContain("Rumah &#60;Sari&#62;");
+  // Every open date with what it asks for, and what was dealt with without a payment.
+  expect(page).toContain("Belum selesai: 20 Februari 2027 (Rp&nbsp;777.000)".replace("&nbsp;", "\u00A0"));
+  expect(page).toMatch(/10 Januari 2027<\/td><td>Selesai<\/td><td class="money"><\/td><td>Ambil struk/);
   const data = JSON.parse(all["data.json"]!);
   expect(data).toMatchObject({ household: { id: home.id }, things: [{ name: "Listrik" }] });
   // Where a proof is stored is nobody's business.
@@ -246,4 +263,128 @@ test("a large file goes to the storage while it is made, with its size said firs
   const wrong = zip([{ name: "a", bytes: 5, open: () => Promise.resolve(Buffer.from("x")) }], new Date());
   await expect(storage.putStream("y", wrong.stream, wrong.bytes, "application/zip")).rejects.toThrow();
   bucket.close();
+});
+
+test("a copy that fails comes again later, and gives up in the end", async () => {
+  const { sari, home, path } = await start();
+  await ok(sari, "POST", `${path}/downloads`);
+  const row = async () =>
+    (
+      await admin.query<{ status: string; attempts: number; minutes: number }>(
+        "select status, attempts, round(extract(epoch from try_at - now()) / 60)::int as minutes from app.export where household_id = $1",
+        [home.id],
+      )
+    ).rows[0]!;
+  const broken = openDownloads(worker, { ...files, putStream: () => Promise.reject(new Error("no")) });
+  await broken.make();
+  expect(await row()).toEqual({ status: "waiting", attempts: 1, minutes: 2 });
+  await broken.make(); // not before its time
+  expect((await row()).attempts).toBe(1);
+  await admin.query("update app.export set attempts = 11, try_at = now() where household_id = $1", [home.id]);
+  await broken.make();
+  expect(await row()).toMatchObject({ status: "failed", attempts: 12 });
+  expect(await listOf(sari)).toMatchObject([{ homeId: home.id, status: "failed", bytes: null }]);
+  // Asked again it is a new one, and takes the place of the one that failed.
+  const { id } = await ok(sari, "POST", `${path}/downloads`);
+  await make();
+  expect(await listOf(sari)).toMatchObject([{ id, status: "ready" }]);
+});
+
+test("a home that is too large stops neither the worker nor somebody who leaves", async () => {
+  const { sari, bagas, bagasId, path, thing, home } = await start();
+  await admin.query(
+    `insert into app.entry (household_id, thing_id, kind, happened_on, note)
+     select $1, $2, 'note', '2027-01-01', repeat('&', 2000) from generate_series(1, 4000)`,
+    [home.id, thing.id],
+  );
+  await ok(sari, "POST", `${path}/downloads`);
+  await make();
+  expect(await listOf(sari)).toMatchObject([{ status: "failed" }]);
+  await ok(bagas, "POST", `${path}/members/${bagasId}/leave`);
+  await admin.query(
+    `insert into app.entry (household_id, thing_id, kind, happened_on)
+     select $1, $2, 'note', '2027-01-01' from generate_series(1, $3::int)`,
+    [home.id, thing.id, limits.entries - 4_001],
+  );
+  const note = {
+    clientId: uuid(),
+    thingId: thing.id,
+    content: { kind: "note", happenedOn: "2027-01-01", note: "x" },
+  };
+  const answer = await sari.send("POST", `/api/v1${path}/entries`, note);
+  expect(answer.body).toMatchObject({ code: "full", params: { most: limits.entries } });
+});
+
+test("a file whose row went away meanwhile does not stay behind", async () => {
+  const { sari, home, path } = await start();
+  await ok(sari, "POST", `${path}/downloads`);
+  const before = files.kept.size;
+  const slow = openDownloads(worker, {
+    ...files,
+    putStream: async (...all) => {
+      await files.putStream(...all);
+      await admin.query("delete from app.export where household_id = $1", [home.id]);
+    },
+  });
+  await slow.make();
+  expect(files.kept.size).toBe(before);
+});
+
+test("whoever comes back and asks gets what is there now", async () => {
+  const { sari, bagas, bagasId, path, thing, home } = await start();
+  await ok(bagas, "POST", `${path}/members/${bagasId}/leave`);
+  await ok(sari, "PATCH", `${path}/things/${thing.id}`, { version: 1, name: "Listrik baru" });
+  await admin.query(
+    "update app.membership set left_at = null, approved_at = now(), joined_at = now() where household_id = $1 and person_id = $2",
+    [home.id, bagasId],
+  );
+  const { id } = await ok(bagas, "POST", `${path}/downloads`);
+  await make();
+  expect((await listOf(bagas)).map((one: { id: string }) => one.id)).toEqual([id]);
+  const all = await unpack((await fetchFile(bagas, id)).bytes);
+  expect(all["index.html"]).toContain("Listrik baru");
+});
+
+test("many proofs that are gone are all named, after one more look", async () => {
+  const { sari, path, proof } = await start();
+  const lost: string[] = [];
+  for (const name of ["a.pdf", "b.pdf", "c.pdf"]) lost.push(await proof(name, "%PDF-x"));
+  await proof("ada.pdf", "%PDF-ada");
+  for (const key of lost) await files.remove(key);
+  const { id } = await ok(sari, "POST", `${path}/downloads`);
+  let starts = 0;
+  const counting = openDownloads(worker, {
+    ...files,
+    putStream: (...all) => {
+      starts++;
+      return files.putStream(...all);
+    },
+  });
+  await counting.make();
+  expect(starts).toBe(2);
+  const all = await unpack((await fetchFile(sari, id)).bytes);
+  for (const name of ["a.pdf", "b.pdf", "c.pdf"])
+    expect(all["index.html"]).toMatch(new RegExp(`<li>[^<]*${name}`));
+  expect(Object.values(all)).toContain("%PDF-ada");
+});
+
+test("a proof opens while the person's downloads are on their way", async () => {
+  const { sari, path, home, proof } = await start();
+  await proof("struk.pdf", "%PDF-struk");
+  const { id } = await ok(sari, "POST", `${path}/downloads`);
+  await make();
+  const { rows } = await admin.query<{ id: string }>("select id from app.file where household_id = $1", [
+    home.id,
+  ]);
+  const cookie = [...sari.cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+  const read = (address: string) => app.request(`/api/v1${address}`, { headers: { Cookie: cookie } });
+  // Two whose first part has left, and nobody waits in line for half an hour.
+  const slow = vi.spyOn(files, "get").mockImplementation(async () => new ReadableStream({}));
+  const two = [await read(`/downloads/${id}/file`), await read(`/downloads/${id}/file`)];
+  expect((await read(`/downloads/${id}/file`)).status).toBe(429);
+  slow.mockRestore();
+  const seen = await read(`${path}/files/${rows[0]!.id}/content`);
+  expect(await seen.text()).toBe("%PDF-struk");
+  for (const one of two) await one.body?.cancel();
+  expect((await fetchFile(sari, id)).answer.status).toBe(200);
 });

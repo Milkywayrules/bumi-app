@@ -19,7 +19,7 @@ type Asked = {
 /** One private bucket that speaks S3. The path is a key, or a question about the bucket. */
 export function openBucket({ endpoint, name, keyId, secret }: BucketSettings) {
   return async function ask(
-    method: "GET" | "PUT" | "DELETE",
+    method: "GET" | "HEAD" | "PUT" | "DELETE",
     path: `/${string}` | `?${string}`,
     { body, headers, patience = 60_000 }: Asked = {},
   ): Promise<Response> {

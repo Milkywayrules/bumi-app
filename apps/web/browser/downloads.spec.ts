@@ -3,7 +3,7 @@ import { expect, january, looksRight, newHome, runWorker, signedIn, test } from 
 
 test.use({ locale: "id-ID", timezoneId: "Asia/Jakarta" });
 
-test("somebody takes a copy of the home along, and opens it without us", async ({ page }) => {
+test("somebody takes a copy of the home along, and opens it without us", async ({ page, mistakes }) => {
   const { ask } = await signedIn(page);
   await ask("PATCH", "/me", { name: "Sari" });
   await newHome(ask, january);
@@ -13,9 +13,15 @@ test("somebody takes a copy of the home along, and opens it without us", async (
   await expect(part.getByText("Sedang disiapkan")).toBeVisible();
   await expect(part.getByRole("button")).toBeDisabled();
   await looksRight(page);
+  // A connection that drops for a moment takes nothing away, and the page finds out by itself.
+  await page.context().setOffline(true);
+  await page.waitForTimeout(11_000);
+  await expect(part.getByText("Sedang disiapkan")).toBeVisible();
+  await page.context().setOffline(false);
+  // The browser writes down that it was offline.
+  mistakes.splice(0);
   await runWorker();
-  await page.reload();
-  await expect(part.getByText(/Bisa diunduh sampai .*, [\d,]+ MB/)).toBeVisible();
+  await expect(part.getByText(/Bisa diunduh sampai .*, [\d,]+\sMB/)).toBeVisible({ timeout: 15_000 });
   await looksRight(page);
 
   await part.getByRole("button", { name: "Unduh" }).click();

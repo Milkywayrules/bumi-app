@@ -10,38 +10,35 @@ import { type Part, zip } from "./zip.ts";
 
 type Asked = {
   id: string;
+  key: string;
+  attempts: number;
   homeName: string | null;
-  personId: string;
-  householdId: string;
   createdAt: Date;
   locale: Locale;
   timeZone: string;
 };
 const mediaType = "application/zip";
-const hour = 60 * 60_000;
+const mostTries = 12; // almost two days, for a storage that does not answer
+// Enough for twenty busy years. Putting the page together needs about eight times as much memory.
+const mostBytes = 30 * 1024 * 1024;
 
 /** Makes the copies that people download, one after the other, and removes them after their 30 days. */
 export function openDownloads(pool: Pool, storage: FileStorage) {
-  // One that fails comes again in an hour, and does not hold up the others.
-  const failed = new Map<string, number>();
-
   async function make(stopped?: AbortSignal): Promise<void> {
-    const { rows } = await pool.query<Asked>(`
-      select e.id, e.home_name as "homeName", e.person_id as "personId", e.household_id as "householdId",
-        e.created_at as "createdAt", s.locale, s.time_zone as "timeZone"
-      from app.export e join app.person_setting s on s.person_id = e.person_id
-      where e.status = 'waiting' and e.expires_at > now() and s.erase_requested_at is null
-      order by e.id limit 100
-    `);
-    for (const asked of rows) {
+    for (;;) {
       if (stopped?.aborted) return;
-      if (performance.now() < (failed.get(asked.id) ?? -Infinity)) continue;
+      const asked = await take(pool);
+      if (!asked) return;
       try {
         await makeOne(pool, storage, asked);
-        failed.delete(asked.id);
       } catch (error) {
-        failed.set(asked.id, performance.now() + hour);
-        log("a download could not be made", errorKind(error));
+        log("a download could not be made", { attempts: asked.attempts, ...errorKind(error) });
+        await pool.query(
+          `update app.export set status = case when attempts >= $2 then 'failed' else status end,
+             try_at = now() + least(interval '2 minutes' * power(4, attempts - 1), interval '6 hours')
+           where id = $1 and status = 'waiting'`,
+          [asked.id, mostTries],
+        );
       }
     }
   }
@@ -64,56 +61,84 @@ export function openDownloads(pool: Pool, storage: FileStorage) {
   return { make, clear };
 }
 
+/**
+ * Takes the next one for as long as an upload can last. The key is written down before there is a file, so a
+ * file never stays behind without a row. One that is nearly over is left to `clear`.
+ */
+async function take(pool: Pool): Promise<Asked | undefined> {
+  const { rows } = await pool.query<Asked>(`
+    update app.export e set attempts = attempts + 1, try_at = now() + interval '20 minutes',
+      storage_key = coalesce(storage_key, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+    from app.person_setting s
+    where s.person_id = e.person_id and e.id = (
+      select w.id from app.export w join app.person_setting p on p.person_id = w.person_id
+      where w.status = 'waiting' and w.try_at <= now() and w.expires_at > now() + interval '1 hour'
+        and p.erase_requested_at is null
+      order by w.try_at limit 1 for update of w skip locked)
+    returning e.id, e.storage_key as key, e.attempts, e.home_name as "homeName", e.created_at as "createdAt",
+      s.locale, s.time_zone as "timeZone"
+  `);
+  return rows[0];
+}
+
 async function makeOne(pool: Pool, storage: FileStorage, asked: Asked): Promise<void> {
-  const { id, personId, householdId } = asked;
-  const snapshot = await freeze(pool, asked);
-  if (!snapshot) return;
-  // The key is known before the file is, so a file without a row cannot stay behind.
-  const { rows } = await pool.query<{ key: string }>(
-    `update app.export set storage_key = coalesce(storage_key, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
-     where id = $1 returning storage_key as key`,
-    [id],
-  );
-  const key = rows[0]!.key;
-  const bytes = await send(pool, storage, key, snapshot, asked);
-  await pool.query(
-    "update app.export set status = 'ready', bytes = $2, snapshot = null where id = $1 and status = 'waiting'",
+  const { id, key, attempts } = asked;
+  // It stopped the worker each time, so nobody was left to say that it failed.
+  const snapshot = attempts > mostTries ? "too much" : await freeze(pool, asked);
+  if (snapshot === "gone") return;
+  if (snapshot === "too much") {
+    log("a home is too large for one file");
+    await pool.query("update app.export set status = 'failed', snapshot = null where id = $1", [id]);
+    return;
+  }
+  const bytes = await send(pool, storage, snapshot, asked);
+  // A newer copy of the same home takes the place of the ones before.
+  const { rowCount } = await pool.query(
+    `with done as (
+       update app.export set status = 'ready', bytes = $2, snapshot = null where id = $1 and status = 'waiting'
+       returning person_id, household_id
+     ), older as (
+       update app.export e set expires_at = now() from done
+       where e.person_id = done.person_id and e.household_id = done.household_id and e.id < $1
+     )
+     select from done`,
     [id, bytes],
   );
-  // A newer copy of the same home takes the place of the ones before.
-  await pool.query(
-    "update app.export set expires_at = now() where person_id = $1 and household_id = $2 and id < $3 and status = 'ready'",
-    [personId, householdId, id],
-  );
+  // Its row went away meanwhile, and nobody else knows this file.
+  if (rowCount === 0) await storage.remove(key);
 }
 
 /**
  * What the home holds now. When somebody leaves, the database froze it at that moment. A copy that was only asked
  * for is dropped when the person is gone by now, because leaving made one of its own.
  */
-async function freeze(pool: Pool, { id }: Asked): Promise<Snapshot | null> {
-  await pool.query(
-    `update app.export e set snapshot = app.household_snapshot(e.household_id) where e.id = $1 and e.snapshot is null
-       and exists (select from app.membership m where m.household_id = e.household_id and m.person_id = e.person_id
-         and m.approved_at is not null and m.left_at is null)`,
+async function freeze(pool: Pool, { id }: Asked): Promise<Snapshot | "gone" | "too much"> {
+  const { rows: lives } = await pool.query(
+    `update app.export e set snapshot = coalesce(e.snapshot, app.household_snapshot(e.household_id))
+     where e.id = $1 and (e.snapshot is not null or exists (select from app.membership m
+       where m.household_id = e.household_id and m.person_id = e.person_id and m.approved_at is not null and m.left_at is null))
+     returning 1`,
     [id],
   );
+  if (lives.length === 0) {
+    await pool.query("delete from app.export where id = $1 and snapshot is null", [id]);
+    return "gone";
+  }
+  // The database measures it, because reading it is what needs the memory. A sign such as & takes 5 in the page.
   const { rows } = await pool.query<{ snapshot: Snapshot | null }>(
-    "select snapshot from app.export where id = $1",
-    [id],
+    `select case when octet_length(t) + 4 * (length(t) - length(translate(t, '&<>"''', ''))) <= $2 then snapshot end as snapshot
+     from (select snapshot, snapshot::text as t from app.export where id = $1) e`,
+    [id, mostBytes],
   );
-  if (rows[0]?.snapshot) return rows[0].snapshot;
-  await pool.query("delete from app.export where id = $1 and snapshot is null", [id]);
-  return null;
+  return rows[0]?.snapshot ?? "too much";
 }
 
 /** Sends the file to the storage while it is made. A proof that is gone by now is named in the page instead. */
 async function send(
   pool: Pool,
   storage: FileStorage,
-  key: string,
   snapshot: Snapshot,
-  { homeName, createdAt, locale, timeZone }: Asked,
+  { key, homeName, createdAt, locale, timeZone }: Asked,
 ): Promise<number> {
   const files = snapshot.files ?? [];
   const { rows } = await pool.query<{ id: string; key: string }>(
@@ -133,7 +158,7 @@ async function send(
         2,
       ),
     );
-    let gone: string | undefined;
+    let isGone = false;
     const parts: Part[] = [
       { name: "index.html", bytes: page.length, open: () => Promise.resolve(page) },
       { name: "data.json", bytes: data.length, open: () => Promise.resolve(data) },
@@ -146,7 +171,7 @@ async function send(
             try {
               return await new Response(await storage.get(keys.get(id)!)).bytes();
             } catch (error) {
-              if (error instanceof StorageError && error.code === "404") gone = id;
+              if (error instanceof StorageError && error.code === "404") isGone = true;
               throw error;
             }
           },
@@ -157,9 +182,12 @@ async function send(
       await storage.putStream(key, stream, bytes, mediaType);
       return bytes;
     } catch (error) {
-      if (!gone) throw error;
-      // The page has to say it, and the page is the first part, so it starts again without this one.
-      keys.delete(gone);
+      if (!isGone) throw error;
+      // After a restore many can be gone. The page has to name them, and it is the first part, so all of this
+      // starts again once, without them.
+      const before = keys.size;
+      for (const [id, theirs] of keys) if (!(await storage.has(theirs))) keys.delete(id);
+      if (keys.size === before) throw error;
     }
   }
 }
@@ -179,21 +207,27 @@ function pathsOf(
 ): Map<string, string> {
   const thingName = new Map((things ?? []).map(({ id, name }) => [id, name]));
   const entryOf = new Map((entries ?? []).map((entry) => [entry.id, entry]));
+  // Two names that look the same are one file on some computers.
   const taken = new Set<string>();
+  const counts = new Map<string, number>();
   const paths = new Map<string, string>();
   for (const { id, thing_id: thing, entry_id: from, media_type: type } of files ?? []) {
     if (!keys.has(id)) continue;
     const entry = from ? entryOf.get(from) : undefined;
     const name = thingName.get(thing ?? entry?.thing_id ?? "") ?? "";
-    const plain = [entry?.happened_on, name.replaceAll(/[^\p{L}\p{N}]+/gu, " ").trim()]
-      .filter(Boolean)
+    // Never the name of a thing alone, because Windows keeps names such as "CON" for itself.
+    const plain = [entry?.happened_on ?? folder, name.replaceAll(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()]
       .join(" ")
       .slice(0, 60)
-      .toWellFormed();
-    let path: string;
-    let count = 1;
-    do path = `${folder}/${plain || folder}${count++ > 1 ? ` ${count - 1}` : ""}${endings[type] ?? ""}`;
-    while (taken.has(path.toLowerCase()));
+      .trim()
+      .toWellFormed()
+      .normalize("NFC");
+    const ending = endings[type] ?? "";
+    let count = counts.get(plain + ending) ?? 1;
+    let path = "";
+    do path = `${folder}/${plain}${count > 1 ? ` ${count}` : ""}${ending}`;
+    while (count++ && taken.has(path.toLowerCase()));
+    counts.set(plain + ending, count);
     taken.add(path.toLowerCase());
     paths.set(id, path);
   }

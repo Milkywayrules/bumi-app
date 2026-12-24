@@ -153,7 +153,7 @@ export function changesOf<T extends object>(
  */
 export async function mustFit(
   { db, home }: AtHome,
-  table: typeof things | typeof schedules,
+  table: typeof things | typeof schedules | typeof entries,
   most: number,
 ): Promise<void> {
   if ((await db.$count(table, eq(table.householdId, home.id))) > most)
