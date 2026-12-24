@@ -1,3 +1,4 @@
+import { getTableColumns } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { Client } from "pg";
 import { expect, test } from "vitest";
@@ -36,6 +37,8 @@ test("Drizzle knows every table and column as the migrations made them", async (
   for (const table of Object.values(tables)) {
     if (!(table instanceof PgTable)) continue;
     const { name, columns } = getTableConfig(table);
+    for (const [property, column] of Object.entries(getTableColumns(table)))
+      expect(property.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)).toBe(column.name);
     for (const column of columns) {
       known[`${name}.${column.name}`] = {
         type: column.getSQLType().replace(/^time$/, "time without time zone"),

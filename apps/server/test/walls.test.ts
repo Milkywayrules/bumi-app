@@ -17,5 +17,5 @@ test("the walls in the database hold", async () => {
     await db.end();
   }
   // Fewer means that a part of the file did not run.
-  expect(passed.length).toBeGreaterThanOrEqual(139);
+  expect(passed.length).toBeGreaterThanOrEqual(144);
 });

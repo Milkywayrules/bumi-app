@@ -58,7 +58,23 @@ export type Entry = z.infer<typeof entry>;
 /** Something that happened outside a date. A payment for a date goes through "done". */
 export const addEntry = z.strictObject({ clientId: id, thingId: id, content: entryContent });
 
-/** Everything about the entry except its thing, its date and its kind. */
-export const changeEntry = z.strictObject({ version, content: entryContent });
+/**
+ * Everything about the entry except its thing, its date and its kind. What is missing stays as it is, so
+ * nothing here has a default. The server puts the changes into the content of now and reads the result
+ * with `entryContent`.
+ */
+export const changeEntry = z.strictObject({
+  version,
+  content: z.strictObject({
+    happenedOn: localDate.optional(),
+    note: note.nullable().optional(),
+    amountIdr: rupiah.nullable().optional(),
+    paidBy: id.nullable().optional(),
+    kwhMilli: quantityMilli.nullable().optional(),
+    litreMilli: quantityMilli.nullable().optional(),
+    fullTank: z.boolean().nullable().optional(),
+    odometerKm: kilometres.nullable().optional(),
+  }),
+});
 
 export const entryQuery = pageQuery.extend({ thingId: id.optional() });

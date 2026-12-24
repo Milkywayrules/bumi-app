@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { limits } from "../limits.ts";
 import { id, moment, note, shortText, templateId, text, version } from "../values.ts";
-import { addSchedule } from "./schedules.ts";
+import { addSchedule, schedule } from "./schedules.ts";
 
 export const thingKinds = ["utility", "vehicle", "appliance", "home", "document", "other"] as const;
 
@@ -26,6 +26,10 @@ export const thing = z.object({
   archivedAt: moment.nullable(),
 });
 export type Thing = z.infer<typeof thing>;
+
+/** One thing as its own page shows it, and the answer to a new one. */
+export const wholeThing = thing.extend({ schedules: z.array(schedule) });
+export type WholeThing = z.infer<typeof wholeThing>;
 
 /** A thing with its first schedules, in one step, so that a new bill never exists without its dates. */
 export const addThing = z.strictObject({

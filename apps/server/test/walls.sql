@@ -64,6 +64,11 @@ select test.refused('but not further', $$update app.schedule set remind_days = '
 select test.refused('and not later', $$update app.schedule set remind_days = '{0,367}'$$, '23514');
 select test.refused('nor an unknown day', $$update app.schedule set remind_days = '{0,null}'$$, '23514');
 select test.refused('a schedule keeps its mode', $$update app.schedule set mode = 'once'$$, '42501');
+select test.refused('and its thing', $$update app.schedule set thing_id = thing_id$$, '42501');
+select test.refused('a date keeps its schedule', $$update app.occurrence set schedule_id = schedule_id$$, '42501');
+select test.refused('a payment stays a payment', $$update app.entry set kind = 'note'$$, '42501');
+select test.refused('of the same thing', $$update app.entry set thing_id = thing_id$$, '42501');
+select test.refused('and of the same date', $$update app.entry set occurrence_id = null$$, '42501');
 
 select test.as_person(2);
 insert into app.person (id, name) values (app.person_id(), 'Bagas');

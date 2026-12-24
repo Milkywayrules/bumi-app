@@ -2,12 +2,15 @@ import { expect, test } from "vitest";
 import type { z } from "zod";
 import {
   addEntry,
+  addFile,
   addSchedule,
   addThing,
+  changeEntry,
   changeMe,
   changeSchedule,
   changeThing,
   doubtAbout,
+  giveConsent,
   markDone,
   period,
   plan,
@@ -62,6 +65,9 @@ test("the date engine takes every rule that the contract accepts", () => {
 test.each([
   [{ mode: "once", anchorDate: "2027-01-20", everyN: 1 }, " unknown_field"],
   [{ mode: "fixed", anchorDate: "2027-01-20", everyN: 1 }, "everyUnit required"],
+  [{ ...monthly, endsOn: "2026-12-20" }, "endsOn too_small"],
+  [{ anchorDate: "2027-01-20" }, "mode required"],
+  [{ ...monthly, mode: "sometimes" }, "mode not_an_option"],
   [{ ...monthly, everyN: 0 }, "everyN too_small"],
   [{ ...monthly, everyN: 121 }, "everyN too_big"],
   [{ mode: "estimated", anchorDate: "2027-01-20", everyN: 731 }, "everyN too_big"],
@@ -96,6 +102,27 @@ test("a missing field stays as it is, and null clears it", () => {
   expect(wrong(changeThing, { name: "Listrik" })).toEqual(["version required"]);
 });
 
+test("a corrected note leaves the amount alone, and the kind stays", () => {
+  const change = { version: 1, content: { note: "Lewat ATM" } };
+  expect(changeEntry.parse(change)).toEqual(change);
+  expect(changeEntry.parse({ version: 1, content: { amountIdr: null } }).content).toEqual({
+    amountIdr: null,
+  });
+  expect(wrong(changeEntry, { version: 1, content: { kind: "note" } })).toEqual(["content unknown_field"]);
+});
+
+test("the name of a file cannot disguise it", () => {
+  const proof = { of: { type: "entry", id }, mediaType: "image/png", bytes: 1 };
+  expect(wrong(addFile, { ...proof, name: "Struk PLN (Januari).png" })).toEqual([]);
+  for (const name of ["../struk.png", "a\\b.png", "a\r\nX: y.png", "a\u202egnp.exe"])
+    expect(wrong(addFile, { ...proof, name }), name).toEqual(["name wrong_format"]);
+});
+
+test("a consent names a text, and nothing else", () => {
+  expect(wrong(giveConsent, { topic: "privacy", textVersion: "2027-01-01" })).toEqual([]);
+  expect(wrong(giveConsent, { topic: "privacy", textVersion: "\0" })).toEqual(["textVersion wrong_format"]);
+});
+
 test("a payment can have an unknown amount, but it has to say so", () => {
   const done = { clientId: id, version: 1, settledOn: "2027-01-19" };
   expect(wrong(markDone, done)).toEqual([]);
@@ -106,6 +133,8 @@ test("a payment can have an unknown amount, but it has to say so", () => {
 test("each kind of entry holds only what belongs to it", () => {
   expect(add({ kind: "odometer", happenedOn: "2027-01-19", odometerKm: 12_000 })).toEqual([]);
   expect(add({ kind: "odometer", happenedOn: "2027-01-19" })).toEqual(["content.odometerKm required"]);
+  expect(add({})).toEqual(["content.kind required"]);
+  expect(add({ kind: "gift" })).toEqual(["content.kind not_an_option"]);
   expect(add({ kind: "note", happenedOn: "2027-01-19" })).toEqual(["content.note required"]);
   expect(add({ kind: "note", happenedOn: "2027-01-19", note: "Bocor", amountIdr: 1 })).toEqual([
     "content unknown_field",

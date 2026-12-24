@@ -2,7 +2,12 @@ import { z } from "zod";
 import { fileTypes, limits } from "../limits.ts";
 import { id, moment, text } from "../values.ts";
 
-const name = text.trim().min(1).max(limits.fileName);
+// Slashes, control characters and marks that turn the direction of writing can disguise what a file is.
+const name = text
+  .trim()
+  .min(1)
+  .max(limits.fileName)
+  .refine((value) => !/[\p{Cc}\p{Bidi_Control}/\\]/u.test(value));
 const bytes = z.int().positive().max(limits.file.bytes);
 
 /** A proof: a photo of a receipt, or a PDF. */

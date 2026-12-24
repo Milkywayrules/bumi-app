@@ -17,6 +17,9 @@ export const moment = z.iso.datetime({ abort: true }).refine(inOurTime);
 /** Whole rupiah. Where null is allowed it means "unknown", and 0 means "free". */
 export const rupiah = z.int().nonnegative().max(limits.amountIdr);
 
+/** A sum of amounts, which can be more than one amount may be. */
+export const total = z.int().nonnegative();
+
 export const kilometres = z.int().nonnegative().max(limits.odometerKm);
 
 /** The version of the row that the person saw. An old one gets `409 stale`. */

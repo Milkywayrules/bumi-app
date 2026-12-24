@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { localDate, rupiah } from "../values.ts";
+import { localDate, total } from "../values.ts";
 import { dueDate } from "./dates.ts";
 
 /** What needs attention in one home. A date stands in one list only. */
@@ -15,9 +15,9 @@ export const overview = z.object({
   next: dueDate.nullable(),
   /** The money of this calendar month. */
   month: z.object({
-    paidIdr: rupiah,
+    paidIdr: total,
     /** Open dates of this month: what the bill asks for, else the usual amount. */
-    openIdr: rupiah,
+    openIdr: total,
     /** How many of both have no known amount, so that nobody takes a sum for the whole. */
     unknown: z.int().nonnegative(),
   }),

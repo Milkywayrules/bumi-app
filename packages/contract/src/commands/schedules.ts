@@ -34,6 +34,17 @@ function whole({ value, issues }: z.core.ParsePayload<z.output<typeof fromComple
   if (value.everyKm === null && value.anchorKm !== null) miss("everyKm");
 }
 
+function endsAfterStart({ value, issues }: z.core.ParsePayload<z.output<typeof fixed>>) {
+  if (value.endsOn !== null && value.endsOn < value.anchorDate)
+    issues.push({
+      code: "too_small",
+      origin: "date",
+      minimum: 0,
+      input: value.endsOn,
+      path: ["endsOn"],
+    });
+}
+
 const once = z.strictObject({ mode: z.literal("once"), anchorDate: localDate });
 const fixed = z.strictObject({
   mode: z.literal("fixed"),
@@ -74,7 +85,7 @@ const estimated = z.strictObject({
  */
 export const scheduleRule = z.discriminatedUnion("mode", [
   once,
-  fixed.check(notTooLong),
+  fixed.check(notTooLong, endsAfterStart),
   fromCompletion.check(whole, notTooLong),
   fromDocument.check(notTooLong),
   estimated,

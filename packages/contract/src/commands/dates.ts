@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { daysBetween, scheduleModes } from "../dates/index.ts";
 import { limits } from "../limits.ts";
-import { id, kilometres, localDate, note, rupiah, shortText, templateId, version } from "../values.ts";
+import { id, kilometres, localDate, note, rupiah, shortText, templateId, total, version } from "../values.ts";
 import { entry } from "./entries.ts";
 import { thingKinds } from "./things.ts";
 
@@ -34,8 +34,9 @@ export const dueDate = z.object({
   needsDate: z.boolean(),
   /** What this bill asks for. Null means that nobody typed it in yet. */
   billedIdr: rupiah.nullable(),
-  /** What was paid so far, without payments of an unknown amount. */
-  paidIdr: rupiah,
+  /** What was paid so far, without payments of an unknown amount, and how many of those there are. */
+  paidIdr: total,
+  paidUnknown: z.int().nonnegative(),
   /** Who said "Saya urus". */
   claimedBy: id.nullable(),
   settledOn: localDate.nullable(),

@@ -28,7 +28,8 @@ export const changeMe = z.strictObject({
 });
 
 export const consentTopics = ["privacy", "adult", "telegram", "proof"] as const;
-const textVersion = z.string().min(1).max(40);
+/** The name of a text that we published. The server refuses one that it does not know. */
+const textVersion = z.string().regex(/^[a-z0-9.-]{1,40}$/);
 
 export const consent = z.object({
   id,

@@ -97,8 +97,9 @@ The answer holds the closed date, the next date and the entry, so that the page 
 ### Things, schedules and entries
 
 - `POST …/things` can carry the first schedules, at most 5, so a bill from a template is one request.
-- The rule of a schedule stands in `rule`, and its fields depend on `rule.mode`. A change names only the fields that change. The mode stays forever: for another mode, end the schedule and add a new one.
-- What an entry holds stands in `content`, and its fields depend on `content.kind`. Only fuel has litres, only a payment has kilowatt-hours.
+- The rule of a schedule stands in `rule`, and its fields depend on `rule.mode`. A change names only the fields that change. The mode stays forever: for another mode, add a new schedule and put the old one in the bin. The payments stay with the thing.
+- `GET …/things/{id}` and the answer to a new thing hold the schedules with their version, so the page can change them. The last entries come from `GET …/entries?thingId=`.
+- What an entry holds stands in `content`, and its fields depend on `content.kind`. Only fuel has litres, only a payment has kilowatt-hours. A change names only the fields that change, and the kind stays.
 
 ## AI tools
 
