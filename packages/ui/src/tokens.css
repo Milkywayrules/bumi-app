@@ -1,5 +1,6 @@
 /* Every color, corner and font of the app. No component names a color itself.
-   Text on its background reaches 4.5 to 1, and the edge of a control 3 to 1.
+   Text on its background reaches 4.5 to 1. The edge of a control, and the large title
+   of a scene on its light, reach 3 to 1.
    browser/tokens.spec.ts measures both, in light and dark. */
 :root {
   color-scheme: light dark;
@@ -28,6 +29,9 @@
   /* The total stands on this in both themes, and so do the words on a tint. */
   --panel: light-dark(#1b2338, #232c45);
   --on-tint: #ffffff;
+  --rest-on-panel: #a7b0c2;
+  /* Behind a dialog. */
+  --shade: rgb(8 11 20 / 0.6);
   --scene-action: #ffffff;
   --on-scene-action: #10141f;
   --scene-quiet: rgb(0 0 0 / 0.5);

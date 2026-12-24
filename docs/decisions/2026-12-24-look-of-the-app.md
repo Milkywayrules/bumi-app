@@ -11,6 +11,9 @@ The owner picked these four from several complete looks. The parts and their sto
 | `DateCard` | What comes next. The number is the date |
 | `BillRow` | The list of everything, with the money first |
 | `SoftCard` | What is still far away, and choosing what to add |
+| `MonthCalendar` | The whole month. A day with a bill has its color and picture |
+| `MoneyPanel` | What the home needs to set aside, and what it is for |
+| `MainMenu` | Four places, with the button to add something in the middle |
 
 The things at home have their own pictures. Each person chooses between two packs, 3D or stickers, and 3D is the first. Both packs use the same names. Each kind of thing also keeps one color everywhere, so it is recognised before it is read.
 

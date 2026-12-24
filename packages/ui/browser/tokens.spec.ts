@@ -17,6 +17,7 @@ const pairs: [front: string, back: string, least: number][] = [
   ["--on-action", "--action-hover", 4.5],
   ["--on-scene-action", "--scene-action", 4.5],
   ["--on-tint", "--panel", 4.5],
+  ["--rest-on-panel", "--panel", 3],
 ];
 const onItem: typeof pairs = [
   ["--on-tint", "--tint-top", 4.5],
@@ -24,6 +25,7 @@ const onItem: typeof pairs = [
   ["--on-tint", "--tint-deep", 4.5],
   ["--on-tint", "--tint-glow", 3], // only the large title of a scene can reach the light
   ["--ink", "--tint-soft", 4.5],
+  ["--tint-glow", "--panel", 3],
 ];
 
 test("every pair of colors has enough contrast", async ({ page }) => {
