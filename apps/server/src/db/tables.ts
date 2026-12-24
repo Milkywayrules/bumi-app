@@ -367,6 +367,7 @@ export const sessions = auth.table("session", {
   userAgent: text("user_agent"),
   createdAt: moment("created_at").notNull().default(ours),
   updatedAt: moment("updated_at").notNull().default(ours),
+  freshUntil: moment("fresh_until"),
 });
 
 export const accounts = auth.table("account", {

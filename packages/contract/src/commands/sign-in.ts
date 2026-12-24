@@ -7,10 +7,15 @@ export const emailAddress = z.string().trim().toLowerCase().max(254).pipe(z.emai
 /** Asks for a code. The answer is the same for every address, also for one that we do not know. */
 export const askCode = z.strictObject({ email: emailAddress, locale });
 
+// People copy it with spaces around it or in the middle.
+const code = text.transform((typed) => typed.replaceAll(/\s/g, "")).pipe(z.string().regex(/^\d{6}$/));
+
+/** For a step that asks who is there once more. The code went to the address of the person. */
+export const proveAgain = z.strictObject({ code });
+
 /** Works only in the browser that asked for the code. */
 export const signIn = z.strictObject({
-  // People copy it with spaces around it or in the middle.
-  code: text.transform((typed) => typed.replaceAll(/\s/g, "")).pipe(z.string().regex(/^\d{6}$/)),
+  code,
   /** For a new account only. Afterwards the settings of the person count. */
   locale: locale.optional(),
   /** Any text, because a phone can report a zone that we do not know, and nobody should stay outside for that. */

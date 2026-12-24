@@ -1,5 +1,5 @@
-import { addHome, changeHome, home, id, limits, listOf, member } from "@app/contract";
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { addHome, changeHome, home, homesOfPerson, id, limits, listOf, member } from "@app/contract";
+import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import type { z } from "zod";
 import { asPerson, type Db } from "../db/as-person.ts";
@@ -9,8 +9,11 @@ import { Refusal } from "../http/refusal.ts";
 import { type HomeCommands, changesOf, inHome, sameVersion } from "./at-home.ts";
 
 export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome: HomeCommands, web: Pool) {
-  forPerson({ method: "get", path: "/api/v1/homes", name: "listHomes", answer: listOf(home) }, (person) =>
-    asPerson(web, person.id, async (db) => ({ items: await homesOf(db, person.id) })),
+  forPerson({ method: "get", path: "/api/v1/homes", name: "listHomes", answer: homesOfPerson }, (person) =>
+    asPerson(web, person.id, async (db) => {
+      const waiting = await db.execute<Named>(sql`select id, name from app.waiting_homes()`);
+      return { items: await homesOf(db, person.id), waiting: waiting.rows };
+    }),
   );
 
   forPerson(
@@ -65,7 +68,13 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
         })
         .from(memberships)
         .innerJoin(people, eq(people.id, memberships.personId))
-        .where(eq(memberships.householdId, homeId))
+        .where(
+          and(
+            eq(memberships.householdId, homeId),
+            // Who left stays in the list, because old payments name them. Who never came in does not.
+            or(isNull(memberships.leftAt), isNotNull(memberships.wasHomeUntil)),
+          ),
+        )
         .orderBy(asc(memberships.joinedAt), asc(memberships.personId));
       return {
         items: rows.map(({ approvedAt, leftAt, ...row }) => ({
@@ -77,7 +86,9 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
   );
 }
 
-async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.input<typeof home>[]> {
+type Named = { id: string; name: string };
+
+export async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.input<typeof home>[]> {
   const rows = await db
     .select({
       id: households.id,

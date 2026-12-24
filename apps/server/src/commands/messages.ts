@@ -5,15 +5,26 @@ import {
   id,
   listOf,
   message,
+  notice,
+  noticeCodes,
   page,
   pageQuery,
   stopEmails,
 } from "@app/contract";
-import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { asPerson, type Db } from "../db/as-person.ts";
-import { channels, deliveries, deliveryItems, occurrences, schedules, things } from "../db/tables.ts";
+import {
+  channels,
+  deliveries,
+  deliveryItems,
+  households,
+  occurrences,
+  people,
+  schedules,
+  things,
+} from "../db/tables.ts";
 import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { inTurn } from "../http/turns.ts";
@@ -83,10 +94,50 @@ export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof com
               eq(deliveries.id, params.id),
               eq(deliveries.personId, person.id),
               isNull(deliveries.channelId),
-              eq(deliveries.status, "sent"),
+              or(eq(deliveries.status, "sent"), eq(deliveries.kind, "notice")),
             ),
           );
         if (rowCount === 0) throw new Refusal("not_found");
+      }),
+  );
+
+  // Inside the app a notice is there at once, so its row does not wait for the worker.
+  forPerson(
+    { method: "get", path: "/api/v1/notices", name: "listNotices", answer: listOf(notice) },
+    (person) =>
+      asPerson(web, person.id, async (db) => {
+        const rows = await db
+          .select({
+            id: deliveries.id,
+            code: sql<string>`${deliveries.notice} ->> 'code'`,
+            at: deliveries.sendAt,
+            readAt: deliveries.readAt,
+            home: { id: households.id, name: households.name },
+            person: people.name,
+          })
+          .from(deliveries)
+          // The walls hide the name of a home and of a person that is not near any more.
+          .leftJoin(households, sql`${households.id} = (${deliveries.notice} ->> 'home')::uuid`)
+          .leftJoin(people, sql`${people.id} = (${deliveries.notice} ->> 'person')::uuid`)
+          .where(
+            and(
+              eq(deliveries.personId, person.id),
+              eq(deliveries.kind, "notice"),
+              isNull(deliveries.channelId),
+              // The database can already know news that this version has no words for.
+              inArray(sql`${deliveries.notice} ->> 'code'`, [...noticeCodes]),
+            ),
+          )
+          .orderBy(desc(deliveries.sendAt))
+          .limit(30);
+        return {
+          items: rows.map(({ code, at, readAt, ...row }) => ({
+            ...row,
+            code: code as (typeof noticeCodes)[number],
+            at: at.toISOString(),
+            readAt: readAt?.toISOString() ?? null,
+          })),
+        };
       }),
   );
 

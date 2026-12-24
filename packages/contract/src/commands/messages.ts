@@ -22,6 +22,20 @@ export const message = z.object({
 });
 export type Message = z.infer<typeof message>;
 
+/** News about a home that did not wait for the morning. */
+export const noticeCodes = ["wants_to_join", "welcome_home", "no_longer_in_home"] as const;
+export const notice = z.object({
+  id,
+  code: z.enum(noticeCodes),
+  at: moment,
+  readAt: moment.nullable(),
+  /** Null when the person does not live there any more. */
+  home: z.object({ id, name: shortText }).nullable(),
+  /** Whom it is about, when their name is known. */
+  person: shortText.nullable(),
+});
+export type Notice = z.infer<typeof notice>;
+
 /** A way in which messages leave the app. `broken` means that the last ones did not arrive. */
 export const channel = z.object({
   id,
