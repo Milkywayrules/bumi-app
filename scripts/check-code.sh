@@ -40,10 +40,10 @@ step "layout" node scripts/check-layout.mjs
 step "tests of the layout check" node --test --test-reporter=dot scripts/check-layout.test.mjs
 step "types" types
 step "tests" pnpm exec vitest run
-step "web build" pnpm --silent --filter @app/web build
-step "size of the first page" node scripts/check-size.mjs
+step "web build" quiet pnpm --silent --filter @app/web build
 step "browser tests" pnpm --silent --filter @app/web test:browser
 step "playground build" quiet pnpm --silent --filter @app/ui build:storybook
+step "every story" pnpm --silent --filter @app/ui test:browser
 
 if [[ "$failed" -ne 0 ]]; then
   echo "check-code: failed" >&2

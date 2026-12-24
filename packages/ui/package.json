@@ -11,16 +11,20 @@
     "./styles.css": "./src/styles.css"
   },
   "scripts": {
-    "storybook": "storybook dev -p 6006 --no-open --disable-telemetry",
-    "build:storybook": "storybook build --quiet --disable-telemetry"
+    "storybook": "storybook dev -p 6006 --disable-telemetry",
+    "build:storybook": "storybook build --quiet --disable-telemetry",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
     "@storybook/addon-a11y": "catalog:",
     "@storybook/react-vite": "catalog:",
     "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "react": "catalog:",

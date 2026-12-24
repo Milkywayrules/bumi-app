@@ -18,6 +18,14 @@ function firstLocale(): Locale {
   return navigator.languages.map((tag) => tag.split("-")[0]).find(isLocale) ?? "id";
 }
 
+function remember(locale: Locale) {
+  try {
+    localStorage.setItem(place, locale);
+  } catch {
+    // See above.
+  }
+}
+
 type Language = { locale: Locale; choose: (locale: Locale) => void };
 const LanguageContext = createContext<Language | null>(null);
 
@@ -28,30 +36,37 @@ export function useLanguage(): Language {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [wanted, choose] = useState(firstLocale);
+  const [wanted, want] = useState(firstLocale);
   // The old language stays on the screen until the new one is here.
   const [shown, show] = useState<{ locale: Locale; messages: Messages }>();
 
   useEffect(() => {
+    if (shown?.locale === wanted) return;
     let current = true;
     const load = async () => {
       const messages = await loadMessages[wanted]().catch(() => null);
-      if (!current || !messages) return;
+      if (!current) return;
+      // The download failed. Indonesian is always here, and the next click tries again.
+      if (!messages) return want(shown?.locale ?? "id");
       document.documentElement.lang = wanted;
       show({ locale: wanted, messages });
-      try {
-        localStorage.setItem(place, wanted);
-      } catch {
-        // See above.
-      }
     };
     void load();
     return () => {
       current = false;
     };
-  }, [wanted]);
+  }, [wanted, shown]);
 
-  const language = useMemo(() => ({ locale: shown?.locale ?? wanted, choose }), [shown, wanted]);
+  const language = useMemo(
+    () => ({
+      locale: shown?.locale ?? wanted,
+      choose: (locale: Locale) => {
+        want(locale);
+        remember(locale);
+      },
+    }),
+    [shown, wanted],
+  );
   if (!shown) return null;
   return (
     <LanguageContext value={language}>

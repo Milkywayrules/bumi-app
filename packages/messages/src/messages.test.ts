@@ -9,6 +9,7 @@ const sentences = (part: object, path = ""): [string, string][] =>
       ? [[`${path}${key}`, value] as [string, string]]
       : sentences(value as object, `${path}${key}.`),
   );
+// Knows only simple values. The first plural needs a real parser here.
 const values = (sentence: string) => [...sentence.matchAll(/\{(\w+)/g)].map(([, name]) => name).toSorted();
 
 test("both languages have the same sentences, with the same values in them", async () => {
