@@ -2,18 +2,43 @@
 @import "./tokens.css";
 @source "./";
 
+@font-face {
+  font-family: "Archivo";
+  src: url("./font/archivo.woff2") format("woff2");
+  font-weight: 400 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
 @theme inline {
   --color-*: initial;
+  --color-sunken: var(--sunken);
   --color-paper: var(--paper);
   --color-raised: var(--raised);
   --color-ink: var(--ink);
   --color-ink-quiet: var(--ink-quiet);
+  --color-hairline: var(--hairline);
   --color-line: var(--line);
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
   --color-on-action: var(--on-action);
   --color-focus: var(--focus);
+  --color-late: var(--late);
+  --color-soon: var(--soon);
+  --color-done: var(--done);
+  --color-panel: var(--panel);
+  --color-on-tint: var(--on-tint);
+  --color-scene-action: var(--scene-action);
+  --color-on-scene-action: var(--on-scene-action);
+  --color-scene-quiet: var(--scene-quiet);
+  --color-tint: var(--tint);
+  --color-tint-soft: var(--tint-soft);
+  --color-tint-hill: var(--tint-hill);
   --radius-control: var(--corner);
+  --radius-card: var(--corner-card);
+  --radius-scene: var(--corner-scene);
+  --text-scene: clamp(2.75rem, 1.6rem + 5vw, 4.75rem);
+  --text-scene--line-height: 0.95;
   --font-sans: var(--font);
 }
 
@@ -38,5 +63,54 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+/* Large words: narrow and heavy, so that a long Indonesian title still fits. */
+@utility type-display {
+  font-stretch: 75%;
+  font-weight: 850;
+  word-spacing: 0.08em;
+  text-wrap: balance;
+}
+/* Money and dates keep their place in a column, and never break in the middle. */
+@utility type-figure {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The number behind a date card is only an outline, so that the picture leads. */
+@utility type-outline {
+  font-stretch: 62%;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.78;
+  color: var(--paper);
+  -webkit-text-stroke: 3px var(--ink-quiet);
+  paint-order: stroke fill;
+}
+/* The light behind the picture of a scene. Words stay on the plain part, where it is dark. */
+@utility bg-scene {
+  background: radial-gradient(75% 42% at 50% 30%, var(--tint-glow), var(--tint) 75%, var(--tint-deep));
+  @media (width >= 48rem) {
+    background: radial-gradient(48% 75% at 76% 45%, var(--tint-glow), var(--tint) 88%, var(--tint-deep));
+  }
+}
+@utility bg-poster {
+  background: linear-gradient(170deg, var(--tint-top), var(--tint) 45%, var(--tint-deep));
+}
+/* A link inside a card whose whole card can be pressed. The card is `relative`. */
+@utility covers-card {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::after {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
   }
 }

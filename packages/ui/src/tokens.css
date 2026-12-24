@@ -1,17 +1,83 @@
-/* Every color, corner and font of the app. The final look replaces the values in this file,
-   and no component names a color itself. Text on its background reaches 4.5 to 1,
-   and the edge of a control 3 to 1. */
+/* Every color, corner and font of the app. No component names a color itself.
+   Text on its background reaches 4.5 to 1, and the edge of a control 3 to 1.
+   browser/tokens.spec.ts measures both, in light and dark. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#ffffff, #161616);
-  --raised: light-dark(#f5f5f5, #232323);
-  --ink: light-dark(#1a1a1a, #f2f2f2);
-  --ink-quiet: light-dark(#595959, #b3b3b3);
-  --line: light-dark(#767676, #8c8c8c);
-  --action: light-dark(#1a1a1a, #f2f2f2);
-  --action-hover: light-dark(#404040, #cccccc);
-  --on-action: light-dark(#ffffff, #161616);
-  --focus: light-dark(#0b57d0, #a8c7fa);
-  --corner: 0.5rem;
-  --font: system-ui, sans-serif;
+
+  /* Surfaces, from the back to the front. */
+  --sunken: light-dark(#e7ebf2, #0a0e18);
+  --paper: light-dark(#f3f5f9, #0f1420);
+  --raised: light-dark(#ffffff, #1d2536);
+
+  /* Text, thin lines that only divide, and the edge of a control. */
+  --ink: light-dark(#10141f, #ffffff);
+  --ink-quiet: light-dark(#535c70, #b2b9c9);
+  --hairline: light-dark(#d5dbe6, #2a3346);
+  --line: light-dark(#737d92, #7d889f);
+
+  --action: light-dark(#10141f, #ffffff);
+  --action-hover: light-dark(#363d4e, #d5dbe6);
+  --on-action: light-dark(#ffffff, #10141f);
+  --focus: light-dark(#10141f, #ffffff);
+
+  /* A state is always a word and an icon too, never the color alone. */
+  --late: light-dark(#ae1f27, #ffa09c);
+  --soon: light-dark(#7d4a00, #ffcc80);
+  --done: light-dark(#1c6644, #8fdcb2);
+
+  /* The total stands on this in both themes, and so do the words on a tint. */
+  --panel: light-dark(#1b2338, #232c45);
+  --on-tint: #ffffff;
+  --scene-action: #ffffff;
+  --on-scene-action: #10141f;
+  --scene-quiet: rgb(0 0 0 / 0.5);
+
+  --corner: 0.625rem;
+  --corner-card: 1.125rem;
+  --corner-scene: 1.375rem;
+  --font: "Archivo", system-ui, sans-serif;
+}
+
+/* One color for each kind of thing, so that it is recognised before it is read.
+   They share their lightness, and white text can stand on all of them. */
+[data-item] {
+  --tint: oklch(0.44 0.1 var(--hue));
+  --tint-top: oklch(0.5 0.1 var(--hue));
+  --tint-deep: oklch(0.3 0.075 var(--hue));
+  --tint-glow: oklch(0.68 0.08 var(--hue));
+  --tint-soft: light-dark(oklch(0.89 0.045 var(--hue)), oklch(0.36 0.075 var(--hue)));
+  --tint-hill: light-dark(oklch(0.72 0.085 var(--hue)), oklch(0.52 0.1 var(--hue)));
+}
+[data-item="water"] {
+  --hue: 250;
+}
+[data-item="gatehouse"] {
+  --hue: 25;
+}
+[data-item="scooter"] {
+  --hue: 155;
+}
+[data-item="air-conditioner"] {
+  --hue: 215;
+}
+[data-item="router"] {
+  --hue: 312;
+}
+[data-item="electricity"] {
+  --hue: 52;
+}
+[data-item="scooter-orange"] {
+  --hue: 35;
+}
+[data-item="fridge"] {
+  --hue: 180;
+}
+[data-item="car"] {
+  --hue: 268;
+}
+[data-item="washing-machine"] {
+  --hue: 340;
+}
+[data-item="receipt"] {
+  --hue: 5;
 }

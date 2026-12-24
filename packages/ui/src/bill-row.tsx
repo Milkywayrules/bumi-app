@@ -1,0 +1,35 @@
+import type { ReactNode } from "react";
+import { ItemPicture, type ItemName } from "./item-picture.tsx";
+import { CardLink, type Opens } from "./open-link.tsx";
+
+type Props = Opens & {
+  item: ItemName;
+  name: string;
+  detail: string;
+  /** Already written as money. A thing without a price has none. */
+  amount?: string;
+  /** One wide button at most. */
+  action?: ReactNode;
+};
+
+/** One line in the list of bills. With a very long name the amount moves below it. */
+export function BillRow({ item, name, detail, amount, action, link }: Props) {
+  return (
+    <li
+      data-item={item}
+      className="relative flex list-none flex-wrap items-center gap-x-3.5 gap-y-2 rounded-card bg-raised p-2.5"
+    >
+      <span className="w-14 shrink-0 rounded-control bg-tint p-0.5">
+        <ItemPicture item={item} />
+      </span>
+      <span className="grid flex-[1_1_8rem] leading-snug">
+        <CardLink link={link} className="text-lg font-bold wrap-anywhere">
+          {name}
+        </CardLink>
+        <span className="text-ink-quiet">{detail}</span>
+      </span>
+      {amount && <strong className="type-figure ms-auto pe-1.5 text-lg">{amount}</strong>}
+      {action && <span className="relative z-1 flex basis-full">{action}</span>}
+    </li>
+  );
+}

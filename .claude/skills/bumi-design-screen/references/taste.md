@@ -2,8 +2,9 @@
 
 Rules for the look of Bumi that came from the owner's choices and corrections. Read them before you design.
 
-- **The pink shelf look leads.** Drawn household objects are its heart, because older people recognise them and young people enjoy them.
-- **The calendar stays.** Seeing which bill falls on which day is useful, so it moves into the pink look.
+- **One big scene, large dates, a money list and soft cards.** [The decision](/docs/decisions/2026-12-24-look-of-the-app.md) has the parts and the reasons. Drawn household objects are the heart of it, because older people recognise them and young people enjoy them.
+- **The calendar stays.** Seeing which bill falls on which day is useful.
+- **Start new screens from zero.** The prototypes showed a direction. They are not drafts to trace.
 - **Every look needs something that stands out.** A tidy screen without a memorable element was turned down.
 - **One thing leads, nothing repeats, and the drawings share one light and scale.** Without that, a tidy screen still looks unfinished.
 - **Structure and use are reviewed too,** so a lo-fi version and a working prototype come with every larger design.
