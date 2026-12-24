@@ -63,7 +63,7 @@ A label covers everything below it until another label replaces it. Update the l
   - 1.1.2 Invitations by link or QR code ➕
   - 1.1.3 People without an account: a child, a grandparent, a helper ➕
   - 1.1.4 Leaving: a separation, a flatmate who moves out, an owner who loses their phone or dies ➕
-  - 1.1.5 Private things inside a shared household, such as one person's bill ➕ `open`
+  - 1.1.5 Private things inside a shared household, such as one person's bill ➕ `settled`
   - 1.1.6 Who did what: a history that everyone can read ➕
   - 1.1.7 Several homes: a rented room, a second house, a parent's house ➕
 - **1.2 The shared engine** ➕ `tech`
@@ -221,7 +221,7 @@ A label covers everything below it until another label replaces it. Update the l
 
 | Before | Topics |
 | --- | --- |
-| **The data model is final** | Private things (1.1.5), who owes whom (1.7.3) |
+| **The data model is final** | Who owes whom (1.7.3) |
 | **The first household uses it** | Glossary (6.4), watching people (6.6), weak connections (3.4), accounts and keys (9.6) |
 | **Public sign-up** | Privacy law (8.2), policy and terms (8.3), incidents (5.5), cost and abuse (4.5), help pages (7.6), licenses (8.5) |
 | **Outside code** | Contributor terms (8.1) |
