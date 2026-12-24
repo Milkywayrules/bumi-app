@@ -1,0 +1,46 @@
+import { z } from "zod";
+import { limits } from "../limits.ts";
+import { id, moment, note, shortText, templateId, text, version } from "../values.ts";
+import { addSchedule } from "./schedules.ts";
+
+export const thingKinds = ["utility", "vehicle", "appliance", "home", "document", "other"] as const;
+
+/** Somebody without an account, as a word such as "Ibu". Never a date of birth or anything else about them. */
+const forWhom = text.trim().min(1).max(limits.forWhom);
+
+const values = {
+  name: shortText,
+  forWhom: forWhom.nullable(),
+  note: note.nullable(),
+};
+
+/** Something that a home takes care of: the electricity, a motorbike, a contract. */
+export const thing = z.object({
+  id,
+  kind: z.enum(thingKinds),
+  template: templateId.nullable(),
+  ...values,
+  version,
+  createdAt: moment,
+  /** Sold or thrown away. Its history stays, and it reminds nobody. */
+  archivedAt: moment.nullable(),
+});
+export type Thing = z.infer<typeof thing>;
+
+/** A thing with its first schedules, in one step, so that a new bill never exists without its dates. */
+export const addThing = z.strictObject({
+  clientId: id,
+  kind: z.enum(thingKinds),
+  template: templateId.nullable().default(null),
+  name: values.name,
+  forWhom: values.forWhom.default(null),
+  note: values.note.default(null),
+  schedules: z.array(addSchedule).max(limits.schedulesAtOnce).default([]),
+});
+
+export const changeThing = z.strictObject({
+  version,
+  name: values.name.optional(),
+  forWhom: values.forWhom.optional(),
+  note: values.note.optional(),
+});

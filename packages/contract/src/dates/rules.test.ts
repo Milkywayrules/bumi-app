@@ -486,7 +486,8 @@ test("a new interval after early work counts from that work", () => {
 
 test("the calendar can show later fixed dates that are not stored", () => {
   expect(fixedDays(rule({}), "2027-02-28", "2027-04-30")).toEqual(["2027-02-28", "2027-03-31", "2027-04-30"]);
-  expect(fixedDays(oil, "2027-01-01", "2030-01-01")).toEqual([]);
+  expect(fixedDays(oil, "2027-01-01", "2027-12-31")).toEqual([]);
+  expect(() => fixedDays(rule({}), "2027-01-01", "2030-01-01")).toThrow(RangeError);
 });
 
 test("a changed bill does not ask again for a day that was paid early", () => {

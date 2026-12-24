@@ -14,7 +14,7 @@
 
 It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database already runs, in the same project and without a public port.
 
-1. After the very first merge, make the three packages of the repository public in GitHub, or the server may not download them.
+1. After the very first merge, check that the three packages of the repository are public in GitHub, or the server may not download them. In a public repository they usually are.
 2. Make a resource of the type Docker Compose from this repository, branch `main`, file `deploy/compose.yaml`.
 3. **Turn on raw Compose deployment.** Without it, Coolify gives every part the settings of all. `bumi-server`, `bumi-worker` and `bumi-ops` then refuse to start, but `bumi-web` does not notice. If that ever happened, replace all passwords and keys.
 4. Turn off automatic deployment, because the images are not ready at the moment of a push. Keep preview deployments off, because a stranger could bring another compose file.
@@ -64,7 +64,7 @@ Try this on staging first. Stored copies are named after their time, such as `ho
 
 1. Stop `bumi-server` and `bumi-worker`.
 2. Make a new, empty database next to the old one. Keep the old one. On another database server the logins are missing, so before this, start `bumi-worker` there once with any other empty database. It makes them.
-3. In the terminal of `bumi-ops`, fetch the copy. After a loss, name the last good one instead of `newest`, because an empty new app makes copies too.
+3. In the terminal of `bumi-ops`, fetch the copy. After a loss, name the last good one instead of `newest`, because an empty new app makes copies too. Do the same when `newest` fails or is far bigger than usual.
 
    ```bash
    node src/fetch-backup.ts newest /tmp/backup

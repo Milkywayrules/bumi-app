@@ -24,7 +24,7 @@ export const kilometres = z.int().nonnegative().max(limits.odometerKm);
 export const version = z.int().positive().max(2_147_483_647);
 
 // PostgreSQL cannot store the character U+0000.
-const text = z.string().refine((value) => !value.includes("\0"));
+export const text = z.string().refine((value) => !value.includes("\0"));
 
 export const shortText = text.trim().min(1).max(limits.name);
 export const note = text.trim().min(1).max(limits.note);
@@ -32,8 +32,22 @@ export const note = text.trim().min(1).max(limits.note);
 export const locale = z.enum(locales);
 export type Locale = z.infer<typeof locale>;
 
+/** Any zone that this computer knows, such as Asia/Singapore, because a phone can be anywhere. */
+export const timeZone = text.max(64).refine((zone) => {
+  try {
+    // An offset such as +07:00 has no name, and older engines refuse it.
+    return /^[A-Z]/.test(zone) && Boolean(new Intl.DateTimeFormat("en", { timeZone: zone }));
+  } catch {
+    return false;
+  }
+});
+
+/** The key of a ready-made schedule. An older or newer version can know others, so it is no fixed list. */
+export const templateId = z.string().regex(/^[a-z0-9-]{1,40}$/);
+
 /** The zones of Indonesia, for a home. */
-export const homeTimeZone = z.enum(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]);
+export const homeTimeZones = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"] as const;
+export const homeTimeZone = z.enum(homeTimeZones);
 
 export const pageQuery = z.strictObject({
   after: text.min(1).max(200).optional(),
