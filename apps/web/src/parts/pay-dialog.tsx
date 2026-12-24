@@ -1,5 +1,5 @@
 import type { Day, DueDate, Entry } from "@app/contract";
-import { Button, Dialog, FileField, TextField, useMessage } from "@app/ui";
+import { Button, Choice, Dialog, FileField, SwitchRow, TextField, useMessage } from "@app/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
@@ -8,6 +8,7 @@ import { askedFor, useWords } from "../say.ts";
 import { shrink } from "../shrink.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 import { AmountField, useAmounts } from "./amount-field.tsx";
+import type { Household } from "./household.ts";
 
 const accept = "image/*,application/pdf";
 
@@ -37,17 +38,21 @@ async function sendProof(homeId: string, entry: Entry, file: File) {
 
 type Props = { homeId: string; open: boolean; onOpenChange: (open: boolean) => void };
 
-type Asked = { date: DueDate; today: Day; clientId: string };
+type Asked = { date: DueDate; today: Day; clientId: string; household: Household };
 
-export function PayDialog({ homeId, today, date, clientId, open, onOpenChange }: Props & Asked) {
+export function PayDialog({ homeId, today, date, clientId, household, open, onOpenChange }: Props & Asked) {
   const t = useTranslations("pay");
   const app = useTranslations("app");
   const words = useWords();
   const { read, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
-  const [amount, setAmount] = useState(() => write(askedFor(date)));
+  const whole = write(askedFor(date));
+  const [amount, setAmount] = useState(whole);
   const [day, setDay] = useState(today);
+  const [partial, setPartial] = useState(false);
+  const [paidBy, setPaidBy] = useState(household.myId);
+  const [missing, setMissing] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
   const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
@@ -58,17 +63,30 @@ export function PayDialog({ homeId, today, date, clientId, open, onOpenChange }:
 
   const save = () =>
     run(async () => {
-      const { next, entry } = await api.markDone(homeId, date.id, {
+      const {
+        date: after,
+        next,
+        entry,
+      } = await api.markDone(homeId, date.id, {
         clientId,
         version: date.version,
         settledOn: day,
-        payment: { amountIdr: read(amount), paidBy: null },
+        payment: { amountIdr: read(amount), paidBy, partial },
       });
-      let text = next?.day ? t("doneNext", { thing, day: words.day(next.day) }) : t("done", { thing });
+      // The second try after a lost answer gives back what the first one noted, so the form does not decide.
+      const isOpen = after.status === "open";
+      const noted = entry && "amountIdr" in entry.content ? entry.content.amountIdr : null;
+      let text = isOpen
+        ? t("partialDone", { thing, amount: words.money(noted ?? 0) })
+        : next?.day
+          ? t("doneNext", { thing, day: words.day(next.day) })
+          : t("done", { thing });
       if (file && entry) {
         setSending(true);
         // The payment is noted already, so a photo that fails must not look like a failed payment.
-        await sendProof(homeId, entry, file).catch(() => (text = t("photoFailed", { thing })));
+        await sendProof(homeId, entry, file).catch(
+          () => (text = t(isOpen ? "partPhotoFailed" : "photoFailed", { thing })),
+        );
         setSending(false);
       }
       // The form closes when the page shows the payment. Before that, another form would start from old values.
@@ -89,17 +107,40 @@ export function PayDialog({ homeId, today, date, clientId, open, onOpenChange }:
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!dayError) void save();
+          // Without an amount nobody knows what is left.
+          const needsAmount = partial && !read(amount);
+          setMissing(needsAmount);
+          if (!dayError && !needsAmount) void save();
         }}
         className="grid gap-5"
       >
         <AmountField
           label={t("amount")}
-          help={t("amountHelp")}
+          {...(!partial && { help: t("amountHelp") })}
           value={amount}
           onChange={setAmount}
-          error={wrong("amountIdr")}
+          error={(missing && partial && !read(amount) && fields("required")) || wrong("amountIdr")}
         />
+        <SwitchRow
+          label={t("partial")}
+          detail={t("partialText")}
+          checked={partial}
+          onChange={(on) => {
+            setPartial(on);
+            // The whole amount is not a part, and two quick taps would leave a bill of nothing open.
+            if (on && amount === whole) setAmount("");
+            if (!on && amount === "") setAmount(whole);
+          }}
+        />
+        {household.several && (
+          <div className="grid gap-2">
+            {/* The group below has the same name for a screen reader. */}
+            <span aria-hidden="true" className="font-semibold">
+              {t("who")}
+            </span>
+            <Choice label={t("who")} options={household.options} value={paidBy} onChange={setPaidBy} />
+          </div>
+        )}
         <TextField
           label={t("day")}
           name="day"
@@ -120,7 +161,7 @@ export function PayDialog({ homeId, today, date, clientId, open, onOpenChange }:
         />
         <Trouble problem={problem} />
         <Button type="submit" wide disabled={busy}>
-          {sending ? t("sending") : t("save")}
+          {sending ? t("sending") : t(partial ? "savePart" : "save")}
         </Button>
       </form>
     </Dialog>

@@ -30,6 +30,7 @@ import type {
   newInvitation,
   settled,
   signIn,
+  skipDate,
 } from "@app/contract";
 
 // The only place that knows the addresses of the server. The types come from the schemas of the contract,
@@ -134,6 +135,8 @@ export const api = {
     everything<DueDate>(`/homes/${home}/occurrences`, period),
   changeDate: (home: string, id: string, body: Input<typeof changeDate>) =>
     send<DueDate>("PATCH", `/homes/${home}/occurrences/${id}`, body),
+  skipDate: (home: string, id: string, body: Input<typeof skipDate>) =>
+    send<Output<typeof settled>>("POST", `/homes/${home}/occurrences/${id}/skip`, body),
   markDone: (home: string, id: string, body: Input<typeof markDone>) =>
     send<Output<typeof settled>>("POST", `/homes/${home}/occurrences/${id}/done`, body),
   entries: (home: string, thingId: string, after?: string) =>

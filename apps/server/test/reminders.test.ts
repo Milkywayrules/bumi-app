@@ -181,6 +181,28 @@ test("the person in charge is told, or whoever took it, and the backup shortly b
   expect(await to("2027-01-20T01:00:00Z")).toEqual(["sari"]);
 });
 
+test("a bill does not go silent because whoever takes care of it muted the home", async () => {
+  const { at, person, join, sql } = await newWorld();
+  const [sari, bagas] = [await person("sari"), await person("bagas")];
+  const path = await home(sari.browser);
+  await join(path, bagas.id);
+  await bill(sari.browser, path, "Listrik", { assigneeId: bagas.id });
+  await bill(sari.browser, path, "Air");
+  const mute = (muted: boolean) =>
+    sql(`update app.membership set muted = ${muted} where person_id = '${bagas.id}'`);
+  const { items } = await ok(sari.browser, "GET", `${path}/occurrences?from=2027-01-01&to=2027-01-31`);
+  const water = items.find(({ thing }: { thing: { name: string } }) => thing.name === "Air");
+  await ok(bagas.browser, "PATCH", `${path}/occurrences/${water.id}`, { version: 1, claimed: true });
+  await mute(true);
+  const [mail, ...others] = await at("2027-01-13T01:00:00Z");
+  expect(others).toEqual([]);
+  expect(mail).toMatchObject({ to: "sari@example.com" });
+  expect(mail!.text).toContain("Listrik");
+  expect(mail!.text).toContain("Air");
+  await mute(false);
+  expect((await at("2027-01-19T01:00:00Z")).map(({ to }) => to)).toEqual(["bagas@example.com"]);
+});
+
 test("somebody who left, muted the home or ended the emails gets none", async () => {
   const { at, person, join, sql } = await newWorld();
   const [sari, bagas, mia] = [await person("sari"), await person("bagas"), await person("mia")];

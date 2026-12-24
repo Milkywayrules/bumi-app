@@ -12,10 +12,13 @@ export const outdated = ["stale", "already_closed", "not_found"];
 /**
  * Runs one thing at a time, and keeps what went wrong until the next try. When the page turns out to be old,
  * it fetches everything again and says so in a message. `onOld` closes the form with the old values.
+ * `inMessage` is for a button that has no place for what went wrong.
  */
-export function useWork({ onOld }: { onOld?: () => void } = {}) {
+type How = { onOld?: () => void; inMessage?: boolean };
+export function useWork({ onOld, inMessage = false }: How = {}) {
   const t = useTranslations("errors");
   const say = useMessage();
+  const errorText = useErrorText();
   const router = useRouter();
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -36,7 +39,8 @@ export function useWork({ onOld }: { onOld?: () => void } = {}) {
         say({ text: t(error.code as "stale") });
         return;
       }
-      setProblem(error);
+      if (inMessage) say({ text: errorText(error) });
+      else setProblem(error);
       if (error.code === "sign_in_needed") {
         forgetSession();
         await router.invalidate();
@@ -50,7 +54,7 @@ export function useWork({ onOld }: { onOld?: () => void } = {}) {
 }
 
 /** Saves something and shows it everywhere at once. */
-export function useSave(how: { onOld?: () => void } = {}) {
+export function useSave(how: How = {}) {
   const router = useRouter();
   const say = useMessage();
   const saved = useTranslations("settings")("saved");

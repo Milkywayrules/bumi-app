@@ -132,6 +132,9 @@ export function datesCommands(atHome: HomeCommands) {
         });
       } else if (settledOn > at.today) {
         throw wrongField("settledOn", "date_in_future");
+      } else {
+        // A new version, so that somebody whose page is older looks again before they note the same part.
+        await at.db.update(occurrences).set({ status: "open" }).where(eq(occurrences.id, date.id));
       }
       const entry = hasEntry
         ? await saveEntry(
@@ -188,6 +191,12 @@ export function datesCommands(atHome: HomeCommands) {
       // Until we know the day of the paper, there is nothing to move, and we go on asking for it.
       if (date.needsDate && newDueOn === undefined && values.movedTo)
         throw wrongField("movedTo", "not_an_option");
+      // Further away it is a typing mistake, and the bill would be out of sight or silent for everybody.
+      const latest = date.dueOn && date.dueOn > at.today ? date.dueOn : at.today;
+      if (values.movedTo && values.movedTo > addDays(latest, limits.shiftDays))
+        throw wrongField("movedTo", "date_too_far");
+      if (values.snoozedUntil && values.snoozedUntil > addDays(at.today, limits.shiftDays))
+        throw wrongField("snoozedUntil", "date_too_far");
       let given: Partial<DateRow> = {};
       if (newDueOn !== undefined) {
         // Any other day comes from the rule, and `movedTo` changes one of them.
@@ -206,7 +215,7 @@ export function datesCommands(atHome: HomeCommands) {
   );
 }
 
-const wrongField = (path: string, code: DateRefusal["code"] | "not_an_option") =>
+const wrongField = (path: string, code: DateRefusal["code"] | "not_an_option" | "date_too_far") =>
   new Refusal("invalid", { fields: [{ path, code }] });
 
 /** Only a paper has a new date, and only when it is done. Otherwise the day would be lost without a word. */
