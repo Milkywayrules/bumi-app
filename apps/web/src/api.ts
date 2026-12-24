@@ -1,0 +1,139 @@
+import type {
+  Channel,
+  Device,
+  DueDate,
+  Entry,
+  ErrorCode,
+  File as Proof,
+  Home,
+  Me,
+  Message,
+  Overview,
+  Problem,
+  Schedule,
+  Thing,
+  WholeThing,
+  addHome,
+  addThing,
+  changeDate,
+  changeHome,
+  changeMe,
+  changeSchedule,
+  changeThing,
+  markDone,
+  settled,
+  signIn,
+} from "@app/contract";
+
+// The only place that knows the addresses of the server. The types come from the schemas of the contract,
+// and the schemas themselves stay on the server, because they would be a third of our script.
+
+/** What went wrong, as a code that has a sentence in the messages. */
+export class ApiError extends Error {
+  override name = "ApiError";
+  code: ErrorCode | "offline";
+  fields: NonNullable<Problem["fields"]>;
+  constructor(code: ErrorCode | "offline", fields: Problem["fields"] = []) {
+    super(code);
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+type Ask = { method?: string; body?: BodyInit; headers?: Record<string, string>; signal?: AbortSignal };
+
+async function ask<Answer>(path: string, how: Ask = {}): Promise<Answer> {
+  // A connection that hangs for a minute will not come back, and the person should be able to try again.
+  const signal = AbortSignal.timeout(60_000);
+  const answer = await fetch(`/api/v1${path}`, { signal, cache: "no-store", ...how }).catch(() => null);
+  if (!answer) throw new ApiError("offline");
+  if (answer.status === 204) return undefined as Answer;
+  // While the server starts, the proxy answers in its place, and that is no JSON.
+  const body = await answer.json().catch(() => null);
+  if (answer.ok && body !== null) return body as Answer;
+  throw new ApiError((body as Problem | null)?.code ?? "not_ready", (body as Problem | null)?.fields);
+}
+
+const send = <Answer>(method: string, path: string, body?: unknown) =>
+  ask<Answer>(path, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }),
+  });
+const search = (values: Record<string, string | undefined>) =>
+  new URLSearchParams(
+    Object.entries(values).filter((pair): pair is [string, string] => pair[1] !== undefined),
+  );
+
+type List<Item> = { items: Item[] };
+type Page<Item> = List<Item> & { next: string | null };
+/** What a schema of the contract reads, and what it gives back. */
+type Input<Schema extends { _zod: { input: unknown } }> = Schema["_zod"]["input"];
+type Output<Schema extends { _zod: { output: unknown } }> = Schema["_zod"]["output"];
+
+export const api = {
+  askCode: (email: string, locale: string) => send<void>("POST", "/sign-in/code", { email, locale }),
+  signIn: (body: Input<typeof signIn>) => send<void>("POST", "/sign-in", body),
+  signOut: () => send<void>("POST", "/sign-out"),
+  devices: () => ask<List<Device>>("/devices"),
+  signOutDevice: (id: string) => send<void>("POST", `/devices/${id}/off`),
+  signOutAll: () => send<void>("POST", "/devices/all-off"),
+
+  me: () => ask<Me>("/me"),
+  changeMe: (body: Input<typeof changeMe>) => send<Me>("PATCH", "/me", body),
+  messages: () => ask<Page<Message>>("/messages?limit=30"),
+  readMessage: (id: string) => send<void>("POST", `/messages/${id}/read`),
+  channels: () => ask<List<Channel>>("/channels"),
+  changeChannel: (id: string, on: boolean) => send<Channel>("PATCH", `/channels/${id}`, { on }),
+  stopEmails: (token: string) => send<void>("POST", `/mail/unsubscribe?${search({ token })}`),
+
+  homes: () => ask<List<Home>>("/homes"),
+  addHome: (body: Input<typeof addHome>) => send<Home>("POST", "/homes", body),
+  changeHome: (home: string, body: Input<typeof changeHome>) => send<Home>("PATCH", `/homes/${home}`, body),
+  overview: (home: string) => ask<Overview>(`/homes/${home}/overview`),
+
+  things: (home: string) => everything<Thing>(`/homes/${home}/things`, {}),
+  thing: (home: string, id: string) => ask<WholeThing>(`/homes/${home}/things/${id}`),
+  addThing: (home: string, body: Input<typeof addThing>) =>
+    send<WholeThing>("POST", `/homes/${home}/things`, body),
+  changeThing: (home: string, id: string, body: Input<typeof changeThing>) =>
+    send<Thing>("PATCH", `/homes/${home}/things/${id}`, body),
+  deleteThing: (home: string, id: string, version: number) =>
+    send<void>("POST", `/homes/${home}/things/${id}/delete`, { version }),
+  restoreThing: (home: string, id: string, version: number) =>
+    send<void>("POST", `/homes/${home}/things/${id}/restore`, { version }),
+  changeSchedule: (home: string, id: string, body: Input<typeof changeSchedule>) =>
+    send<Schedule>("PATCH", `/homes/${home}/schedules/${id}`, body),
+
+  /** At most 400 days, both ends included. Open dates, or those of one thing, can be from any period. */
+  dates: (home: string, period: { from: string; to: string; status?: string; thingId?: string }) =>
+    everything<DueDate>(`/homes/${home}/occurrences`, period),
+  changeDate: (home: string, id: string, body: Input<typeof changeDate>) =>
+    send<DueDate>("PATCH", `/homes/${home}/occurrences/${id}`, body),
+  markDone: (home: string, id: string, body: Input<typeof markDone>) =>
+    send<Output<typeof settled>>("POST", `/homes/${home}/occurrences/${id}/done`, body),
+  entries: (home: string, thingId: string, after?: string) =>
+    ask<Page<Entry>>(`/homes/${home}/entries?${search({ thingId, after })}`),
+
+  addFile: (
+    home: string,
+    body: { of: { type: "entry"; id: string }; name: string; mediaType: string; bytes: number },
+  ) => send<{ id: string }>("POST", `/homes/${home}/files`, body),
+  sendFile: (home: string, id: string, bytes: Blob) =>
+    ask<Proof>(`/homes/${home}/files/${id}/content`, { method: "POST", body: bytes }),
+};
+
+export const addressOfProof = (home: string, id: string) => `/api/v1/homes/${home}/files/${id}/content`;
+
+/** Page after page, until nothing is left. A home has 500 things at most. */
+async function everything<Item>(path: string, values: Record<string, string>): Promise<Item[]> {
+  const items: Item[] = [];
+  let after: string | undefined;
+  do {
+    const page = await ask<Page<Item>>(`${path}?${search({ ...values, limit: "200", after })}`);
+    items.push(...page.items);
+    after = page.next ?? undefined;
+  } while (after !== undefined);
+  return items;
+}

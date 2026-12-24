@@ -1,0 +1,87 @@
+import { type Day, type DueDate, daysBetween, type Home, type Locale } from "@app/contract";
+import { useFormatter, useTranslations } from "use-intl";
+
+const at = (day: Day) => new Date(`${day}T00:00:00Z`);
+
+/** The day at that home now, which can be another one than on this phone. */
+export const todayAt = (timeZone: string, moment = new Date()): Day =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(moment);
+export const todayIn = (home: Home | null): Day => todayAt(home?.timeZone ?? homeZone());
+
+/** Null when the phone does not say it. Some report "Etc/Unknown", and some hide it behind UTC. */
+export function phoneZone(): string | null {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return ["UTC", "Etc/UTC", "Etc/Unknown"].includes(zone) ? null : zone;
+}
+/** Where a new home probably is. Outside Indonesia most homes are still in the west of it. */
+export function homeZone(): Home["timeZone"] {
+  const zone = phoneZone();
+  if (zone === "Asia/Makassar" || zone === "Asia/Ujung_Pandang") return "Asia/Makassar";
+  return zone === "Asia/Jayapura" ? "Asia/Jayapura" : "Asia/Jakarta";
+}
+
+const utc = { timeZone: "UTC" } as const;
+/** The year only when it is not this one. */
+const year = (day: Day) =>
+  Number(day.slice(0, 4)) === new Date().getFullYear() ? {} : ({ year: "numeric" } as const);
+
+/** Days and money, written as people here write them. */
+export function useWords() {
+  const format = useFormatter();
+  const t = useTranslations("when");
+  return {
+    money: (amount: number) =>
+      format.number(amount, {
+        style: "currency",
+        currency: "IDR",
+        currencyDisplay: "narrowSymbol",
+        maximumFractionDigits: 0,
+      }),
+    /** Such as "Rabu, 20 Januari". */
+    day: (day: Day) =>
+      format.dateTime(at(day), { ...utc, weekday: "long", day: "numeric", month: "long", ...year(day) }),
+    /** Such as "20 Jan 2027". */
+    shortDay: (day: Day) =>
+      format.dateTime(at(day), { ...utc, day: "numeric", month: "short", year: "numeric" }),
+    month: (day: Day) => format.dateTime(at(day), { ...utc, month: "long" }),
+    /** Such as "besok" or "telat 4 hari". */
+    when: (day: Day | null, today: Day) => {
+      if (day === null) return t("unknown");
+      const left = daysBetween(today, day);
+      if (left < 0) return t("late", { days: -left });
+      if (left === 0) return t("today");
+      if (left === 1) return t("tomorrow");
+      return left <= 30
+        ? t("soon", { days: left })
+        : t("later", {
+            day: format.dateTime(at(day), { ...utc, day: "numeric", month: "long", ...year(day) }),
+          });
+    },
+  };
+}
+
+/** What a date asks for: what stands on the bill, else the usual amount, without what is paid already. */
+export function askedFor({ billedIdr, schedule, paidIdr }: DueDate): number | null {
+  const whole = billedIdr ?? schedule.expectedIdr;
+  return whole === null ? null : Math.max(0, whole - paidIdr);
+}
+
+/** From here on a bill is something to do now, and before it is only good to know. */
+export const soonDays = 7;
+
+export const isLate = ({ day, status }: Pick<DueDate, "day" | "status">, today: Day) =>
+  status === "open" && day !== null && day < today;
+
+/**
+ * Reads "450.000", "Rp 450.000" and "450000". Null is an empty field. Two digits behind the decimal sign of
+ * the language are sen, and they do not count. The other sign only groups, so "4.500.00", with one zero just
+ * deleted, stays 450.000.
+ */
+export function readAmount(typed: string, locale: Locale): number | null {
+  const sen = locale === "id" ? /^[^,]*(,\d\d)$/ : /^[^.]*(\.\d\d)$/;
+  const digits = typed
+    .trim()
+    .replace(sen, (all, end: string) => all.slice(0, -end.length))
+    .replace(/\D/g, "");
+  return digits === "" ? null : Number(digits);
+}

@@ -56,6 +56,25 @@ test("the email is in the language of the page, and names the code twice", async
   expect(mail.text).toContain(`Your code: ${code}`);
 });
 
+const enter = async (email: string, about: object) => {
+  const browser = newBrowser();
+  await browser.askCode(email);
+  const code = await browser.codeFor(email);
+  expect((await browser.send("POST", "/api/v1/sign-in", { code, ...about })).status).toBe(204);
+  return (await browser.send("GET", "/api/v1/me")).body;
+};
+
+test("a new account starts with the language and the zone of the phone, and later ones change nothing", async () => {
+  const there = { locale: "en", timeZone: "Asia/Jayapura" };
+  expect(await enter("papua@example.com", there)).toMatchObject(there);
+  expect(await enter("papua@example.com", { locale: "id", timeZone: "Asia/Jakarta" })).toMatchObject(there);
+  // Some phones report a zone that nobody knows.
+  expect(await enter("mana@example.com", { timeZone: "Etc/Unknown" })).toMatchObject({
+    locale: "id",
+    timeZone: "Asia/Jakarta",
+  });
+});
+
 test("asking again ends the code before", async () => {
   const browser = newBrowser();
   await browser.askCode("lagi@example.com");
@@ -313,6 +332,30 @@ test("the logo changes for one person, and an extra only in the days around its 
   clock = "2027-01-02T03:00:00Z";
   expect((await change({})).body.logoExtra).toBe("fireworks");
   expect((await change({ logoExtra: null })).body.logoExtra).toBe(null);
+});
+
+test("the worker clears an extra away once its event is over everywhere", async () => {
+  const people = [];
+  for (const [email, ago] of [
+    ["natal@example.com", 2],
+    ["tahun-baru@example.com", 1],
+  ] as const) {
+    const browser = newBrowser();
+    await browser.signIn(email);
+    const { id } = (await browser.send("GET", "/api/v1/me")).body;
+    await query(
+      adminUrl,
+      `update app.person_setting set logo_extra = 'tree', logo_extra_until = current_date - ${ago} where person_id = '${id}'`,
+    );
+    people.push(id);
+  }
+  const worker = openPool(urls.app_worker, "test");
+  await tidy(worker);
+  const { rows } = await worker.query(
+    `select logo_extra as extra from app.person_setting where person_id in ('${people.join("','")}') order by logo_extra_until nulls first`,
+  );
+  await worker.end();
+  expect(rows).toEqual([{ extra: null }, { extra: "tree" }]);
 });
 
 test("only our own page may change something, and only with JSON", async () => {

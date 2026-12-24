@@ -2,11 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { BillRow } from "./bill-row.tsx";
 import { Button } from "./button.tsx";
 
-const pay = (
-  <Button wide icon="check">
-    Sudah dibayar
-  </Button>
-);
+const pay = <Button wide>Tandai lunas</Button>;
 const link = <a href="#bill" />;
 
 const meta = {
@@ -21,7 +17,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Late: Story = { args: { amount: "Rp\u00a0128.500", action: pay } };
+export const Late: Story = {
+  args: { detail: "telat 3 hari", state: "late", amount: "Rp\u00a0128.500", action: pay },
+};
 export const Later: Story = { args: { item: "router", name: "Internet", amount: "Rp\u00a0385.000" } };
 export const WithoutAmount: Story = {
   args: { item: "scooter", name: "Motor Bagas", detail: "Ganti oli 290 km lagi" },

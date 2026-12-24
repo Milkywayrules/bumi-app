@@ -9,9 +9,11 @@ const sentences = (part: object, path = ""): [string, string][] =>
       ? [[`${path}${key}`, value] as [string, string]]
       : sentences(value as object, `${path}${key}.`),
   );
-// A value has a comma or the end behind it, and the words of a plural do not.
+// The words of a plural, such as {=0 {Reminders} other {# new}}, stand behind a choice and are no values.
 const values = (sentence: string) =>
-  [...sentence.matchAll(/\{(\w+)[,}]/g)].map(([, name]) => name).toSorted();
+  [...sentence.matchAll(/(?<!(?:=\d+|zero|one|two|few|many|other) )\{(\w+)[,}]/g)]
+    .map(([, name]) => name)
+    .toSorted();
 
 test("both languages have the same sentences, with the same values in them", async () => {
   const [id, en] = await Promise.all(locales.map(async (locale) => sentences(await loadMessages[locale]())));
@@ -29,5 +31,5 @@ test("a sentence never holds the name of the product, because it can change", as
 
 test("a value reaches its sentence", async () => {
   const t = createTranslator({ locale: "en", messages: await loadMessages.en() });
-  expect(t("start.intro", { name: "Rumahku" })).toMatch(/^Rumahku remembers/);
+  expect(t("start.intro", { name: "Rumahku" })).toMatch(/^Rumahku keeps track/);
 });

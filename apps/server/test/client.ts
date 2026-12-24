@@ -1,55 +1,17 @@
 import { afterAll } from "vitest";
-import { openBackground } from "../src/background.ts";
-import { openPool } from "../src/db/pool.ts";
-import { inMemory } from "../src/files/storage.ts";
-import { createApp, type Needs } from "../src/http/app.ts";
+import type { createApp, Needs } from "../src/http/app.ts";
 import type { Mail } from "../src/mail.ts";
-import { openLibrary } from "../src/sign-in/library.ts";
-import { sealWith } from "../src/sign-in/seal.ts";
+import { buildApp } from "./app.ts";
 import { newDatabase } from "./database.ts";
 
 export const publicUrl = "https://example.com";
-const secret = "only for tests, only for tests, only for tests";
 
-/** The whole app on a real database, with the emails it would send. */
+/** The whole app on a database of its own. */
 export async function newApp(changed: Partial<Needs> = {}) {
   const { adminUrl, urls } = await newDatabase();
-  const web = openPool(urls.app_web, "test web");
-  const auth = openPool(urls.app_auth, "test auth");
-  afterAll(() => Promise.all([web.end(), auth.end()]));
-  const mails: Mail[] = [];
-  const files = inMemory();
-  const { inBackground, finished } = openBackground();
-  const seal = sealWith(secret);
-  const app = createApp({
-    version: "1.2.3",
-    isReady: async () => true,
-    publicUrl,
-    web,
-    auth,
-    library: openLibrary(auth, { publicUrl, secret }),
-    seal,
-    sendMail: async (mail) => void mails.push(mail),
-    mailPerDay: 1000,
-    files,
-    inBackground,
-    mayJoin: () => true,
-    secure: true,
-    ipHeader: "x-real-ip",
-    ...changed,
-  });
-  return {
-    app,
-    seal,
-    files,
-    mails,
-    finished,
-    web,
-    auth,
-    urls,
-    adminUrl,
-    newBrowser: () => new Browser(app, mails),
-  };
+  const { close, ...parts } = buildApp(urls, publicUrl, changed);
+  afterAll(close);
+  return { ...parts, urls, adminUrl, newBrowser: () => new Browser(parts.app, parts.mails) };
 }
 
 /** Keeps cookies as a browser does. */

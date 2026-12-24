@@ -1,6 +1,6 @@
 # The contract
 
-`packages/contract` holds the schemas in Zod. The server builds its OpenAPI file from them, the web app and the CLI get their client from that file, and the AI tools use the same schemas. A change starts here.
+`packages/contract` holds the schemas in Zod. The server builds its OpenAPI file from them, the web app [takes only their types](../decisions/2026-12-24-client-by-hand.md), and the AI tools use the same schemas. A change starts here.
 
 ## Rules
 

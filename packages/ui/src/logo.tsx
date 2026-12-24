@@ -17,8 +17,11 @@ type Props = {
   className?: string;
 };
 
-export function Logo({ look = officialLogo, extra, label, className = "size-12" }: Props) {
+export function Logo({ look: wanted = officialLogo, extra, label, className = "size-12" }: Props) {
   const id = useId();
+  // A page that was open while the app got a new roof does not have its drawing yet.
+  const isKnown = wanted.color in logoColors && wanted.face in faces && wanted.roof in roofs;
+  const look = isKnown ? wanted : officialLogo;
   const { top, bottom, roof, picture } = logoColors[look.color];
   const wall = "#ffffff";
   const isOpen = "isOpen" in roofs[look.roof];

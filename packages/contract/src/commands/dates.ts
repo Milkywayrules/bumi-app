@@ -56,7 +56,10 @@ export const dueDate = z.object({
 });
 export type DueDate = z.infer<typeof dueDate>;
 
-/** Dates in a period, from `from` to `to`, both included. */
+/**
+ * Dates in a period, from `from` to `to`, both included. The dates of one thing are few, and so are the open
+ * ones, because they are planned only about two months ahead. For both, the period may be long.
+ */
 export const period = pageQuery
   .extend({
     from: localDate,
@@ -68,7 +71,8 @@ export const period = pageQuery
     const days = daysBetween(value.from, value.to);
     if (days < 0)
       issues.push({ code: "too_small", origin: "date", minimum: 0, input: value.to, path: ["to"] });
-    if (days > limits.periodDays)
+    const isShort = value.thingId !== undefined || value.status === "open";
+    if (days > limits.periodDays && !isShort)
       issues.push({ code: "too_big", origin: "date", maximum: 0, input: value.to, path: ["to"] });
   });
 

@@ -28,19 +28,21 @@ export function Messages({ labels, children }: Props) {
           aria-label={labels.region}
           className="fixed inset-x-0 bottom-[calc(min(6rem,28vw)+env(safe-area-inset-bottom))] z-40 mx-auto w-[min(28rem,calc(100vw-2rem))] md:bottom-6"
         >
-          <Lines closeLabel={labels.close} />
+          <Lines labels={labels} />
         </Toast.Viewport>
       </Toast.Portal>
     </Toast.Provider>
   );
 }
 
-function Lines({ closeLabel }: { closeLabel: string }) {
+function Lines({ labels }: Pick<Props, "labels">) {
   return Toast.useToastManager().toasts.map((toast) => (
     <Toast.Root
       key={toast.id}
       toast={toast}
       swipeDirection={[]}
+      // To a screen reader each line is a small dialog, and that needs a name.
+      aria-label={labels.region}
       data-message=""
       className="absolute inset-x-0 bottom-0 rounded-card bg-panel text-on-tint transition duration-150 data-ending-style:translate-y-3 data-ending-style:opacity-0 data-starting-style:translate-y-3 data-starting-style:opacity-0 forced-colors:border"
     >
@@ -48,7 +50,7 @@ function Lines({ closeLabel }: { closeLabel: string }) {
         <Toast.Description className="min-w-0 flex-1 basis-40 py-2.5 font-medium" />
         <Toast.Action className="min-h-11 cursor-pointer rounded-control bg-scene-action px-4 font-bold text-on-scene-action focus-visible:outline-on-tint" />
         <Toast.Close
-          aria-label={closeLabel}
+          aria-label={labels.close}
           // Base UI hides it from a screen reader until the message has the focus.
           aria-hidden={false}
           className="grid size-11 cursor-pointer place-items-center rounded-control hover:bg-scene-quiet focus-visible:outline-on-tint"

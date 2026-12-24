@@ -1,21 +1,50 @@
 import { brand, locales } from "@app/contract";
-import { Link, Outlet } from "@tanstack/react-router";
+import { Logo, MainMenu, Messages, PicturePackProvider } from "@app/ui";
+import { Link, Outlet, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useLanguage } from "./language.tsx";
+import type { Session } from "./session.ts";
 
 /** What stands around every page. */
 export function Frame() {
   const t = useTranslations("app");
+  const { session } = useRouteContext({ from: "__root__" });
+  const { locale, choose } = useLanguage();
+  // The account remembers the language, also on a new phone.
+  const theirs = session?.me.locale;
+  useEffect(() => {
+    if (theirs && theirs !== locale) choose(theirs);
+    // Only when the account says something new, or nobody could ever switch.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [theirs]);
+
+  return (
+    <PicturePackProvider pack={session?.me.iconPack ?? "3d"}>
+      <Messages
+        // Nobody after this person sees their last message, or takes something back for them.
+        // Once somebody can switch between homes, the home belongs in here too.
+        key={session?.me.id}
+        labels={{ region: t("messages"), close: t("close") }}
+      >
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-paper focus:p-3 focus:underline"
+        >
+          {t("skipToContent")}
+        </a>
+        {session ? <Inside session={session} /> : <Outside />}
+      </Messages>
+    </PicturePackProvider>
+  );
+}
+
+function Outside() {
   return (
     <>
-      <a
-        href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:bg-paper focus:p-3 focus:underline"
-      >
-        {t("skipToContent")}
-      </a>
       <header className="mx-auto flex max-w-2xl items-center justify-between gap-4 p-4">
-        <Link to="/" className="inline-flex min-h-11 items-center text-lg font-bold">
+        <Link to="/" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold">
+          <Logo className="size-10" />
           {brand.name}
         </Link>
         <LanguageChoice />
@@ -24,6 +53,34 @@ export function Frame() {
         <Outlet />
       </main>
     </>
+  );
+}
+
+function Inside({ session: { me, home } }: { session: Session }) {
+  const t = useTranslations("menu");
+  const navigate = useNavigate();
+  return (
+    <div className="md:flex">
+      <MainMenu
+        label={t("label")}
+        places={[
+          { icon: "home", label: t("home"), link: <Link to="/" /> },
+          { icon: "calendar", label: t("calendar"), link: <Link to="/calendar" /> },
+          { icon: "list", label: t("things"), link: <Link to="/things" /> },
+          { icon: "people", label: t("settings"), link: <Link to="/settings" /> },
+        ]}
+        add={{ label: t("add"), onClick: () => void navigate({ to: "/add" }), tour: "add" }}
+      />
+      <div className="min-w-0 flex-1 pb-[calc(min(7rem,30vw)+env(safe-area-inset-bottom))] md:pb-10">
+        <header className="mx-auto flex max-w-5xl items-center gap-2.5 px-4 pt-3 md:px-8 md:pt-6">
+          <Logo look={me.logo} extra={me.logoExtra ?? undefined} className="size-9" />
+          <p className="min-w-0 font-bold wrap-anywhere">{home?.name ?? brand.name}</p>
+        </header>
+        <main id="content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-3 md:px-8 md:py-5">
+          <Outlet />
+        </main>
+      </div>
+    </div>
   );
 }
 
@@ -37,7 +94,7 @@ function LanguageChoice() {
         <label
           key={one}
           lang={one}
-          className="inline-flex min-h-11 cursor-pointer items-center rounded-control px-3 has-checked:bg-raised has-checked:font-semibold has-focus-visible:outline-3 has-focus-visible:outline-focus"
+          className="relative inline-flex min-h-11 cursor-pointer items-center rounded-control px-3 has-checked:bg-raised has-checked:font-semibold has-focus-visible:outline-3 has-focus-visible:outline-focus"
         >
           <input
             type="radio"

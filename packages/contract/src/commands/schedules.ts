@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Day, daysBetween, farthestReminder, type Rule } from "../dates/index.ts";
+import { farthestReminder } from "../dates/index.ts";
 import { limits } from "../limits.ts";
 import { id, kilometres, localDate, rupiah, shortText, templateId, version } from "../values.ts";
 
@@ -157,19 +157,3 @@ export const changeSchedule = z.strictObject({
   assigneeId: values.assigneeId.optional(),
   backupId: values.backupId.optional(),
 });
-
-export const doubts = ["last_time_in_future", "long_ago", "far_ahead"] as const;
-export type Doubt = (typeof doubts)[number];
-
-/** What the page asks about before it saves a date that is possible, but probably a typing mistake. */
-export function doubtAbout(rule: Pick<Rule, "mode" | "anchorDate">, today: Day): Doubt | null {
-  if (rule.anchorDate === null) return null;
-  const ahead = daysBetween(today, rule.anchorDate);
-  const lastTime = rule.mode === "from_completion" || rule.mode === "estimated";
-  if (lastTime && ahead > 0) return "last_time_in_future";
-  // A driving licence lasts five years and a passport ten. Nothing that a home adds is due later.
-  if (ahead > 11 * 366) return "far_ahead";
-  // Of a late bill, the plan goes back one year.
-  if (ahead < (lastTime ? -5 * 366 : -farthestReminder)) return "long_ago";
-  return null;
-}

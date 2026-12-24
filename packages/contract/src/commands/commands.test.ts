@@ -145,6 +145,8 @@ test("a period has an end after its start, and is not endless", () => {
   expect(wrong(period, { from: "2027-01-01", to: "2027-12-31", status: "open" })).toEqual([]);
   expect(wrong(period, { from: "2027-01-02", to: "2027-01-01" })).toEqual(["to too_small"]);
   expect(wrong(period, { from: "2027-01-01", to: "2030-01-01" })).toEqual(["to too_big"]);
+  // Of these there are few, however long it is.
+  expect(wrong(period, { from: "2027-01-01", to: "2047-01-01", status: "open" })).toEqual([]);
 });
 
 test("the hour, the zone and the icons of a person", () => {

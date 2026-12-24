@@ -2,11 +2,14 @@ import type { ReactNode } from "react";
 import { ItemPicture } from "./item-picture.tsx";
 import type { ItemName } from "./items.ts";
 import { CardLink, type Opens } from "./open-link.tsx";
+import { type State, Status } from "./status.tsx";
 
 type Props = Opens & {
   item: ItemName;
   name: string;
   detail: string;
+  /** Gives the detail its icon and color, for what must stand out. */
+  state?: State | undefined;
   /** Already written as money. A thing without a price has none. */
   amount?: string;
   /** One wide button at most. */
@@ -14,7 +17,7 @@ type Props = Opens & {
 };
 
 /** One line in the list of bills. With a very long name the amount moves below it. */
-export function BillRow({ item, name, detail, amount, action, link }: Props) {
+export function BillRow({ item, name, detail, state, amount, action, link }: Props) {
   return (
     <li
       data-item={item}
@@ -27,7 +30,7 @@ export function BillRow({ item, name, detail, amount, action, link }: Props) {
         <CardLink link={link} className="rounded-card text-lg font-bold wrap-anywhere">
           {name}
         </CardLink>
-        <span className="text-ink-quiet">{detail}</span>
+        {state ? <Status state={state}>{detail}</Status> : <span className="text-ink-quiet">{detail}</span>}
       </span>
       {amount && <strong className="type-figure ms-auto pe-1.5 text-lg">{amount}</strong>}
       {action && <span className="relative z-1 flex basis-full">{action}</span>}

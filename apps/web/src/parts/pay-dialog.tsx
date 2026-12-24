@@ -1,0 +1,177 @@
+import type { Day, DueDate, Entry } from "@app/contract";
+import { Button, Dialog, FileField, TextField, useMessage } from "@app/ui";
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { useTranslations } from "use-intl";
+import { api, ApiError } from "../api.ts";
+import { askedFor, useWords } from "../say.ts";
+import { shrink } from "../shrink.ts";
+import { Trouble, useFieldError, useWork } from "../work.tsx";
+import { AmountField, useAmounts } from "./amount-field.tsx";
+
+const accept = "image/*,application/pdf";
+
+// What the server gave a file, so that a second try after a lost answer does not send it twice.
+const announced = new WeakMap<File, { entryId: string; id: string }>();
+
+/** The photo first becomes small, and only then the server hears of it. */
+async function sendProof(homeId: string, entry: Entry, file: File) {
+  const { blob, name, mediaType } = await shrink(file);
+  const before = announced.get(file);
+  const { id } =
+    before?.entryId === entry.id
+      ? before
+      : await api.addFile(homeId, {
+          of: { type: "entry", id: entry.id },
+          name,
+          mediaType,
+          bytes: blob.size,
+        });
+  announced.set(file, { entryId: entry.id, id });
+  await api.sendFile(homeId, id, blob).catch((error: unknown) => {
+    // It refused this one for good, and the next try needs a new place.
+    if (error instanceof ApiError && error.code !== "offline") announced.delete(file);
+    throw error;
+  });
+}
+
+type Props = { homeId: string; open: boolean; onOpenChange: (open: boolean) => void };
+
+type Asked = { date: DueDate; today: Day; clientId: string };
+
+export function PayDialog({ homeId, today, date, clientId, open, onOpenChange }: Props & Asked) {
+  const t = useTranslations("pay");
+  const app = useTranslations("app");
+  const words = useWords();
+  const { read, write } = useAmounts();
+  const say = useMessage();
+  const router = useRouter();
+  const [amount, setAmount] = useState(() => write(askedFor(date)));
+  const [day, setDay] = useState(today);
+  const [file, setFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
+  const wrong = useFieldError(problem);
+  const fields = useTranslations("fields");
+  const thing = date.thing.name;
+  const dayError = day === "" ? fields("required") : day > today ? fields("date_in_future") : undefined;
+
+  const save = () =>
+    run(async () => {
+      const { next, entry } = await api.markDone(homeId, date.id, {
+        clientId,
+        version: date.version,
+        settledOn: day,
+        payment: { amountIdr: read(amount), paidBy: null },
+      });
+      let text = next?.day ? t("doneNext", { thing, day: words.day(next.day) }) : t("done", { thing });
+      if (file && entry) {
+        setSending(true);
+        // The payment is noted already, so a photo that fails must not look like a failed payment.
+        await sendProof(homeId, entry, file).catch(() => (text = t("photoFailed", { thing })));
+        setSending(false);
+      }
+      onOpenChange(false);
+      await router.invalidate();
+      say({ text });
+    });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !busy && onOpenChange(next)}
+      title={t("title", { thing })}
+      description={t("text")}
+      closeLabel={app("close")}
+    >
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!dayError) void save();
+        }}
+        className="grid gap-5"
+      >
+        <AmountField
+          label={t("amount")}
+          help={t("amountHelp")}
+          value={amount}
+          onChange={setAmount}
+          error={wrong("amountIdr")}
+        />
+        <TextField
+          label={t("day")}
+          name="day"
+          type="date"
+          max={today}
+          value={day}
+          onValueChange={setDay}
+          error={dayError ?? wrong("settledOn")}
+        />
+        <FileField
+          label={t("photo")}
+          help={t("photoHelp")}
+          accept={accept}
+          choose={t("choosePhoto")}
+          change={app("change")}
+          file={file}
+          onChange={setFile}
+        />
+        <Trouble problem={problem} />
+        <Button type="submit" wide disabled={busy}>
+          {sending ? t("sending") : t("save")}
+        </Button>
+      </form>
+    </Dialog>
+  );
+}
+
+/** A receipt that comes later, or whose first try failed. */
+export function AddProof({ homeId, entry, open, onOpenChange }: Props & { entry: Entry }) {
+  const t = useTranslations("pay");
+  const app = useTranslations("app");
+  const say = useMessage();
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [missing, setMissing] = useState(false);
+  const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !busy && onOpenChange(next)}
+      title={t("addPhotoTitle")}
+      closeLabel={app("close")}
+    >
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          setMissing(!file);
+          if (!file) return;
+          void run(async () => {
+            await sendProof(homeId, entry, file);
+            onOpenChange(false);
+            await router.invalidate();
+            say({ text: t("photoAdded") });
+          });
+        }}
+        className="grid gap-5"
+      >
+        <FileField
+          label={t("photo")}
+          help={t("photoHelp")}
+          accept={accept}
+          choose={t("choosePhoto")}
+          change={app("change")}
+          error={missing && !file ? t("needsFile") : undefined}
+          file={file}
+          onChange={setFile}
+        />
+        <Trouble problem={problem} />
+        <Button type="submit" wide disabled={busy}>
+          {busy ? t("sending") : t("sendPhoto")}
+        </Button>
+      </form>
+    </Dialog>
+  );
+}

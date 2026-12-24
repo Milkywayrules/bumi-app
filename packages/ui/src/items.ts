@@ -22,6 +22,7 @@ const ofTemplate: [start: string, item: ItemName][] = [
   ["water", "water"],
   ["internet", "router"],
   ["ipl", "gatehouse"],
+  ["property-tax", "receipt"],
 ];
 const ofKind: Record<Thing["kind"], ItemName> = {
   utility: "receipt",

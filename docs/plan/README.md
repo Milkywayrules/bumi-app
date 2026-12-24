@@ -46,8 +46,8 @@ flowchart LR
 | Server | Hono 4 with `@hono/zod-openapi`, Zod 4 |
 | Database | PostgreSQL 18, Drizzle 0.45 with `pg` |
 | Sign-in and OAuth | better-auth 1.7 with its `mcp`, `cimd` and `jwt` plugins |
-| Web | React 19, Vite 8, TanStack Router and Query, Tailwind CSS 4, shadcn/ui on Base UI |
-| Client | Generated from the OpenAPI file with Orval |
+| Web | React 19, Vite 8, TanStack Router, Tailwind CSS 4, shadcn/ui on Base UI |
+| Client | [One small file by hand](../decisions/2026-12-24-client-by-hand.md), with the types of the contract |
 | Texts | use-intl, in Indonesian and English |
 | AI | `@modelcontextprotocol/server` 2 |
 | CLI | commander |
@@ -123,7 +123,7 @@ Stages 0 and 1 have one builder on the core. Contract, tables and sign-in change
 | Walls | `apps/server/test/walls.sql`, then each command as owner, member, stranger, AI, someone waiting for approval and someone who left. A real Drizzle insert into each table | Vitest with a real PostgreSQL |
 | Reminders | A clock we move, a provider that times out, a worker killed at each step, a server that sleeps for two days | Vitest with a real PostgreSQL |
 | Contract | The server's answers match the OpenAPI file. A changed file needs a commit | CI |
-| Web | Main paths with keyboard only, axe in light and dark, 360 and 1280 px | Playwright |
+| Web | Main paths with keyboard only, axe in light and dark, 360 and 1280 px | Playwright with the real server, see `apps/server/test/serve.ts` |
 | Components | Each story, with axe | Storybook with Vitest |
 | Whole setup | Images, migration, backup, restore, a broken part raises its alarm | `deploy/test.sh`, for every pull request |
 

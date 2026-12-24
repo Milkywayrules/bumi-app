@@ -1,0 +1,68 @@
+import type { Home, Me } from "@app/contract";
+import { api, ApiError } from "./api.ts";
+import { homeZone, phoneZone } from "./say.ts";
+
+/** Who is signed in, and the home that the pages show. */
+export type Session = {
+  me: Me;
+  /** Null before the first bill. The private space is not shown yet, so it does not count. */
+  home: Home | null;
+};
+
+let known: Promise<Session | null> | undefined;
+
+/** The hour of the reminder is an hour where the person is, so the account follows the phone. */
+async function atPhone(me: Me): Promise<Me> {
+  const timeZone = phoneZone();
+  if (!timeZone || me.timeZone === timeZone) return me;
+  // Without it the reminder still comes, only at the hour of the place before.
+  return api.changeMe({ timeZone }).catch(() => me);
+}
+
+async function load(): Promise<Session | null> {
+  try {
+    const [me, homes] = await Promise.all([api.me(), api.homes()]);
+    return { me: await atPhone(me), home: homes.items.find(({ personal }) => !personal) ?? null };
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "sign_in_needed") return null;
+    throw error;
+  }
+}
+
+/** Asked once and then remembered, because every page needs it. */
+export function session(): Promise<Session | null> {
+  known ??= load().catch((error: unknown) => {
+    known = undefined; // the next page tries again
+    throw error;
+  });
+  return known;
+}
+
+/** After a change of the person or the home. The router then asks again. */
+export const forgetSession = () => void (known = undefined);
+
+/** Two answers in a row can both say "no home yet", so it looks once more before it makes one. */
+export async function homeOfPerson(name: string): Promise<Home> {
+  const { items } = await api.homes();
+  const there = items.find(({ personal }) => !personal);
+  if (there) return there;
+  return api.addHome({ name, timeZone: homeZone() });
+}
+
+/** Fetches it again. When that fails, or something newer is known by then, everything stays as it is. */
+export async function refreshSession(): Promise<boolean> {
+  const before = known;
+  const fresh = await load().catch(() => undefined);
+  if (fresh === undefined || known !== before) return false;
+  known = Promise.resolve(fresh);
+  return true;
+}
+
+const tabs = new BroadcastChannel("account");
+/** Somebody signed in or out here, so another tab must not go on as the person before. */
+export function accountChanged() {
+  forgetSession();
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- only a window has one
+  tabs.postMessage(null);
+}
+export const onAccountChange = (work: () => void) => tabs.addEventListener("message", work);
