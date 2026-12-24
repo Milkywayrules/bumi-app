@@ -1,0 +1,26 @@
+# Changes to these paths need a code review and a security review.
+# One extended regular expression per line. Matched without regard to case, against
+# the path from the repository root. When unsure, add the path.
+
+# rules, checks and what steers later sessions
+^\.github/
+(^|/)\.(claude|cursor)/
+^crew/
+(^|/)scripts/
+^docs/(decisions|lessons)/
+(^|/)(AGENTS|CLAUDE|CONTRIBUTING|SECURITY)\.md$
+(^|/)\.mcp\.json$
+(^|/)\.(gitleaks[^/]*|gitattributes)$
+
+# dependencies and deployment
+(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|npm-shrinkwrap\.json|\.npmrc|\.yarnrc[^/]*|\.pnpmfile\.cjs|bunfig\.toml)$
+(^|/)(deploy|patches)/
+(^|/)(Dockerfile[^/]*|[^/]*\.Dockerfile|(docker-)?compose[^/]*\.ya?ml|Caddyfile|nginx[^/]*)$
+(^|/)\.env[^/]*$
+
+# sign-in, access and household data, in a folder or a file name
+(auth|login|sign-?(in|up|out)|session|permission|polic(y|ies)|access|middleware|invit|member|household|token|secret|crypt|password|otp|role|cors|csrf|cookie)[^/]*(/|$)
+(migration|schema|drizzle|\.sql$|storage|upload|attachment|backup|export|delet|(^|/)(db|database|rls)[/.])
+
+# ways in and out
+(webhook|telegram|email|push|reminder|(^|[/_-])jobs?([/._-]|$)|(^|[/_-])mcp([/._-]|$)|(^|[/_-])cli([/._-]|$))

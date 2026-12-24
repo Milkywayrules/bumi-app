@@ -1,0 +1,37 @@
+# The job must keep the name `ci`: it is a required status check.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check files
+        if: github.event_name == 'push'
+        run: |
+          bash scripts/check.sh
+          bash scripts/check-secrets.sh
+      - name: Check files and commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          bash scripts/check.sh --commits "origin/$BASE_REF"
+          bash scripts/check-secrets.sh "origin/$BASE_REF"
