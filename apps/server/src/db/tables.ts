@@ -341,3 +341,59 @@ export const journal = app.table("journal", {
   at: moment("at").notNull().default(ours),
   copiedAt: moment("copied_at"),
 });
+
+const auth = pgSchema("auth");
+
+export const users = auth.table("user", {
+  id: newId(),
+  email: text("email").notNull(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  name: text("name").notNull().default(""),
+  image: text("image"),
+  createdAt: moment("created_at").notNull().default(ours),
+  updatedAt: moment("updated_at").notNull().default(ours),
+});
+
+export const sessions = auth.table("session", {
+  id: newId(),
+  userId: uuid("user_id").notNull(),
+  token: text("token").notNull(),
+  expiresAt: moment("expires_at").notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: moment("created_at").notNull().default(ours),
+  updatedAt: moment("updated_at").notNull().default(ours),
+});
+
+export const accounts = auth.table("account", {
+  id: newId(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: moment("access_token_expires_at"),
+  refreshTokenExpiresAt: moment("refresh_token_expires_at"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: moment("created_at").notNull().default(ours),
+  updatedAt: moment("updated_at").notNull().default(ours),
+});
+
+export const verifications = auth.table("verification", {
+  id: newId(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: moment("expires_at").notNull(),
+  createdAt: moment("created_at").notNull().default(ours),
+  updatedAt: moment("updated_at").notNull().default(ours),
+});
+
+export const codes = auth.table("code", {
+  browser: bytea("browser").primaryKey(),
+  email: text("email").notNull(),
+  code: bytea("code").notNull(),
+  tries: integer("tries").notNull().default(0),
+  expiresAt: moment("expires_at").notNull().default(ours),
+});

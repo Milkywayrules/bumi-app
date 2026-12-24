@@ -35,6 +35,10 @@ const run = (part: string, env: Record<string, string>) => {
   child.stderr.on("data", (text) => (output += text));
   return { child, output: () => output };
 };
+const signIn = (urls: { app_auth: string }) => ({
+  DATABASE_AUTH_URL: urls.app_auth,
+  AUTH_SECRET: "only for tests ".repeat(3),
+});
 const until = (what: () => boolean) => expect.poll(what, { timeout: 10_000 }).toBe(true);
 const stopped = async (child: ChildProcess) => {
   child.kill("SIGTERM");
@@ -61,7 +65,7 @@ test("worker and server start on an empty database, give signs of life and stop 
   await until(() => signs.includes("/key/reminders?create=1"));
 
   const port = String(20_000 + Math.floor(Math.random() * 20_000));
-  const server = run("api", { ...everyPart, PORT: port, DATABASE_WEB_URL: urls.app_web });
+  const server = run("api", { ...everyPart, PORT: port, DATABASE_WEB_URL: urls.app_web, ...signIn(urls) });
   await until(() => signs.includes("/key/site?create=1"));
   expect((await fetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
 
@@ -81,6 +85,7 @@ test("the server stops at once, also while it waits for a site that never answer
     PUBLIC_URL: `http://127.0.0.1:${(silent.address() as AddressInfo).port}`,
     PORT: "0",
     DATABASE_WEB_URL: urls.app_web,
+    ...signIn(urls),
   });
   await until(() => asked);
   const started = performance.now();

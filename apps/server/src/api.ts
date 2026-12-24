@@ -1,18 +1,39 @@
 import { serve } from "@hono/node-server";
 import { signOfLife } from "./alarm.ts";
+import { openBackground } from "./background.ts";
 import { openPool } from "./db/pool.ts";
 import { createApp } from "./http/app.ts";
 import { log } from "./log.ts";
+import { openMail } from "./mail.ts";
 import { readyCheck } from "./ready.ts";
 import { start } from "./process.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
+import { openLibrary } from "./sign-in/library.ts";
+import { sealWith } from "./sign-in/seal.ts";
 import { siteOpens } from "./site.ts";
 
 await start("server", async () => {
   const settings = readSettings("server", process.env);
   const web = openPool(settings.DATABASE_WEB_URL, "web");
-  const app = createApp({ version: settings.APP_VERSION, isReady: readyCheck(web) });
+  const auth = openPool(settings.DATABASE_AUTH_URL, "auth");
+  const { PUBLIC_URL: publicUrl, AUTH_SECRET: secret, SIGN_UP_EMAILS: mayJoin = ["*"] } = settings;
+  const { inBackground, finished } = openBackground();
+  const app = createApp({
+    version: settings.APP_VERSION,
+    isReady: readyCheck(web),
+    publicUrl,
+    web,
+    auth,
+    library: openLibrary(auth, { publicUrl, secret }),
+    seal: sealWith(secret),
+    sendMail: openMail(settings),
+    mailPerDay: settings.MAIL_PER_DAY,
+    inBackground,
+    mayJoin: (email) => mayJoin[0] === "*" || mayJoin.includes(email),
+    secure: publicUrl.startsWith("https:"),
+    ipHeader: settings.TRUSTED_IP_HEADER,
+  });
   const server = serve({ fetch: app.fetch, port: settings.PORT }, () =>
     log("server started", { version: settings.APP_VERSION, env: settings.APP_ENV }),
   );
@@ -23,6 +44,7 @@ await start("server", async () => {
     // Not waiting for the site check, because the server is killed after a few seconds.
     void stopWatching();
     await new Promise((resolve) => server.close(resolve));
-    await web.end();
+    await finished();
+    await Promise.all([web.end(), auth.end()]);
   };
 });

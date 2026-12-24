@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { health, limits, problem } from "@app/contract";
 import { afterEach, expect, test, vi } from "vitest";
 import { openPool } from "../src/db/pool.ts";
-import { createApp } from "../src/http/app.ts";
 import { openapiFile, openapiText } from "../src/http/openapi.ts";
 import { readyCheck } from "../src/ready.ts";
+import { newApp } from "./client.ts";
 import { newDatabase } from "./database.ts";
 import { query } from "./postgres.ts";
 
@@ -12,7 +12,7 @@ const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 afterEach(() => void (lines.length = 0));
 
-const app = createApp({ version: "1.2.3", isReady: async () => true });
+const { app } = await newApp();
 
 test("health answers after the contract", async () => {
   const answer = await app.request("/api/health");
@@ -24,7 +24,7 @@ test("health answers after the contract", async () => {
 
 const healthWith = async (url: string) => {
   const pool = openPool(url, "test");
-  const one = createApp({ version: "1", isReady: readyCheck(pool) });
+  const { app: one } = await newApp({ isReady: readyCheck(pool) });
   const { status } = await one.request("/api/health");
   await pool.end();
   return status;
@@ -52,8 +52,7 @@ test("an unknown address is one kind of error, and the log does not repeat it", 
 });
 
 test("a mistake in the code says nothing about itself", async () => {
-  const broken = createApp({
-    version: "1",
+  const { app: broken } = await newApp({
     isReady: () => Promise.reject(Object.assign(new Error("tagihan Budi"), { code: "XX000" })),
   });
   const answer = await broken.request("/api/health");

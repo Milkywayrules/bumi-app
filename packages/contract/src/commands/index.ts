@@ -6,3 +6,4 @@ export * from "./me.ts";
 export * from "./overview.ts";
 export * from "./schedules.ts";
 export * from "./things.ts";
+export * from "./sign-in.ts";

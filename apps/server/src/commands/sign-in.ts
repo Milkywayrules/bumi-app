@@ -1,0 +1,177 @@
+import { randomUUID } from "node:crypto";
+import { askCode, brand, device, id, type Locale, signIn } from "@app/contract";
+import { loadMessages } from "@app/messages";
+import { isAPIError } from "better-auth/api";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import type { Context } from "hono";
+import type { Pool } from "pg";
+import { createTranslator } from "use-intl/core";
+import { z } from "zod";
+import { asPerson } from "../db/as-person.ts";
+import { people } from "../db/tables.ts";
+import type { commands, Env, Person, WhoAsks } from "../http/command.ts";
+import { Refusal } from "../http/refusal.ts";
+import type { InBackground } from "../background.ts";
+import { log } from "../log.ts";
+import type { SendMail } from "../mail.ts";
+import { forgetCode, newBrowser, newCode, useCode } from "../sign-in/codes.ts";
+import type { Library } from "../sign-in/library.ts";
+import { limitCodes, mailLeft, networkOf } from "../sign-in/limit.ts";
+import type { Seal } from "../sign-in/seal.ts";
+
+export type SignInNeeds = {
+  /** The login app_auth. */
+  auth: Pool;
+  web: Pool;
+  library: Library;
+  seal: Seal;
+  sendMail: SendMail;
+  mailPerDay: number;
+  inBackground: InBackground;
+  /** Who may make an account. Somebody who has one can always sign in. */
+  mayJoin: (email: string) => boolean;
+  /** Whether the browser reaches us over HTTPS, as everywhere except on a computer of the crew. */
+  secure: boolean;
+  ipHeader: string;
+};
+
+/** Finds the person by the cookie of their session, and gives the cookie a new end once a day. */
+export const personOf =
+  (library: Library): WhoAsks =>
+  async (c) => {
+    const session = await library.api
+      .getSession({ headers: c.req.raw.headers, returnHeaders: true })
+      .catch((error: unknown) => {
+        // Somebody signed out while the session got its new end.
+        if (isAPIError(error) && error.status === "UNAUTHORIZED") return null;
+        throw error;
+      });
+    if (!session) return null;
+    const { headers, response } = session;
+    sendCookies(c, headers);
+    return response && { id: response.user.id, email: response.user.email, sessionId: response.session.id };
+  };
+
+function sendCookies(c: Context<Env>, headers: Headers) {
+  for (const cookie of headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
+}
+
+export function signInCommands(
+  { forAnyone, forPerson }: ReturnType<typeof commands>,
+  { auth, web, library, seal, sendMail, mailPerDay, inBackground, mayJoin, secure, ipHeader }: SignInNeeds,
+) {
+  const whoAsks = personOf(library);
+  const cookie = secure ? "__Host-asked-code" : "asked-code";
+  const attributes = { httpOnly: true, secure, sameSite: "Strict", path: "/" } as const;
+  const endSession = (person: Person, sessionId: string) =>
+    auth.query("delete from auth.session where id = $1 and user_id = $2", [sessionId, person.id]);
+
+  forAnyone(
+    { method: "post", path: "/api/v1/sign-in/code", name: "askCode", body: askCode, refuses: ["too_many"] },
+    async ({ body: { email, locale }, c }) => {
+      await limitCodes(auth, seal, email, networkOf(c.req.header(ipHeader)));
+      const before = getCookie(c, cookie);
+      if (before) await forgetCode(auth, seal, before);
+      const browser = newBrowser();
+      const code = await newCode(auth, seal, email, browser);
+      setCookie(c, cookie, browser, { ...attributes, maxAge: 10 * 60 });
+      // Nobody waits for it, because a longer wait would show that we know the address.
+      inBackground("send a code", sendCode(email, code, locale));
+    },
+  );
+
+  async function mayEnter(email: string): Promise<boolean> {
+    if (mayJoin(email)) return true;
+    const { rowCount } = await auth.query('select from auth."user" where email = $1', [email]);
+    return rowCount === 1;
+  }
+
+  async function sendCode(email: string, code: string, locale: Locale) {
+    if (!(await mayEnter(email))) {
+      return log("code not sent", { why: "this address has no account and may not make one" });
+    }
+    if (!(await mailLeft(auth, seal, mailPerDay))) {
+      return log("code not sent", { why: "no emails left for today" });
+    }
+    const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.code" });
+    const values = { code, name: brand.name };
+    await sendMail({ to: email, subject: t("subject", values), text: t("text", values), key: randomUUID() });
+  }
+
+  forAnyone(
+    {
+      method: "post",
+      path: "/api/v1/sign-in",
+      name: "signIn",
+      body: signIn,
+      refuses: ["wrong_code", "gone"],
+    },
+    async ({ body: { code }, c }) => {
+      const browser = getCookie(c, cookie);
+      if (!browser) throw new Refusal("gone");
+      const email = await useCode(auth, seal, browser, code);
+      // Somebody can guess a code that we never sent. The answer does not say that the guess was right.
+      if (!(await mayEnter(email))) throw new Refusal("wrong_code");
+      const before = await whoAsks(c);
+      const { headers, response } = await library.api.openSession({
+        body: { email, browser: (c.req.header("User-Agent") ?? "").slice(0, 300) },
+        headers: c.req.raw.headers,
+        returnHeaders: true,
+      });
+      // Every time, so that a first sign-in that broke here is whole after the second.
+      const { personId } = response;
+      await asPerson(web, personId, (db) => db.insert(people).values({ id: personId }).onConflictDoNothing());
+      if (before) await endSession(before, before.sessionId);
+      deleteCookie(c, cookie, attributes);
+      sendCookies(c, headers);
+    },
+  );
+
+  forPerson({ method: "post", path: "/api/v1/sign-out", name: "signOut" }, async (person, { c }) => {
+    await endSession(person, person.sessionId);
+    const { name, attributes: session } = (await library.$context).authCookies.sessionToken;
+    deleteCookie(c, name, { path: "/", secure: session.secure ?? false });
+  });
+
+  forPerson(
+    {
+      method: "get",
+      path: "/api/v1/devices",
+      name: "listDevices",
+      answer: z.object({ items: z.array(device) }),
+    },
+    async (person) => {
+      const { rows } = await auth.query<{ id: string; browser: string; signedInAt: Date; seenAt: Date }>(
+        `select id, coalesce(user_agent, '') as browser, created_at as "signedInAt", updated_at as "seenAt"
+         from auth.session where user_id = $1 and expires_at > now() order by updated_at desc limit 100`,
+        [person.id],
+      );
+      return {
+        items: rows.map((row) => ({
+          ...row,
+          signedInAt: row.signedInAt.toISOString(),
+          seenAt: row.seenAt.toISOString(),
+          isThis: row.id === person.sessionId,
+        })),
+      };
+    },
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/devices/{deviceId}/off",
+      name: "signOutDevice",
+      params: z.strictObject({ deviceId: id }),
+      refuses: ["not_found"],
+    },
+    async (person, { params }) => {
+      const { rowCount } = await endSession(person, params.deviceId);
+      if (!rowCount) throw new Refusal("not_found");
+    },
+  );
+
+  forPerson({ method: "post", path: "/api/v1/devices/all-off", name: "signOutAll" }, async (person) => {
+    await auth.query("delete from auth.session where user_id = $1", [person.id]);
+  });
+}

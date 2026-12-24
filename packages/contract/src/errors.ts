@@ -3,6 +3,7 @@ import { z } from "zod";
 /** Every code that the API can answer with, and its HTTP status. The words live in the messages. */
 export const errorStatus = {
   invalid: 400,
+  wrong_code: 400,
   sign_in_needed: 401,
   fresh_code_needed: 401,
   not_allowed: 403,

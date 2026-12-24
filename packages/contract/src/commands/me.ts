@@ -4,7 +4,7 @@ import { id, locale, moment, shortText, timeZone } from "../values.ts";
 export const iconPacks = ["3d", "sticker"] as const;
 
 /** Between 5 in the morning and 9 in the evening, in the time zone of the person. */
-const remindAt = z.stringFormat("time", /^(?:(?:0[5-9]|1\d|20):[0-5]\d|21:00)$/);
+const remindAt = z.string().regex(/^(?:(?:0[5-9]|1\d|20):[0-5]\d|21:00)$/);
 
 /** The person who is signed in. Only they see this. */
 export const me = z.object({

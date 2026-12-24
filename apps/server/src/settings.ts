@@ -28,6 +28,20 @@ const parts = {
   server: everyPart.extend({
     PORT: z.coerce.number().int().min(0).max(65535).default(3000),
     DATABASE_WEB_URL: databaseUrlOf("app_web"),
+    DATABASE_AUTH_URL: databaseUrlOf("app_auth"),
+    // Signs cookies and hides what we count. A new one signs everybody out.
+    AUTH_SECRET: z.string().min(32),
+    // Which header holds the address of the caller. Only our own proxy may set it.
+    TRUSTED_IP_HEADER: z.string().default("x-real-ip"),
+    // Who may make an account: addresses with commas between them, or * for everybody.
+    SIGN_UP_EMAILS: z
+      .string()
+      .transform((list) => list.split(",").map((address) => address.trim().toLowerCase()))
+      .refine((list) => list[0] === "*" || list.every((address) => z.email().safeParse(address).success))
+      .optional(),
+    MAIL_FROM: z.string().min(3).optional(),
+    MAIL_PER_DAY: z.coerce.number().int().min(1).default(100),
+    RESEND_API_KEY: z.string().min(1).optional(),
   }),
   worker: everyPart.extend({
     DATABASE_ADMIN_URL: databaseUrl,
@@ -70,6 +84,12 @@ export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): S
     if (!result.data.PUBLIC_URL.startsWith("https:")) wrong.add("PUBLIC_URL");
     if (!result.data.HEALTHCHECKS_URL.startsWith("https:")) wrong.add("HEALTHCHECKS_URL");
     if (!result.data.HEALTHCHECKS_PING_KEY) wrong.add("HEALTHCHECKS_PING_KEY");
+    if (part === "server") {
+      const { MAIL_FROM, RESEND_API_KEY, SIGN_UP_EMAILS } = result.data as Settings<"server">;
+      if (!SIGN_UP_EMAILS) wrong.add("SIGN_UP_EMAILS");
+      if (!MAIL_FROM) wrong.add("MAIL_FROM");
+      if (!RESEND_API_KEY) wrong.add("RESEND_API_KEY");
+    }
     const storage = (result.data as Partial<Settings<"ops">>).BACKUP_S3_ENDPOINT;
     if (storage && !storage.startsWith("https:")) wrong.add("BACKUP_S3_ENDPOINT");
   }

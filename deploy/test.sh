@@ -17,9 +17,11 @@ SERVICE_PASSWORD_AI="$(random 16)"
 SERVICE_PASSWORD_AUTH="$(random 16)"
 SERVICE_PASSWORD_BACKUP="$(random 16)"
 SERVICE_HEX_64_BACKUP="$(random 32)"
+SERVICE_HEX_64_AUTH="$(random 32)"
 BACKUP_S3_SECRET_ACCESS_KEY="$(random 16)"
 export DATABASE_PASSWORD SERVICE_PASSWORD_WEB SERVICE_PASSWORD_WORKER SERVICE_PASSWORD_AI \
-  SERVICE_PASSWORD_AUTH SERVICE_PASSWORD_BACKUP SERVICE_HEX_64_BACKUP BACKUP_S3_SECRET_ACCESS_KEY
+  SERVICE_PASSWORD_AUTH SERVICE_PASSWORD_BACKUP SERVICE_HEX_64_BACKUP SERVICE_HEX_64_AUTH BACKUP_S3_SECRET_ACCESS_KEY
+export SIGN_UP_EMAILS="sari@example.com" MAIL_FROM="Test <test@example.com>"
 export DATABASE_ADMIN_URL="postgres://postgres:$DATABASE_PASSWORD@database/postgres"
 export BACKUP_S3_ENDPOINT=http://storage:7070 BACKUP_S3_BUCKET=test-backups BACKUP_S3_ACCESS_KEY_ID=test
 export WEB_MEMORY=128m SERVER_MEMORY=512m WORKER_MEMORY=512m OPS_MEMORY=512m
@@ -30,7 +32,7 @@ compose() { docker compose --progress quiet --file deploy/compose.yaml --file de
 no_secrets() {
   local name logs
   logs="$(compose logs --no-color && docker logs "$STACK_NAME-broken" 2>&1)"
-  for name in DATABASE_PASSWORD "${!SERVICE_PASSWORD_@}" SERVICE_HEX_64_BACKUP BACKUP_S3_SECRET_ACCESS_KEY; do
+  for name in DATABASE_PASSWORD "${!SERVICE_PASSWORD_@}" "${!SERVICE_HEX_64_@}" BACKUP_S3_SECRET_ACCESS_KEY; do
     [[ "$logs" != *"${!name}"* ]] || fail "$name stands in a log"
   done
   [[ "$logs" != *typed-by-a-person* ]] || fail "a log holds what a person sent"
@@ -108,6 +110,17 @@ node deploy/write-headers.mjs | while read -r _ name value; do
   [[ "$(header /bills/anything "$name")" == "$(node -p "$value")" ]] || fail "the page has another $name"
 done
 ok "the page has its headers and addresses"
+
+# Signing in. Without a key for email, a local server prints the email.
+post() { curl -s -o /dev/null -w '%{http_code}' -b "$cookies" -c "$cookies" -H "Origin: $PUBLIC_URL" --json "$2" "$site$1"; }
+cookies="$(mktemp)"
+[[ "$(post /api/v1/sign-in/code '{"email":"sari@example.com","locale":"id"}')" == 204 ]] || fail "asking for a code does not work"
+code_came() { code="$(compose logs --no-color bumi-server | sed -n 's/.*Kode masukmu: \([0-9]\{6\}\).*/\1/p' | tail -1)" && [[ -n "$code" ]]; }
+until_ok "a code comes by email" 10 code_came
+[[ "$(post /api/v1/sign-in "{\"code\":\"$code\"}")" == 204 ]] || fail "the code does not sign in"
+[[ "$(curl -s -b "$cookies" "$site/api/v1/me")" == *'"email":"sari@example.com"'* ]] || fail "the session does not work"
+rm "$cookies"
+ok "a person signs in"
 
 # The backup
 until_ok "a backup is stored and restored in a test" 60 heard backup

@@ -1,16 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { type ErrorCode, errorStatus, health, limits, type Problem } from "@app/contract";
+import { errorStatus, health, limits, type Problem } from "@app/contract";
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { meCommands } from "../commands/me.ts";
+import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.ts";
 import { errorKind, log } from "../log.ts";
+import { commands, type Env } from "./command.ts";
+import { Refusal } from "./refusal.ts";
 
-export type Needs = {
+export type Needs = SignInNeeds & {
+  /** Where the page is. Only it may change something. */
+  publicUrl: string;
   version: string;
   /** Whether the database answers and has the tables that this version needs. */
   isReady: () => Promise<boolean>;
 };
-type Env = { Variables: { requestId: string } };
 
 const answers = (description: string) => ({
   description,
@@ -23,7 +28,8 @@ const healthRoute = createRoute({
   responses: { 200: answers("Works"), 503: answers("The database is away, or its tables are too old") },
 });
 
-export function createApp({ version, isReady }: Needs): OpenAPIHono<Env> {
+export function createApp(needs: Needs): OpenAPIHono<Env> {
+  const { version, isReady, publicUrl, library, web } = needs;
   const app = new OpenAPIHono<Env>();
 
   app.use(async (c, next) => {
@@ -45,17 +51,28 @@ export function createApp({ version, isReady }: Needs): OpenAPIHono<Env> {
       ms: Math.round(performance.now() - started),
     });
   });
-  app.use(bodyLimit({ maxSize: limits.bodyBytes, onError: (c) => refuse(c, "too_large") }));
+  app.use(bodyLimit({ maxSize: limits.bodyBytes, onError: (c) => refuse(c, new Refusal("too_large")) }));
+  app.use(async (c, next) => {
+    const changes = c.req.method !== "GET" && c.req.method !== "HEAD";
+    // A browser names the page that asks, and no other page can write our name there.
+    if (changes && c.req.header("Origin") !== publicUrl) return refuse(c, new Refusal("wrong_origin"));
+    await next();
+  });
 
   app.openapi(healthRoute, async (c) => {
     const ready = await isReady();
     return c.json({ status: ready ? "ok" : "not_ready", version } as const, ready ? 200 : 503);
   });
 
-  app.notFound((c) => refuse(c, "not_found"));
+  const ours = commands(app, personOf(library));
+  signInCommands(ours, needs);
+  meCommands(ours, web);
+
+  app.notFound((c) => refuse(c, new Refusal("not_found")));
   app.onError((error, c) => {
+    if (error instanceof Refusal) return refuse(c, error);
     log("request failed", { requestId: c.get("requestId"), ...errorKind(error) });
-    return refuse(c, "broken");
+    return refuse(c, new Refusal("broken"));
   });
   return app;
 }
@@ -66,8 +83,10 @@ function knownRoute(c: Context): string {
 }
 
 /** Every error leaves the server in this one form. */
-function refuse(c: Context, code: ErrorCode, more: Pick<Problem, "params" | "fields"> = {}): Response {
+function refuse(c: Context, { code, more }: Refusal): Response {
   const status = errorStatus[code];
   const body: Problem = { type: "about:blank", status, code, ...more, requestId: c.get("requestId") };
+  const wait = more.params?.["seconds"];
+  if (typeof wait === "number") c.header("Retry-After", String(wait));
   return c.body(JSON.stringify(body), status, { "Content-Type": "application/problem+json" });
 }

@@ -1,3 +1,4 @@
+/// <reference types="use-intl" />
 import type { Locale } from "@app/contract";
 import { id } from "./id.ts";
 
