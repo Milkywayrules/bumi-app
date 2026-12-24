@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Builds the three images and tries them together, from an empty database to a restored backup.
+# Leaves the images behind as `local/<part>:<version>`, and nothing else.
+#   deploy/test.sh [version]
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+export IMAGE_TAG="${1:-dev}" IMAGES=local PULL_POLICY=never
+random() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
+STACK_NAME="deploy-test-$(random 4)"
+export STACK_NAME APP_ENV=local PUBLIC_URL=http://bumi-web:8080 HEALTHCHECKS_PING_KEY=key
+export DATABASE_NETWORK="$STACK_NAME-database" DATABASE_HOST=database
+DATABASE_PASSWORD="$(random 16)"
+SERVICE_PASSWORD_WEB="$(random 16)"
+SERVICE_PASSWORD_WORKER="$(random 16)"
+SERVICE_PASSWORD_AI="$(random 16)"
+SERVICE_PASSWORD_AUTH="$(random 16)"
+SERVICE_PASSWORD_BACKUP="$(random 16)"
+SERVICE_HEX_64_BACKUP="$(random 32)"
+BACKUP_S3_SECRET_ACCESS_KEY="$(random 16)"
+export DATABASE_PASSWORD SERVICE_PASSWORD_WEB SERVICE_PASSWORD_WORKER SERVICE_PASSWORD_AI \
+  SERVICE_PASSWORD_AUTH SERVICE_PASSWORD_BACKUP SERVICE_HEX_64_BACKUP BACKUP_S3_SECRET_ACCESS_KEY
+export DATABASE_ADMIN_URL="postgres://postgres:$DATABASE_PASSWORD@database/postgres"
+export BACKUP_S3_ENDPOINT=http://storage:7070 BACKUP_S3_BUCKET=test-backups BACKUP_S3_ACCESS_KEY_ID=test
+export WEB_MEMORY=128m SERVER_MEMORY=512m WORKER_MEMORY=512m OPS_MEMORY=512m
+export WEB_CPUS=1 SERVER_CPUS=1 WORKER_CPUS=1 OPS_CPUS=1
+
+compose() { docker compose --progress quiet --file deploy/compose.yaml --file deploy/compose.test.yaml "$@"; }
+# Each part gets only its own settings, so no line of a log may hold one of them.
+no_secrets() {
+  local name logs
+  logs="$(compose logs --no-color)"
+  for name in DATABASE_PASSWORD "${!SERVICE_PASSWORD_@}" SERVICE_HEX_64_BACKUP BACKUP_S3_SECRET_ACCESS_KEY; do
+    [[ "$logs" != *"${!name}"* ]] || fail "$name stands in a log"
+  done
+}
+ok() { echo "ok: $*"; }
+fail() {
+  echo "FAIL: $*" >&2
+  compose ps --all >&2 || true
+  compose logs --no-color --tail 40 >&2 || true
+  exit 1
+}
+clean() {
+  compose down --volumes --timeout 2 >/dev/null 2>&1 || true
+  docker network rm "$DATABASE_NETWORK" >/dev/null 2>&1 || true
+}
+trap clean EXIT
+
+# until <what> <seconds> <command…>
+until_ok() {
+  local what="$1" end=$((SECONDS + $2))
+  shift 2
+  until "$@"; do
+    [[ "$SECONDS" -lt "$end" ]] || fail "$what"
+    sleep 1
+  done
+  ok "$what"
+}
+in_node() { compose exec -T alarm node --input-type=module --eval "$1"; }
+# Whether the alarm service heard a sign in the last seconds. The service itself plays no part in the test.
+heard() { in_node "const ago = (await (await fetch('http://127.0.0.1:3000')).json())['$1']; process.exit(ago < 8 ? 0 : 1)"; }
+silent() { in_node "const ago = (await (await fetch('http://127.0.0.1:3000')).json())['$1']; process.exit(ago >= 8 ? 0 : 1)"; }
+status() { curl -s -o /dev/null -w '%{http_code}' "$site$1"; }
+gives() { [[ "$(status "$1")" == "$2" ]]; }
+header() { curl -s -D - -o /dev/null "$site$1" | tr -d '\r' | sed -n "s/^$2: //Ip"; }
+sql() { compose exec -T database psql --username postgres --no-align --tuples-only --command "$1" "${@:2}"; }
+
+for part in server ops web; do
+  docker build --quiet --file deploy/Dockerfile --target "$part" --build-arg "APP_VERSION=$IMAGE_TAG" \
+    ${NODE_EXTRA_CA_CERTS:+--secret "id=ca,src=$NODE_EXTRA_CA_CERTS"} ${BUILD_NETWORK:+--network "$BUILD_NETWORK"} \
+    --tag "local/$part:$IMAGE_TAG" . >/dev/null
+done
+ok "the images are built"
+for part in server ops; do
+  [[ "$(docker run --rm "local/$part:$IMAGE_TAG" node --version)" == "v$(<.node-version)" ]] || fail "$part has another Node"
+done
+
+docker network create "$DATABASE_NETWORK" >/dev/null
+compose up --detach
+site="http://$(compose port bumi-web 8080)"
+
+until_ok "an empty database becomes a healthy app" 90 gives /api/health 200
+[[ "$(curl -s "$site/api/health")" == *"\"version\":\"$IMAGE_TAG\""* ]] || fail "it does not say its version"
+until_ok "the page and the API open" 30 heard site
+until_ok "the worker works" 30 heard reminders
+
+# The page
+curl -s "$site/" | grep -q '<div id="root"' || fail "the page is not ours"
+gives /bills/anything 200 || fail "an address inside the app does not open"
+gives /assets/nothing.js 404 || fail "a missing file does not answer 404"
+gives /api/nothing 404 || fail "an unknown address of the API does not answer 404"
+script="$(curl -s "$site/" | grep -o '/assets/[^"]*\.js' | head -1)"
+[[ "$(header "$script" cache-control)" == *immutable* ]] || fail "a script is not kept by the browser"
+[[ -z "$(header /assets/nothing.js cache-control)" ]] || fail "a missing file is kept by the browser"
+[[ "$(header / cache-control)" == no-cache ]] || fail "the page is kept by the browser"
+node deploy/write-headers.mjs | while read -r _ name value; do
+  [[ "$(header /bills/anything "$name")" == "$(node -p "$value")" ]] || fail "the page has another $name"
+done
+ok "the page has its headers and addresses"
+
+# The backup
+until_ok "a backup is stored and restored in a test" 60 heard backup
+compose logs --no-color bumi-ops | grep -q "backup restored in a test" || fail "the restore test did not run"
+stored() { compose exec -T storage find /data/test-backups -type f -path "*$1*"; }
+[[ -n "$(stored hourly/)" && -n "$(stored weekly/)" ]] || fail "the storage has no hourly or no weekly copy"
+if compose exec -T storage grep -rqa "PGDMP\|migration" /data/test-backups; then fail "the backup can be read by anyone"; fi
+ok "nobody can read the backup without the key"
+# The steps of deploy/README.md for a real restore
+sql "create database restored" >/dev/null
+compose exec -T bumi-ops node src/fetch-backup.ts newest /tmp/backup >/dev/null
+compose exec -T bumi-ops cat /tmp/backup |
+  compose exec -T database pg_restore --username postgres --dbname restored --exit-on-error
+[[ "$(sql "select count(*) from migration.done" --dbname restored)" == "$(sql "select count(*) from migration.done")" ]] ||
+  fail "the restored database misses something"
+ok "a backup comes back by hand"
+
+# The restore test itself has to notice a copy that misses something.
+# shellcheck disable=SC2016 # JavaScript, not bash
+compose exec -T bumi-ops node --input-type=module --eval '
+  const { restoreWorks } = await import("/app/apps/server/src/backup/restore.ts");
+  const works = (rows) => restoreWorks("/tmp/backup", { owner: "postgres", counts: rows });
+  process.exit((await works([{ table: "app.person", rows: "1" }])) ? 1 : 0);
+' || fail "the restore test accepts other rows"
+ok "the restore test refuses other rows"
+
+# The alarms
+compose stop --timeout 5 storage
+until_ok "a storage that is away raises the alarm" 30 silent backup
+compose stop --timeout 5 bumi-worker
+until_ok "a stopped worker raises the alarm" 30 silent reminders
+heard site || fail "a stopped worker took the site down"
+compose stop --timeout 5 database
+until_ok "without the database the server says so" 30 gives /api/health 503
+until_ok "and that raises the alarm" 30 silent site
+gives / 200 || fail "the page needs the database"
+
+no_secrets
+ok "no password stands in a log"
+echo "deploy/test: passed"

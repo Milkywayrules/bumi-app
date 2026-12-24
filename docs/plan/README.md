@@ -72,7 +72,7 @@ packages/contract   schemas, error codes, limits, date engine, templates, brand.
 packages/messages   every sentence, in both languages, and format.ts
 packages/ui         components with their stories
 packages/cli        the command line tool
-deploy           one Dockerfile, a compose file for local work and tests
+deploy           one Dockerfile, a compose file for every environment, and a test of it all
 ```
 
 `packages/contract` imports nothing from the others, and `apps/web` never imports from `apps/server`. `scripts/check-layout.mjs` checks this and says what each part may import.

@@ -17,7 +17,7 @@ test("complete settings are read", () => {
 });
 
 test("a mistake names every setting and shows no value", () => {
-  const bad = { APP_ENV: "prod-secret", PUBLIC_URL: "", DATABASE_WEB_URL: "mysql://root:hunter2@db" };
+  const bad = { APP_ENV: "prod-secret", PUBLIC_URL: " ", DATABASE_WEB_URL: "mysql://root:hunter2@db" };
   expect(() => readSettings("server", bad)).toThrow(
     /^These settings are missing or wrong: APP_ENV, DATABASE_WEB_URL, PUBLIC_URL$/,
   );
@@ -40,4 +40,22 @@ test.each([
   "postgres://app_web:secret@db/app?user=postgres",
 ])("the server refuses another login: %s", (url) => {
   expect(() => readSettings("server", { ...good, DATABASE_WEB_URL: url })).toThrow(/: DATABASE_WEB_URL$/);
+});
+
+test("the backup needs a whole key and a storage behind HTTPS", () => {
+  const ops = {
+    ...good,
+    DATABASE_BACKUP_URL: "postgres://app_backup:secret@db/app",
+    BACKUP_KEY: "a1".repeat(32),
+    BACKUP_S3_ENDPOINT: "https://storage.example.com/",
+    BACKUP_S3_BUCKET: "test-backups",
+    BACKUP_S3_ACCESS_KEY_ID: "id",
+    BACKUP_S3_SECRET_ACCESS_KEY: "secret",
+  };
+  expect(readSettings("ops", ops).BACKUP_S3_ENDPOINT).toBe("https://storage.example.com");
+  const wrong = { ...ops, BACKUP_KEY: "a1", BACKUP_S3_BUCKET: "a/b" };
+  expect(() => readSettings("ops", wrong)).toThrow(/: BACKUP_KEY, BACKUP_S3_BUCKET$/);
+  expect(() => readSettings("ops", { ...ops, BACKUP_S3_ENDPOINT: "http://storage" })).toThrow(
+    /: BACKUP_S3_ENDPOINT$/,
+  );
 });

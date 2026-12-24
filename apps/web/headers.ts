@@ -1,6 +1,6 @@
 /**
  * What the browser may do with our page. docs/plan/security.md, Browser.
- * The tests use these headers, and the image of the web app sends the same ones.
+ * The browser tests use these headers. deploy/Dockerfile writes them into the image of the web app.
  */
 export const headers = {
   "Content-Security-Policy": [
@@ -17,6 +17,7 @@ export const headers = {
     "frame-ancestors 'none'",
     "require-trusted-types-for 'script'",
   ].join("; "),
+  "Strict-Transport-Security": "max-age=31536000",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
 } as const;

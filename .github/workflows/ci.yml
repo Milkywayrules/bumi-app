@@ -1,4 +1,4 @@
-# The job must keep the name `ci`: it is a required status check.
+# The last job must keep the name `ci`: it is a required status check.
 name: ci
 
 on:
@@ -14,8 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    name: ci
+  code:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,3 +42,29 @@ jobs:
           pnpm --filter @app/web exec playwright install chromium-headless-shell
       - name: Check the code
         run: bash scripts/check-code.sh
+
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Node
+        run: bash scripts/install-tools.sh
+      - name: Build the images and try them together
+        run: bash deploy/test.sh
+
+  ci:
+    name: ci
+    needs: [code, setup]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Both must have passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success" ]

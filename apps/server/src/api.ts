@@ -16,7 +16,7 @@ await start("server", async () => {
   const server = serve({ fetch: app.fetch, port: settings.PORT }, () =>
     log("server started", { version: settings.APP_VERSION, env: settings.APP_ENV }),
   );
-  const stopWatching = repeat("site", 5 * 60_000, async () => {
+  const stopWatching = repeat("site", settings.SIGN_EVERY_SECONDS * 1000, async () => {
     if (await siteOpens(settings.PUBLIC_URL)) await signOfLife(settings, "site");
   });
   return async () => {

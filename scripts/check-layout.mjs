@@ -1,5 +1,5 @@
-// Three rules of docs/plan that no linter knows: which part may import which, that the
-// product name stands in one file only, and that no SQL is put together from text.
+// Rules of docs/plan that no linter knows: which part may import which, that the product name
+// stands in one file only, that no SQL is put together from text, and that every test runs.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
@@ -13,6 +13,8 @@ const allowed = {
   "apps/server": ["packages/contract", "packages/messages"],
   "apps/web": ["packages/contract", "packages/messages", "packages/ui"],
 };
+// The folders of vitest.config.ts. The other parts are tested in a browser, as `*.spec.ts`.
+const withTests = ["packages/contract", "packages/messages", "packages/cli", "apps/server"];
 const nameFile = "packages/contract/src/brand.ts";
 const partOf = (path) => /^(apps|packages)\/[^/]+/.exec(path)?.[0];
 
@@ -67,6 +69,9 @@ export function problems(files, name) {
     if (!(part in allowed)) {
       found.push(`${path}: ${part} is a new part. Say in scripts/check-layout.mjs what it may import`);
       continue;
+    }
+    if (/\.test\.[^/]+$/.test(path) && !withTests.includes(part)) {
+      found.push(`${path} never runs. Test it in a browser as *.spec.ts, or add ${part} to vitest.config.ts`);
     }
     if (path !== nameFile) {
       if (holds(path, name)) found.push(`${path} has the product name in its own name`);

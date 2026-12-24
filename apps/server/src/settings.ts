@@ -20,6 +20,8 @@ const everyPart = z.object({
   // One key for each environment. Without it nobody hears an alarm.
   HEALTHCHECKS_PING_KEY: z.string().min(1).optional(),
   HEALTHCHECKS_URL: z.url({ protocol: /^https?$/ }).default("https://hc-ping.com"),
+  // The times in docs/plan/hosting.md fit the default. A test cannot wait that long.
+  SIGN_EVERY_SECONDS: z.coerce.number().int().min(1).max(300).default(300),
 });
 
 const parts = {
@@ -36,6 +38,14 @@ const parts = {
     DATABASE_AUTH_URL: databaseUrlOf("app_auth"),
     DATABASE_BACKUP_URL: databaseUrlOf("app_backup"),
   }),
+  ops: everyPart.extend({
+    DATABASE_BACKUP_URL: databaseUrlOf("app_backup"),
+    BACKUP_KEY: z.string().regex(/^[0-9a-f]{64}$/i),
+    BACKUP_S3_ENDPOINT: z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, "")),
+    BACKUP_S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/),
+    BACKUP_S3_ACCESS_KEY_ID: z.string().min(1),
+    BACKUP_S3_SECRET_ACCESS_KEY: z.string().min(1),
+  }),
 };
 
 type Part = keyof typeof parts;
@@ -43,14 +53,16 @@ export type Settings<P extends Part> = z.output<(typeof parts)[P]>;
 
 /** Reads the settings of one part. A mistake names the settings and never shows a value. */
 export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): Settings<P> {
-  // An empty setting is a forgotten one.
-  const filled = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ""));
+  // An empty setting is a forgotten one, also when only spaces were pasted.
+  const filled = Object.fromEntries(Object.entries(env).filter(([, value]) => value?.trim()));
   const result = parts[part].safeParse(filled);
   const wrong = new Set(result.error?.issues.map((issue) => String(issue.path[0])));
   if (result.data && result.data.APP_ENV !== "local") {
     if (!result.data.PUBLIC_URL.startsWith("https:")) wrong.add("PUBLIC_URL");
     if (!result.data.HEALTHCHECKS_URL.startsWith("https:")) wrong.add("HEALTHCHECKS_URL");
     if (!result.data.HEALTHCHECKS_PING_KEY) wrong.add("HEALTHCHECKS_PING_KEY");
+    const storage = (result.data as Partial<Settings<"ops">>).BACKUP_S3_ENDPOINT;
+    if (storage && !storage.startsWith("https:")) wrong.add("BACKUP_S3_ENDPOINT");
   }
   if (!result.data || wrong.size > 0) {
     throw new StartError(`These settings are missing or wrong: ${[...wrong].toSorted().join(", ")}`);

@@ -1,0 +1,78 @@
+import { createWriteStream, openAsBlob } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { AwsV4Signer } from "aws4fetch";
+import type { Settings } from "../settings.ts";
+
+/** Every hour one, and once a week one that was restored in a test. */
+export type Kind = "hourly" | "weekly";
+
+export class StorageError extends Error {
+  override name = "StorageError";
+  readonly code: string;
+  constructor(status: number) {
+    super("The storage refused");
+    this.code = String(status);
+  }
+}
+
+/** The bucket for backups. It speaks S3, so any provider works. */
+export function openStorage(settings: Settings<"ops">) {
+  const bucket = `${settings.BACKUP_S3_ENDPOINT}/${settings.BACKUP_S3_BUCKET}`;
+
+  async function ask(method: "GET" | "PUT", url: string, body?: Blob): Promise<Response> {
+    const signed = await new AwsV4Signer({
+      method,
+      url,
+      service: "s3",
+      headers: { "X-Amz-Content-Sha256": "UNSIGNED-PAYLOAD" }, // the seal of the file proves its content
+      accessKeyId: settings.BACKUP_S3_ACCESS_KEY_ID,
+      secretAccessKey: settings.BACKUP_S3_SECRET_ACCESS_KEY,
+    }).sign();
+    const answer = await fetch(signed.url, {
+      method,
+      headers: signed.headers,
+      ...(body && { body }),
+      redirect: "error",
+      signal: AbortSignal.timeout(15 * 60_000),
+    });
+    if (!answer.ok) {
+      await answer.body?.cancel();
+      throw new StorageError(answer.status);
+    }
+    return answer;
+  }
+
+  return {
+    async put(key: string, file: string): Promise<void> {
+      const answer = await ask("PUT", `${bucket}/${key}`, await openAsBlob(file));
+      await answer.body?.cancel();
+    },
+    async get(key: string, file: string): Promise<void> {
+      const answer = await ask("GET", `${bucket}/${key}`);
+      await pipeline(Readable.from(answer.body ?? []), createWriteStream(file, { mode: 0o600 }));
+    },
+    /** The time of the newest copy that is younger than this. */
+    async newest(kind: Kind, since: Date): Promise<Date | undefined> {
+      const query = new URLSearchParams({
+        "list-type": "2",
+        prefix: `${kind}/`,
+        "start-after": keyOf(kind, since),
+      });
+      const text = await (await ask("GET", `${bucket}?${query}`)).text();
+      const times = Array.from(text.matchAll(/<Key>([^<]+)<\/Key>/g), ([, key]) => timeOf(key!));
+      return times.filter((time) => time !== undefined).toSorted((a, b) => b.getTime() - a.getTime())[0];
+    },
+  };
+}
+export type Storage = ReturnType<typeof openStorage>;
+
+/** The name of a copy is its time, such as `2027-01-20T080000Z`, so the names sort by age. */
+export const nameOf = (time: Date): string => time.toISOString().replace(/:|\.\d+/g, "");
+export const keyOf = (kind: Kind, time: Date): string => `${kind}/${nameOf(time)}`;
+
+export function timeOf(key: string): Date | undefined {
+  const found = /^(?:hourly|weekly)\/(\d{4}-\d\d-\d\dT\d\d)(\d\d)(\d\d)Z$/.exec(key);
+  const time = new Date(found ? `${found[1]}:${found[2]}:${found[3]}Z` : Number.NaN);
+  return Number.isNaN(time.getTime()) ? undefined : time;
+}

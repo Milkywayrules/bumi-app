@@ -1,0 +1,90 @@
+# One environment. deploy/README.md says how to start it and what each setting is.
+# The names of the parts are long because they share the network of the database with other apps.
+name: ${STACK_NAME:-bumi-local}
+
+x-part: &part
+  pull_policy: ${PULL_POLICY:-always}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 200
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-every-part: &every-part
+  APP_ENV: ${APP_ENV:?}
+  PUBLIC_URL: ${PUBLIC_URL:?}
+  HEALTHCHECKS_PING_KEY: ${HEALTHCHECKS_PING_KEY:?}
+
+services:
+  bumi-web:
+    <<: *part
+    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/web:${IMAGE_TAG:-staging}
+    environment:
+      SERVER_ADDRESS: bumi-server:3000
+    mem_limit: ${WEB_MEMORY:?}
+    cpus: ${WEB_CPUS:?}
+    expose: ["8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+
+  bumi-server:
+    <<: *part
+    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/server:${IMAGE_TAG:-staging}
+    environment:
+      <<: *every-part
+      DATABASE_WEB_URL: postgres://app_web:${SERVICE_PASSWORD_WEB:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+    mem_limit: ${SERVER_MEMORY:?}
+    cpus: ${SERVER_CPUS:?}
+    networks: [default, database]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+
+  # Makes the logins and updates the tables when it starts. The server is healthy only after that.
+  bumi-worker:
+    <<: *part
+    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/server:${IMAGE_TAG:-staging}
+    command: ["node", "src/worker.ts"]
+    environment:
+      <<: *every-part
+      DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL:?}
+      DATABASE_WORKER_URL: postgres://app_worker:${SERVICE_PASSWORD_WORKER:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+      DATABASE_WEB_URL: postgres://app_web:${SERVICE_PASSWORD_WEB:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+      DATABASE_AI_URL: postgres://app_ai:${SERVICE_PASSWORD_AI:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+      DATABASE_AUTH_URL: postgres://app_auth:${SERVICE_PASSWORD_AUTH:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+      DATABASE_BACKUP_URL: postgres://app_backup:${SERVICE_PASSWORD_BACKUP:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+    mem_limit: ${WORKER_MEMORY:?}
+    cpus: ${WORKER_CPUS:?}
+    networks: [default, database]
+
+  bumi-ops:
+    <<: *part
+    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/ops:${IMAGE_TAG:-staging}
+    # It restores a copy of the whole database once a week, and that needs room on the disk.
+    read_only: false
+    environment:
+      <<: *every-part
+      DATABASE_BACKUP_URL: postgres://app_backup:${SERVICE_PASSWORD_BACKUP:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+      BACKUP_KEY: ${SERVICE_HEX_64_BACKUP:?}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:?}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:?}
+    mem_limit: ${OPS_MEMORY:?}
+    cpus: ${OPS_CPUS:?}
+    networks: [default, database]
+
+networks:
+  # The database already runs there. Coolify calls it `coolify`.
+  database:
+    external: true
+    name: ${DATABASE_NETWORK:-coolify}

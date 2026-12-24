@@ -23,9 +23,10 @@ await start("worker", async () => {
   });
 
   const pool = openPool(settings.DATABASE_WORKER_URL, "worker");
+  const signEvery = settings.SIGN_EVERY_SECONDS * 1000;
   let lastSign = -Infinity;
-  const stop = repeat("reminders", 30_000, async () => {
-    if (performance.now() - lastSign < 5 * 60_000) return;
+  const stop = repeat("reminders", Math.min(30_000, signEvery), async () => {
+    if (performance.now() - lastSign < signEvery) return;
     if (await messagesLeft(pool)) {
       await signOfLife(settings, "reminders");
       lastSign = performance.now();

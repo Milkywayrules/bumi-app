@@ -74,3 +74,9 @@ test("no SQL is put together from text", () => {
 test("a new part has to say what it may import", () => {
   assert.equal(look("packages/new/src/a.ts", ""), 1);
 });
+
+test("a test that nobody runs is refused", () => {
+  assert.equal(look("apps/web/src/a.test.ts", ""), 1);
+  assert.equal(look("apps/web/browser/a.spec.ts", ""), 0);
+  assert.equal(look("apps/server/test/a.test.ts", ""), 0);
+});

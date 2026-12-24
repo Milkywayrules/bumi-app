@@ -12,8 +12,8 @@ declare module "vitest" {
   }
 }
 
-/** The image of the real database. Change it together with deploy/. */
-export const image = "postgres:18-alpine";
+/** The same database as in deploy/compose.test.yaml. */
+const image = "postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5";
 
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8" }).trim();
 

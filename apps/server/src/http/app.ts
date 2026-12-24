@@ -32,6 +32,7 @@ export function createApp({ version, isReady }: Needs): OpenAPIHono<Env> {
     c.set("requestId", randomUUID());
     await next();
     c.header("X-Request-Id", c.get("requestId"));
+    c.header("Strict-Transport-Security", "max-age=31536000");
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
     c.header("Cache-Control", "no-store");

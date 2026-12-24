@@ -6,12 +6,14 @@
   "scripts": {
     "api": "node src/api.ts",
     "worker": "node src/worker.ts",
+    "ops": "node src/ops.ts",
     "openapi": "node src/http/openapi.ts"
   },
   "dependencies": {
     "@app/contract": "workspace:*",
     "@hono/node-server": "catalog:",
     "@hono/zod-openapi": "catalog:",
+    "aws4fetch": "catalog:",
     "hono": "catalog:",
     "pg": "catalog:",
     "zod": "catalog:"
