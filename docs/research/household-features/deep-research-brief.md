@@ -1,10 +1,10 @@
 # Household features and Indonesian due dates: research brief
 
-24 December 2026. Depth: standard, with a challenge pass. Sources: public, extended to news and essays. Searched in Indonesian and English. 
+24 December 2026. Depth: standard, with a challenge pass. Sources: public, extended to news and essays. Searched in Indonesian and English.
 
 ## Answer
 
-One recurring engine can carry bills, vehicles and appliances. It must keep the official date, the reminder date and the paid date apart, allow rules per biller and per province, and support two ways of repeating: from the due date, and from the day the work was done. The decisions that follow from this are in [product-proposal.md](product-proposal.md).
+One recurring engine can carry bills, vehicles and appliances. It must keep the official date, the reminder date and the paid date apart, allow rules per biller and per province, and support two ways of repeating: from the due date, and from the day the work was done. What we propose to build from this is in [product-proposal.md](product-proposal.md).
 
 ## Reasoning
 
@@ -13,7 +13,8 @@ One recurring engine can carry bills, vehicles and appliances. It must keep the 
 | Pattern | Example |
 | --- | --- |
 | Fixed day each month | Electricity on the 20th [S9], BPJS Kesehatan on the 10th [S10] |
-| Biller cycle | IndiHome on the 20th or the 10th, by cycle [S14] |
+| Biller cycle | IndiHome on the 20th or the 10th, by cycle, and blocked a day later [S14] |
+| Two unpaid months lead to a cut | Bandung water [S12] |
 | Two-step deadline | BPJS: due on the 10th [S10], cover stops on the 1st of the next month [S11] |
 | Yearly anniversary | Vehicle tax, 12 months counted from registration [S1] [S2] |
 | Due before the period ends | West Kalimantan: one day before [S3] |
@@ -36,12 +37,16 @@ Dates are shown as local dates, never as moments in time.
 | Case | Expected |
 | --- | --- |
 | Monthly on the 31st, starting 31 January 2027 | 28 February, 31 March, 30 April |
+| Monthly on the 31st, in February 2028 | 29 February |
+| Yearly on 29 February, starting 2028 | 28 February 2029, 29 February 2032 |
+| West Kalimantan vehicle tax, period ends 14 May 2027 | Due 13 May 2027 |
+| West Java vehicle tax due Sunday 16 May 2027 | Can be paid Monday 17 May, reminder still comes before the weekend |
 | Vehicle tax due 14 May 2027, paid 20 April 2027 | Next date 14 May 2028 |
 | Vehicle tax due 14 May 2027, paid 3 August 2027 | Next date 14 May 2028, and the user is asked to check it |
-| AC cleaned 10 days late, every 3 months | Next date counts from the cleaning day |
+| AC every 3 months, due 1 June 2027, cleaned 11 June | Next date 11 September 2027 |
 | Property tax moved from 30 September to 31 October for one year | The next year returns to 30 September |
 | Electricity unpaid for two months | Two open bills, each with its own amount |
-| BPJS due on Sunday the 10th | Reminder on the last working day before |
+| BPJS due Sunday 10 January 2027 | An extra reminder on Friday 8 January, besides the usual ones |
 | Same reminder job run twice | One message |
 | Server down for two days | One catch-up summary |
 | Household in Jayapura, summary at 07:00 | Sent at 07:00 WIT |
@@ -49,7 +54,7 @@ Dates are shown as local dates, never as moments in time.
 
 ### People
 
-Household tools often leave one person as the keeper of context, and the tools add upkeep [S22]. People get defensive when an app tells them they are unequal partners [S23]. In 1,000 urban Indonesian households, 34.9% of women and 18.4% of men often or very often felt overwhelmed by household duties [S24]. Safety guidance warns that notifications can alert an abusive partner [S25]. Two password managers show workable exits: 30 days to take personal items along [S36], and no account deletion for an only owner [S37].
+Household tools often leave one person as the keeper of context, and the tools add upkeep [S22]. People get defensive when an app tells them they are unequal partners [S23]. In 1,000 urban Indonesian households, 34.9% of women and 18.4% of men often or very often felt overwhelmed by household duties, and 71.7% of women and 60.8% of men said they manage most daily spending decisions [S24]. Safety guidance warns that notifications can alert an abusive partner [S25]. Two password managers show workable exits: 30 days to take personal items along [S36], and no account deletion for an only owner [S37].
 
 ### Demand
 
@@ -57,11 +62,15 @@ Two Samsat surveys put forgetting first among reasons for late vehicle tax: 39.8
 
 ### Channels
 
-WhatsApp reaches 92.7% and Telegram 52.0% of internet users aged 16 and over [S34]. In November 2025 the government named Telegram, WhatsApp and Discord as apps it could block [S35]. Email and in-app reminders must therefore work alone.
+WhatsApp reaches 92.7% and Telegram 52.0% of internet users aged 16 and over [S34]. In November 2025 the government named Telegram, WhatsApp and Discord as apps it could block [S35]. Each channel must therefore work alone. In an Australian trial with 24,053 credit card customers, texts at least a week ahead raised repayments by 28%, and email had no significant effect [S21].
+
+### Tours
+
+People who read a tutorial succeeded in 91% of tasks, and people who skipped it in 94%, which is no real difference [S27]. A vendor reports 74% finishing a tour of four steps and 16% finishing seven or more [S28].
 
 ## Confidence
 
-**Overall headline: 66/100**, the plain average. Scores are structured estimates, not statistics. Equal weights, with coverage at 1.2.
+**Overall headline: 66/100**, the plain average. Scores are structured estimates, not statistics. Equal weights, with coverage at 1.2. The rules for SIM, IndiHome, PBB, IPL and service intervals rest on one source each and are not scored.
 
 | Code | Axis | What it measures |
 | --- | --- | --- |
@@ -83,7 +92,7 @@ WhatsApp reaches 92.7% and Telegram 52.0% of internet users aged 16 and over [S3
 | One named person per task works better than reminding everyone [S22] [S23] | 65 | 30 | 35 | 35 | 75 | 48 | EC |
 | Short, optional tours are the safer design [S27] [S28] | 65 | 50 | 65 | 45 | 82 | 61 | CO |
 | PP 33/2026 applies from 16 January 2027 [S29] [S30] | 75 | 75 | 95 | 85 | 80 | 82 | SQ |
-| Its household exemption does not cover hosting other families [S30] | 60 | 30 | 45 | 45 | 65 | 49 (shown as 60, legal floor) | EC |
+| Its household exemption does not cover hosting other families [S30] | 60 | 30 | 45 | 45 | 65 | 49 | EC |
 | Forgetting is a leading reason for late vehicle tax [S31] [S32] [S33] | 50 | 50 | 80 | 35 | 65 | 55 | CO |
 
 Pages were read through a tool that extracts and summarises text, some from stored copies. Nothing here is legal or financial advice.

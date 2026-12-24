@@ -13,7 +13,7 @@ The owner's brief and the answers that followed. "Default" marks a recommendatio
 | For whom | Households in Indonesia, in Indonesian and English, with wording as human as possible | owner |
 | First household | The owner's own. Public sign-up opens once it works well there | default |
 | Members | Several people per household, each with a login. A person can join several households | default |
-| Roles | Owner and member. Everyone sees everything, except [items marked "only me"](2026-12-24-private-items.md). Only the owner manages people or deletes the household | default |
+| Roles | Owner and member. Everyone sees everything. Only the owner manages people or deletes the household. Narrowed later by [private items](2026-12-24-private-items.md) | default |
 | Money | We record costs, dates and proof of payment. We never move money | default |
 | Reminders | In the app, by email, by browser notification and by Telegram. No WhatsApp | owner |
 | Sign-in | A one-time code by email. Google later | owner |

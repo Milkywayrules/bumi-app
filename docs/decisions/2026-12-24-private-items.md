@@ -3,13 +3,15 @@
 - Status: accepted
 - Decided by: captain
 
-New items are visible to everyone in the household. Any member can mark an item as "Hanya saya" (only me). Then:
+New items are visible to everyone in the household. Any member can add an item as "Hanya saya" (only me). Then:
 
 - nobody else can open it, and that includes the owner of the household
 - other people never learn that it exists, not from totals, search, reminders, the history or an export
-- an AI connection sees it only when its own person made that connection and allowed private items
-- a shared item can become private only if its person added it and nobody else has recorded anything on it. Otherwise Bumi offers a private copy, so nobody can hide the family car
-- it goes with its person when they leave the household
+- it has no backup person, and reminders outside the app only say that a private item is due
+- an AI connection sees it only when its own person made that connection and allowed private items, and it can never change who sees an item
+- it goes with its person when they leave or when the household is deleted
+
+A shared item stays shared, because others may already have seen it. Its person can make a private copy instead. Only its person can share a private item, and Bumi asks whether earlier history goes along.
 
 Whoever runs the server can still reach the data. Bumi says so instead of promising more.
 
@@ -18,7 +20,7 @@ This narrows one default in the [founding decisions](2026-12-24-founding-decisio
 ## Why
 
 - A household holds things that are not for everyone: a personal loan, savings, a surprise.
-- Full visibility can be used to control a partner. The sources are in the [research brief](../research/household-features/deep-research-brief.md#people).
+- Safety guidance warns that notifications can alert an abusive partner. We think full visibility carries a similar risk. The source is in the [research brief](../research/household-features/deep-research-brief.md#people).
 - Access rules are cheap to add before there is data, and risky to change afterwards.
 
 ## What we rejected
