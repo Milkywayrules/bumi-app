@@ -47,3 +47,23 @@ export const Events: Story = {
     </div>
   ),
 };
+/** The largest faces and all the extras under every roof, because each of them has to fit. */
+export const Mixed: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-3">
+      {(["love", "cool"] as const).flatMap((face) =>
+        logoRoofNames.map((roof, index) => (
+          <Logo
+            key={face + roof}
+            look={{ ...officialLogo, face, roof }}
+            extra={logoExtraNames[(index + (face === "cool" ? 3 : 0)) % logoExtraNames.length]}
+            className="size-24"
+          />
+        )),
+      )}
+      {logoExtraNames.map((extra) => (
+        <Logo key={extra} look={{ ...officialLogo, style: "3d" }} extra={extra} className="size-24" />
+      ))}
+    </div>
+  ),
+};

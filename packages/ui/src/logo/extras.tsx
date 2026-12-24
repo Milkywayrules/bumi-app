@@ -16,14 +16,14 @@ const Burst = ({ x, y, size, color }: { x: number; y: number; size: number; colo
   </g>
 );
 
-// Only in the days around an event, and only for a person who picks it.
+// For the days around an event, and only for a person who picks one.
 export const extras = {
   // Lebaran
   ketupat: (
     <>
       <Line d="M170 0v36M170 76v14M163 75l-5 12M177 75l5 12" color="#9adf5b" width={4.5} />
       <g transform="translate(170 52) rotate(45)">
-        <rect x={-17} y={-17} width={34} height={34} rx={5} fill="#9adf5b" />
+        <rect x={-17} y={-17} width={34} height={34} rx={5} fill="#9adf5b" stroke="#3f8f2f" strokeWidth={3} />
         <path d="M-17-6h34M-17 6h34M-6-17v34M6-17v34" stroke="#3f8f2f" strokeWidth={4} />
       </g>
     </>
@@ -33,6 +33,8 @@ export const extras = {
     <g transform="translate(32 50) scale(.75)">
       <Area d="M168 176h8v20h-8Z" color="#7a4a21" width={2} />
       <Area d="M172 116l18 28h-36ZM172 136l22 34h-44Z" color="#2fa35a" width={7} />
+      {/* A dark edge, because the end of a yellow roof is right behind it. */}
+      <Area d="M172 98l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z" color="#14532d" width={9} />
       <Area d="M172 98l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1Z" color="#ffd34d" width={2} />
       <Oval x={164} y={146} rx={4} ry={4} color="#ff5d6c" />
       <Oval x={181} y={158} rx={4} ry={4} color="#ffffff" />

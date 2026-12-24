@@ -10,7 +10,7 @@ const light = (color: string) => {
 };
 
 for (const [name, { top, bottom, roof }] of Object.entries(logoColors)) {
-  test(`the roof can be seen on ${name}`, () => {
+  test(`the flat roof can be seen on ${name}`, () => {
     for (const back of [top, bottom]) {
       expect((light(roof) + 0.05) / (light(back) + 0.05)).toBeGreaterThanOrEqual(3);
     }

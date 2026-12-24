@@ -1,4 +1,4 @@
-/** Its own colors, the same in light and dark. Roofs keep 3 to 1 on the background, see browser/logo.spec.ts. */
+/** Its own colors, the same in light and dark. Flat roofs keep 3 to 1 on the background, see browser/logo.spec.ts. */
 export const logoColors = {
   forest: { top: "#008773", bottom: "#00574d", roof: "#ffd34d", picture: "yellow" },
   sky: { top: "#0b6fe0", bottom: "#0a3fa8", roof: "#ffd34d", picture: "yellow" },

@@ -68,20 +68,20 @@ export const faces = {
   ),
   love: (
     <>
-      <Area d={`M77 136${heart}M123 136${heart}`} color="#e8245f" />
-      <Cheeks y={148} />
-      <Smile y={146} half={11} />
+      <Area d={`M77 141${heart}M123 141${heart}`} color="#e8245f" />
+      <Cheeks y={151} />
+      <Smile y={149} half={11} />
     </>
   ),
   cool: (
     <>
       <Area
-        d="M62 116h32v9a14 14 0 0 1-28 2ZM106 116h32l-4 11a14 14 0 0 1-28-2ZM92 116h16"
+        d="M62 119h32v9a14 14 0 0 1-28 2ZM106 119h32l-4 11a14 14 0 0 1-28-2ZM92 119h16"
         color={ink}
         width={5}
       />
-      <Line d="M68 119h8M112 119h8" color="#ffffff" width={3} />
-      <Line d="M90 146q12 9 20-3" color={ink} width={6.5} />
+      <Line d="M68 122h8M112 122h8" color="#ffffff" width={3} />
+      <Line d="M90 149q12 9 20-3" color={ink} width={6.5} />
     </>
   ),
   cheeky: (
