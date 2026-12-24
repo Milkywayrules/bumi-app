@@ -1,6 +1,15 @@
 import { z } from "zod";
+import { StartError } from "./process.ts";
 
 const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
+// Each door has its own login. With the administrator here, every wall would be gone without a word.
+const databaseUrlOf = (login: string) =>
+  databaseUrl.refine((text) => {
+    const { username, password, searchParams } = new URL(text);
+    return (
+      username === login && password !== "" && !searchParams.has("user") && !searchParams.has("password")
+    );
+  });
 
 const everyPart = z.object({
   // `local` is a computer of the crew or a test, never a deployment.
@@ -15,16 +24,16 @@ const everyPart = z.object({
 const parts = {
   server: everyPart.extend({
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    DATABASE_WEB_URL: databaseUrl,
+    DATABASE_WEB_URL: databaseUrlOf("app_web"),
   }),
   worker: everyPart.extend({
     DATABASE_ADMIN_URL: databaseUrl,
-    DATABASE_WORKER_URL: databaseUrl,
+    DATABASE_WORKER_URL: databaseUrlOf("app_worker"),
     // The worker gives each login its password, so it knows all of them.
-    DATABASE_WEB_URL: databaseUrl,
-    DATABASE_AI_URL: databaseUrl,
-    DATABASE_AUTH_URL: databaseUrl,
-    DATABASE_BACKUP_URL: databaseUrl,
+    DATABASE_WEB_URL: databaseUrlOf("app_web"),
+    DATABASE_AI_URL: databaseUrlOf("app_ai"),
+    DATABASE_AUTH_URL: databaseUrlOf("app_auth"),
+    DATABASE_BACKUP_URL: databaseUrlOf("app_backup"),
   }),
 };
 
@@ -39,12 +48,11 @@ export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): S
   const wrong = new Set(result.error?.issues.map((issue) => String(issue.path[0])));
   if (result.data && result.data.APP_ENV !== "local") {
     if (!result.data.PUBLIC_URL.startsWith("https:")) wrong.add("PUBLIC_URL");
+    if (!result.data.HEALTHCHECKS_URL.startsWith("https:")) wrong.add("HEALTHCHECKS_URL");
     if (!result.data.HEALTHCHECKS_PING_KEY) wrong.add("HEALTHCHECKS_PING_KEY");
   }
   if (!result.data || wrong.size > 0) {
-    throw new SettingsError(`These settings are missing or wrong: ${[...wrong].toSorted().join(", ")}`);
+    throw new StartError(`These settings are missing or wrong: ${[...wrong].toSorted().join(", ")}`);
   }
   return result.data as Settings<P>;
 }
-
-export class SettingsError extends Error {}

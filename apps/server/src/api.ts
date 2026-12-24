@@ -20,7 +20,8 @@ await start("server", async () => {
     if (await siteOpens(settings.PUBLIC_URL)) await signOfLife(settings, "site");
   });
   return async () => {
-    await stopWatching();
+    // Not waiting for the site check, because the server is killed after a few seconds.
+    void stopWatching();
     await new Promise((resolve) => server.close(resolve));
     await web.end();
   };

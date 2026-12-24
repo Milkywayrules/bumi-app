@@ -1,5 +1,5 @@
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
-import type pg from "pg";
+import type { ClientBase } from "pg";
 
 /** What each login is for is explained in docs/plan/security.md, Two walls. */
 const attributes = {
@@ -13,20 +13,36 @@ const attributes = {
 type Login = keyof typeof attributes;
 export type LoginUrls = Record<Login, string>;
 
-/** Makes the logins and gives each the password from its URL. Can run at every start. */
-export async function prepareRoles(db: pg.ClientBase, urls: LoginUrls): Promise<void> {
-  // Owns the few functions that look past a wall. Nobody signs in with it.
-  await prepareRole(db, "app_definer", "nologin bypassrls", null);
-  for (const [name, does] of Object.entries(attributes)) {
-    const { username, password } = new URL(urls[name as Login]);
-    if (decodeURIComponent(username) !== name || !password) {
-      throw new Error(`The database URL for ${name} needs the user ${name} and a password`);
+/**
+ * Makes the logins, gives each the password from its URL, and closes what PostgreSQL
+ * leaves open for everybody. Can run at every start.
+ */
+export async function prepareRoles(db: ClientBase, urls: LoginUrls): Promise<void> {
+  await db.query("begin");
+  try {
+    // Logins belong to the whole server, so another database could be changing them right now.
+    await db.query("lock table pg_catalog.pg_authid in share row exclusive mode");
+    // Owns the few functions that look past a wall. Nobody signs in with it.
+    await prepareRole(db, "app_definer", "nologin bypassrls", null);
+    for (const [name, does] of Object.entries(attributes)) {
+      await prepareRole(db, name, does, decodeURIComponent(new URL(urls[name as Login]).password));
     }
-    await prepareRole(db, name, does, decodeURIComponent(password));
+    // Without this, any login could make temporary tables, or large objects that stop the backup.
+    await db.query(`
+      do $$ begin
+        execute format('revoke all on database %I from public', current_database());
+        execute format('grant connect on database %I to app_web, app_ai, app_auth, app_worker, app_backup', current_database());
+      end $$;
+      revoke execute on function lo_create(oid), lo_creat(integer), lo_from_bytea(oid, bytea) from public;
+    `);
+    await db.query("commit");
+  } catch (error) {
+    await db.query("rollback");
+    throw error;
   }
 }
 
-async function prepareRole(db: pg.ClientBase, name: string, does: string, password: string | null) {
+async function prepareRole(db: ClientBase, name: string, does: string, password: string | null) {
   const { rowCount } = await db.query("select from pg_roles where rolname = $1", [name]);
   const verb = rowCount ? "alter" : "create";
   // PostgreSQL takes no parameters here, so its own format() does the quoting.

@@ -6,6 +6,7 @@ import { createApp } from "../src/http/app.ts";
 import { openapiFile, openapiText } from "../src/http/openapi.ts";
 import { readyCheck } from "../src/ready.ts";
 import { newDatabase } from "./database.ts";
+import { query } from "./postgres.ts";
 
 const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
@@ -32,6 +33,9 @@ const healthWith = async (url: string) => {
 test("health asks a real database, and needs the tables of this version", async () => {
   expect(await healthWith((await newDatabase()).urls.app_web)).toBe(200);
   expect(await healthWith((await newDatabase("empty")).urls.app_web)).toBe(503);
+  const gap = await newDatabase();
+  await query(gap.adminUrl, "update migration.done set name = '9999_later' where name = '0001_first'");
+  expect(await healthWith(gap.urls.app_web)).toBe(503);
   expect(await healthWith("postgres://app_web:x@127.0.0.1:1/app")).toBe(503);
 });
 

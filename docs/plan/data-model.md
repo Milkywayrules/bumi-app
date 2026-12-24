@@ -54,7 +54,7 @@ So the wall between households also protects private things. Totals, history, do
 
 ## Dates
 
-Within one rule, every date is computed from the anchor, never from the date before: `anchor + n × interval`, cut to the last day of a short month. So the 31st becomes 28 February and then 31 March. The language does this with `Temporal.PlainDate`, which Node 26 has built in.
+Within one rule, every date is computed from the anchor, never from the date before: `anchor + n × interval`, cut to the last day of a short month. So the 31st becomes 28 February and then 31 March. The page uses the same code, and not every phone knows `Temporal` yet. So the engine counts in plain day numbers, and its tests compare it with `Temporal` in Node.
 
 | Mode | Next date | For |
 | --- | --- | --- |
@@ -74,12 +74,12 @@ What "done" does to the schedule, in the same transaction:
 | `from_document` | The new date from the paper | + 1 | `seq` 0. Without the new date: an open one with `needs_date`, which reminds every week |
 | `estimated` | The day of purchase, and the gap worked out again from the last five, at least 1 day and at most 730 | + 1 | `seq` 1 |
 
-Skipping does the same, but counts `from_completion` from the date that was due and takes the first result after today. **Undo** depends on the mode:
+Skipping does the same, but counts `from_completion` from the date that was due and takes the first result after today. Skipping an `estimated` date counts from the day of the skip. It is not a purchase, so the gap stays. **Undo** depends on the mode:
 
 - `once` and `fixed`: the date opens again and the payment goes to the bin. Nothing else changed, so nothing else is touched.
 - The others: the next date becomes `replaced`, the schedule gets its old anchor, kilometres and gap back and a new rule version, and the date that opens again gets that version with `seq` 0.
 
-The planner never adds a date on or before the latest open or closed one of the same schedule.
+"Done" always gives the next date, even when the work was done early and that date is before the one just closed. Apart from that, the planner never adds a date on or before the latest open or closed one of the same schedule.
 
 
 - **Three dates, never mixed:** the official date (`due_on`), the day we remind, and the day it was done (`settled_on`).
@@ -124,7 +124,7 @@ stateDiagram-v2
   waiting --> cancelled: all done, or left the home
 ```
 
-1. **Plan.** For each open date, list its reminder days as real dates, from `moved_to`, else `due_on`, else `guess_on`, plus the end of a snooze, and with `then_weekly` every week after that. Take the days up to today that no `sent` message covered. Several missed days become one line. Because the real day is stored, a date that moves is reminded again.
+1. **Plan.** For each open date, list its reminder days as real dates, from `moved_to`, else the earlier of `due_on` and `guess_on`, plus the end of a snooze, and with `then_weekly` every week after that. Take the days up to today that no `sent` message covered. Several missed days become one line. Because the real day is stored, a date that moves is reminded again.
    - Leave out: things in the bin or archived, deleted schedules, homes that are closing, snoozed dates, people who muted the home.
    - First cancel summaries of earlier days that never left. So a server that was down for two days causes one message.
 2. **Take.** `for update skip locked` gives each message to one worker. The unique key (person, channel, day) stops a second one.

@@ -1,10 +1,10 @@
-import type pg from "pg";
-import { newestMigration } from "./db/migrate.ts";
+import type { Pool } from "pg";
+import { migrations } from "./db/migrate.ts";
 import { errorKind, log } from "./log.ts";
 
 /** Asks the database once a second at most, because everybody may call the health address. */
-export function readyCheck(pool: pg.Pool): () => Promise<boolean> {
-  const needed = newestMigration();
+export function readyCheck(pool: Pool): () => Promise<boolean> {
+  const needed = migrations().map(({ name }) => name);
   let last: { at: number; answer: Promise<boolean> } | undefined;
   return () => {
     if (!last || performance.now() - last.at > 1_000)
@@ -13,10 +13,11 @@ export function readyCheck(pool: pg.Pool): () => Promise<boolean> {
   };
 }
 
-async function ask(pool: pg.Pool, needed: string): Promise<boolean> {
+async function ask(pool: Pool, needed: string[]): Promise<boolean> {
   try {
-    const { rowCount } = await pool.query("select from migration.done where name = $1", [needed]);
-    return rowCount === 1;
+    // Every name, because migrations from two branches can arrive in another order.
+    const { rowCount } = await pool.query("select from migration.done where name = any($1)", [needed]);
+    return rowCount === needed.length;
   } catch (error) {
     log("database not ready", errorKind(error));
     return false;

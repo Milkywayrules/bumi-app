@@ -191,7 +191,7 @@ create table app.occurrence (
   check (due_on is not null or due_km is not null or needs_date),
   check ((status = 'done') = (settled_on is not null))
 );
-create index on app.occurrence (household_id, coalesce(moved_to, due_on, guess_on)) where status = 'open';
+create index on app.occurrence (household_id, coalesce(moved_to, least(due_on, guess_on))) where status = 'open';
 
 -- What happened: paid, filled up, serviced, read the odometer. The only home of money.
 create table app.entry (

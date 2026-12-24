@@ -55,6 +55,15 @@ test("no SQL is put together from text", () => {
   assert.equal(server("db.query<{ a: number }>(`select ${id}`);"), 1);
   assert.equal(server('db.query("select " + id);'), 1);
   assert.equal(server("sql.raw(id)"), 1);
+  assert.equal(server("db.query(`select\n  1 `\n + id);"), 1);
+  assert.equal(server("const s = `select ${id}`; db.query(s);"), 1);
+  assert.equal(server("db.query({ text: `select ${id}` });"), 1);
+  assert.equal(server('db.query(start + "select");'), 1);
+  assert.equal(server("db.query(/* x */ `${id}`);"), 1);
+  assert.equal(server("db.query?.(`${id}`);"), 1);
+  assert.equal(server("db.query<{ a: () => Map<string, number> }>(`${id}`);"), 1);
+  assert.equal(server("db.query<{ a: Map<string, number> }>(`costs $1 and $$`, [id]);"), 0);
+  assert.equal(server("db.execute(sql`select 1 where id = ${id}`);"), 0);
   assert.equal(look("apps/server/test/a.ts", "db.query(`create database ${name}`);"), 0);
 });
 

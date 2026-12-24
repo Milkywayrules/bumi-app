@@ -27,4 +27,16 @@ test("a deployment needs HTTPS and the alarm, a local computer does not", () => 
   const { HEALTHCHECKS_PING_KEY: _, ...rest } = { ...good, PUBLIC_URL: "http://example.com" };
   expect(() => readSettings("server", rest)).toThrow(/: HEALTHCHECKS_PING_KEY, PUBLIC_URL$/);
   expect(readSettings("server", { ...rest, APP_ENV: "local" }).APP_ENV).toBe("local");
+  expect(() => readSettings("server", { ...good, HEALTHCHECKS_URL: "http://example.com" })).toThrow(
+    /: HEALTHCHECKS_URL$/,
+  );
+});
+
+test.each([
+  "postgres://postgres:secret@db/app",
+  "postgres://app_worker:secret@db/app",
+  "postgres://app_web@db/app",
+  "postgres://app_web:secret@db/app?user=postgres",
+])("the server refuses another login: %s", (url) => {
+  expect(() => readSettings("server", { ...good, DATABASE_WEB_URL: url })).toThrow(/: DATABASE_WEB_URL$/);
 });

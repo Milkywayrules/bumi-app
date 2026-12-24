@@ -22,6 +22,35 @@ const holds = (text, name) =>
   text.includes(name.toUpperCase()) ||
   new RegExp(`(?<![a-z])${name.toLowerCase()}`).test(text);
 
+// The only SQL that comes from somewhere else: our own files, and what format() of PostgreSQL made.
+const knownSql = {
+  "apps/server/src/db/migrate.ts": ["sql"],
+  "apps/server/src/db/roles.ts": ["rows[0]!.statement"],
+};
+
+/** The lines where `.query(` or `.execute(` gets anything but one plain text, or `sql.raw` is used. */
+function builtSql(path, text) {
+  const starts = [];
+  for (const call of text.matchAll(/\.(?:query|execute)\b/g)) {
+    let at = call.index + call[0].length;
+    if (text.startsWith("?.", at)) at += 2;
+    if (text[at] === "<") {
+      let depth = 0;
+      do {
+        const arrow = text[at] === ">" && text[at - 1] === "=";
+        if (!arrow) depth += { "<": 1, ">": -1 }[text[at]] ?? 0;
+      } while (++at < text.length && depth > 0);
+    }
+    if (text[at] !== "(") continue; // not a call
+    const rest = text.slice(at + 1);
+    const plain = /^\s*(?:"[^"\n]*"|'[^'\n]*'|sql`[^`]*`|`(?:[^`$]|\$(?!\{))*`)?\s*[,)]/.test(rest);
+    const known = knownSql[path]?.some((name) => rest.startsWith(`${name})`));
+    if (!plain && !known) starts.push(call.index);
+  }
+  for (const raw of text.matchAll(/\bsql\s*\.\s*raw\b/g)) starts.push(raw.index);
+  return starts.map((start) => text.slice(0, start).split("\n").length);
+}
+
 /** @param {{ path: string, text: string }[]} files  @param {string} name */
 export function problems(files, name) {
   const byPackage = new Map();
@@ -55,12 +84,10 @@ export function problems(files, name) {
       }
     }
     if (!/\.(m|c)?[jt]sx?$|\.css$/.test(path)) continue;
-    for (const { index } of text.matchAll(
-      /\.(?:query|execute)(?:<[^()]{0,200}>)?\(\s*(?:`[^`]*\$\{|(["'`])(?:(?!\1).)*\1\s*\+)|\bsql\.raw\(/g,
-    )) {
-      if (/(^|\/)tests?\//.test(path)) break; // a test makes and drops its own databases
-      const line = text.slice(0, index).split("\n").length;
-      found.push(`${path}:${line} puts SQL together from text. Use parameters`);
+    if (!/(^|\/)tests?\//.test(path)) {
+      for (const line of builtSql(path, text)) {
+        found.push(`${path}:${line} runs SQL that is not one plain text. Write it there and use parameters`);
+      }
     }
     // Also `import type`, `export … from`, `import("…")`, `import.meta.glob("…")`, and @import in CSS.
     for (const [, , quoted, bare] of text.matchAll(

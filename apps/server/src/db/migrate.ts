@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { Client } from "pg";
+import { StartError } from "../process.ts";
 import { type LoginUrls, prepareRoles } from "./roles.ts";
 
 const folder = new URL("./migrations/", import.meta.url);
@@ -14,9 +15,6 @@ export function migrations(): Migration[] {
     .map((file) => ({ name: file.replace(/\.sql$/, ""), sql: readFileSync(new URL(file, folder), "utf8") }));
 }
 
-/** The newest tables that this version of the code needs. */
-export const newestMigration = (): string => migrations().at(-1)!.name;
-
 /**
  * Brings the database up to date. Two workers that start together wait for each other,
  * each file runs in its own transaction, and a file that ran before must not have changed.
@@ -25,6 +23,8 @@ export async function migrate(adminUrl: string, urls: LoginUrls, files = migrati
   const db = new Client({ connectionString: adminUrl, application_name: "migrate" });
   await db.connect();
   try {
+    // Long enough for the other worker to finish, and then this one starts again.
+    await db.query("set lock_timeout = '60s'");
     await db.query("select pg_advisory_lock(hashtext('app migrations'))");
     await prepareRoles(db, urls);
     await db.query(`
@@ -43,7 +43,7 @@ export async function migrate(adminUrl: string, urls: LoginUrls, files = migrati
     for (const { name, sql } of files) {
       const hash = createHash("sha256").update(sql).digest("hex");
       if (done.has(name)) {
-        if (done.get(name) !== hash) throw new Error(`The migration ${name} changed after it ran`);
+        if (done.get(name) !== hash) throw new StartError(`The migration ${name} changed after it ran`);
         continue;
       }
       await db.query("begin");
@@ -53,7 +53,7 @@ export async function migrate(adminUrl: string, urls: LoginUrls, files = migrati
         await db.query("commit");
       } catch (error) {
         await db.query("rollback");
-        throw error;
+        throw new StartError(`The migration ${name} failed`, { cause: error });
       }
       added.push(name);
     }

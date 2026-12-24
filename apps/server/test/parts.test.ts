@@ -7,16 +7,18 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { openPool } from "../src/db/pool.ts";
 import { messagesLeft } from "../src/reminders.ts";
 import { repeat } from "../src/repeat.ts";
+import { siteOpens } from "../src/site.ts";
 import { newDatabase } from "./database.ts";
 
 // Plays the alarm service and the web page.
 const signs: string[] = [];
 let outside: Server;
 let outsideUrl: string;
+let apiAnswer = JSON.stringify({ status: "ok", version: "1" });
 beforeAll(async () => {
   outside = createServer((request, answer) => {
     if (request.method === "POST") signs.push(request.url!);
-    answer.end("ok");
+    answer.end(request.url === "/api/health" ? apiAnswer : "<html>app</html>");
   }).listen(0, "127.0.0.1");
   await once(outside, "listening");
   outsideUrl = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
@@ -73,6 +75,15 @@ test("a part without its settings ends at once and says which are missing", asyn
   const { child, output } = run("worker", { APP_ENV: "staging" });
   expect((await once(child, "exit"))[0]).toBe(1);
   expect(output()).toContain("missing or wrong: DATABASE_ADMIN_URL");
+});
+
+test("a page in the place of the API does not count as open", async () => {
+  expect(await siteOpens(outsideUrl)).toBe(true);
+  for (const wrong of ["<html>app</html>", JSON.stringify({ status: "not_ready", version: "1" })]) {
+    apiAnswer = wrong;
+    expect(await siteOpens(outsideUrl)).toBe(false);
+  }
+  expect(await siteOpens("http://127.0.0.1:1")).toBe(false);
 });
 
 test("a message that is stuck holds back the sign of life", async () => {

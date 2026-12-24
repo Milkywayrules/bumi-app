@@ -1,7 +1,7 @@
 import { Client } from "pg";
 import { expect, test } from "vitest";
 import { migrate, migrations } from "../src/db/migrate.ts";
-import { prepareRoles, scramVerifier } from "../src/db/roles.ts";
+import { scramVerifier } from "../src/db/roles.ts";
 import { newDatabase } from "./database.ts";
 
 const connect = async (url: string) => {
@@ -17,10 +17,34 @@ test("two workers that start together update the tables once, and a third start 
   expect(await migrate(adminUrl, urls)).toEqual([]);
 });
 
+test("two databases on one server can start at the same time", async () => {
+  const many = await Promise.all(Array.from({ length: 6 }, () => newDatabase("empty")));
+  const added = await Promise.all(many.map(({ adminUrl, urls }) => migrate(adminUrl, urls)));
+  expect(added.map((names) => names.length)).toEqual(many.map(() => migrations().length));
+});
+
+test("a login cannot make anything that is not in a migration", async () => {
+  const { adminUrl, urls } = await newDatabase("empty");
+  await migrate(adminUrl, urls);
+  const db = await connect(urls.app_ai);
+  for (const statement of [
+    "create temporary table x ()",
+    "create table public.x ()",
+    "create schema x",
+    "select lo_create(0)",
+  ]) {
+    await expect(db.query(statement), statement).rejects.toMatchObject({ code: "42501" });
+  }
+  await db.end();
+});
+
 test("a migration that fails leaves nothing behind", async () => {
   const { adminUrl, urls } = await newDatabase();
   const broken = [...migrations(), { name: "9999_broken", sql: "create table app.half (); select 1 / 0;" }];
-  await expect(migrate(adminUrl, urls, broken)).rejects.toThrow("division by zero");
+  await expect(migrate(adminUrl, urls, broken)).rejects.toMatchObject({
+    message: "The migration 9999_broken failed",
+    cause: { code: "22012" },
+  });
   const db = await connect(adminUrl);
   const { rows } = await db.query(
     "select to_regclass('app.half') as half, (select count(*)::int from migration.done) as done",
@@ -56,15 +80,6 @@ test("each login gets its own door, and only the backup can read past the walls"
     );
     await db.end();
   }
-});
-
-test("a login needs its own name and a password", async () => {
-  const { adminUrl, urls } = await newDatabase();
-  const db = await connect(adminUrl);
-  await expect(prepareRoles(db, { ...urls, app_ai: urls.app_web })).rejects.toThrow(
-    "app_ai needs the user app_ai",
-  );
-  await db.end();
 });
 
 test("the stored password is what PostgreSQL would store itself", async () => {
