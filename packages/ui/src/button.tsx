@@ -17,7 +17,7 @@ type Props = Omit<ComponentProps<typeof Base>, "className"> & {
   wide?: boolean;
 };
 
-/** At least 44 pixels high, so that a thumb hits it. */
+/** 48 pixels high, so that a thumb hits it. */
 export function Button({ look = "main", icon, wide = false, children, ...props }: Props) {
   return (
     <Base

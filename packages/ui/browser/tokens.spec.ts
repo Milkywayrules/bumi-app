@@ -22,6 +22,7 @@ const onItem: typeof pairs = [
   ["--on-tint", "--tint-top", 4.5],
   ["--on-tint", "--tint", 4.5],
   ["--on-tint", "--tint-deep", 4.5],
+  ["--on-tint", "--tint-glow", 3], // only the large title of a scene can reach the light
   ["--ink", "--tint-soft", 4.5],
 ];
 

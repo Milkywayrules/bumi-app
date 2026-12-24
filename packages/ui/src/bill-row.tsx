@@ -24,7 +24,7 @@ export function BillRow({ item, name, detail, amount, action, link }: Props) {
         <ItemPicture item={item} />
       </span>
       <span className="grid flex-[1_1_8rem] leading-snug">
-        <CardLink link={link} className="text-lg font-bold wrap-anywhere">
+        <CardLink link={link} className="rounded-card text-lg font-bold wrap-anywhere">
           {name}
         </CardLink>
         <span className="text-ink-quiet">{detail}</span>

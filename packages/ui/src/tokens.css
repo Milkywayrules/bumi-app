@@ -44,7 +44,7 @@
   --tint: oklch(0.44 0.1 var(--hue));
   --tint-top: oklch(0.5 0.1 var(--hue));
   --tint-deep: oklch(0.3 0.075 var(--hue));
-  --tint-glow: oklch(0.68 0.08 var(--hue));
+  --tint-glow: oklch(0.66 0.08 var(--hue));
   --tint-soft: light-dark(oklch(0.89 0.045 var(--hue)), oklch(0.36 0.075 var(--hue)));
   --tint-hill: light-dark(oklch(0.72 0.085 var(--hue)), oklch(0.52 0.1 var(--hue)));
 }

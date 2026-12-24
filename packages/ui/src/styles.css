@@ -88,7 +88,7 @@
   -webkit-text-stroke: 3px var(--ink-quiet);
   paint-order: stroke fill;
 }
-/* The light behind the picture of a scene. Words stay on the plain part, where it is dark. */
+/* The light behind the picture of a scene. A long title can reach the edge of it, so the light stays dark enough for large words. */
 @utility bg-scene {
   background: radial-gradient(75% 42% at 50% 30%, var(--tint-glow), var(--tint) 75%, var(--tint-deep));
   @media (width >= 48rem) {
