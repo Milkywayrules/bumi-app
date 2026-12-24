@@ -115,6 +115,8 @@ const things = createRoute({
 const thing = createRoute({
   getParentRoute: () => inside,
   path: "/things/$thingId",
+  // Another bill is another page, so no form of the bill before stays open.
+  remountDeps: ({ params }) => params,
   loader: async ({ context: { session: known }, params: { thingId } }) => {
     if (!known.home || !isId.test(thingId)) throw notFound();
     const { id } = known.home;

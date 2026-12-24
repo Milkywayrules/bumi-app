@@ -59,10 +59,17 @@ export function schedulesCommands(atHome: HomeCommands) {
       answer: schedule,
       refuses: ["stale"],
     },
-    async (at, { params: { scheduleId }, body: { version, rule: wanted, ...values } }) => {
+    async (at, { params: { scheduleId }, body: { version, nextDate, rule: wanted, ...values } }) => {
       const { db, today } = at;
       await mustLiveHere(at, { assigneeId: values.assigneeId, backupId: values.backupId });
       const row = sameVersion(await lockSchedule(at, scheduleId), version);
+      if (nextDate) {
+        const dates = await datesOf(db, row);
+        sameVersion(
+          dates.find((date) => date.id === nextDate.id),
+          nextDate.version,
+        );
+      }
       const newRule = wanted && changedRule(row, wanted);
       const changes = changesOf(row, values);
       if (newRule) {

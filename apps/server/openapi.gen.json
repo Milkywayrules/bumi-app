@@ -24166,6 +24166,25 @@
                     "exclusiveMinimum": 0,
                     "maximum": 2147483647
                   },
+                  "nextDate": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "version"
+                    ],
+                    "additionalProperties": false
+                  },
                   "rule": {
                     "type": "object",
                     "properties": {

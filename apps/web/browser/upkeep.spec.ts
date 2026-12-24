@@ -19,6 +19,18 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const later = (page: Page, minutes: number) =>
   page.clock.setFixedTime(new Date(now.getTime() + minutes * 60_000));
 const comeBack = (page: Page) => page.evaluate(() => dispatchEvent(new Event("visibilitychange")));
+/** Keeps back what the page asks for, until the function that it returns is called. */
+async function hold(page: Page, address: string) {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  // Without `times`, because the browser lets go of a held request when its last route is used up.
+  await page.route(address, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  return release;
+}
+const isBill = (one: { url: () => string; method: () => string }) =>
+  one.method() === "GET" && /things\/[^/]+$/.test(one.url());
 const photo = { name: "struk.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") };
 
 test("a bill that has no template, and a form that asks again before it believes a strange date", async ({
@@ -111,6 +123,152 @@ test("a change in two steps goes on where it failed", async ({ page, mistakes })
   await expect(title(page)).toHaveText("Listrik toko");
   await expect(page.getByText("Rp 450.000", { exact: true })).toBeVisible();
   expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+for (const slow of ["**/homes", "**/things/*"])
+  test(`a form that was opened during a slow look for news keeps what was typed (${slow})`, async ({
+    page,
+    mistakes,
+  }) => {
+    const { ask } = await signedIn(page);
+    const { things } = await newHome(ask, january);
+    await page.goto(`/things/${things[1]!.id}`);
+    await expect(title(page)).toHaveText("Listrik");
+    const release = await hold(page, slow);
+    await later(page, 5);
+    const asked = page.waitForRequest(slow);
+    await comeBack(page);
+    const request = await asked;
+
+    await button(page, "Ubah").click();
+    await page.getByLabel("Nama").fill("Listrik toko");
+    await page.getByLabel("Biasanya berapa?").fill("450.000");
+    await page.route("**/schedules/*", (route) => route.abort(), { times: 1 });
+    await button(page, "Simpan").click();
+    const problem = page.getByText("Tidak tersambung ke internet.");
+    await expect(problem).toBeVisible();
+    release();
+    await request.response();
+    await page.waitForTimeout(500);
+    // Checked once, because the harm would be done by now.
+    expect(await page.getByLabel("Biasanya berapa?").inputValue()).toBe("450.000");
+    expect(await problem.isVisible()).toBe(true);
+    await button(page, "Simpan").click();
+    await expect(page.getByText("Perubahan tersimpan.")).toBeVisible();
+    await expect(title(page)).toHaveText("Listrik toko");
+    await expect(page.getByText("Rp 450.000", { exact: true })).toBeVisible();
+    expect(mistakes.splice(0)).toHaveLength(1);
+  });
+
+test("a day that is corrected right after it was saved counts, also on a slow connection", async ({
+  page,
+}) => {
+  const { ask } = await signedIn(page);
+  const { things } = await newHome(ask, january);
+  await page.goto(`/things/${things[1]!.id}`);
+  const day = page.getByLabel("Jatuh tempo berikutnya");
+  for (const [wanted, shown] of [
+    ["2027-01-18", "Senin, 18 Januari"],
+    ["2027-01-20", "Rabu, 20 Januari"],
+  ] as const) {
+    await button(page, "Ubah").click();
+    await day.fill(wanted);
+    const release = await hold(page, "**/things/*");
+    const asked = page.waitForRequest((request) => /things\/[^/]+$/.test(request.url()));
+    await button(page, "Simpan").click();
+    await asked;
+    // It closes only when the page shows the change, so nobody starts again from the old day.
+    await expect(button(page, "Simpan")).toBeDisabled();
+    release();
+    await expect(day).toBeHidden();
+    await expect(page.getByText(shown)).toBeVisible();
+  }
+});
+
+test("news that arrives while the page fetches a change does not close the form early", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  const { things } = await newHome(ask, january);
+  await page.goto(`/things/${things[1]!.id}`);
+  await expect(title(page)).toHaveText("Listrik");
+  const releaseNews = await hold(page, "**/homes");
+  await later(page, 5);
+  const news = page.waitForRequest("**/homes");
+  await comeBack(page);
+  const request = await news;
+  await button(page, "Ubah").click();
+  await page.getByLabel("Jatuh tempo berikutnya").fill("2027-01-18");
+  const release = await hold(page, "**/things/*");
+  const first = page.waitForRequest(isBill);
+  await button(page, "Simpan").click();
+  await first;
+  const second = page.waitForRequest(isBill);
+  releaseNews();
+  await request.response();
+  await second;
+  await page.waitForTimeout(500);
+  // Checked once, because the form would be gone by now.
+  expect(await button(page, "Simpan").isDisabled({ timeout: 1000 })).toBe(true);
+  release();
+  await expect(page.getByRole("dialog", { name: "Ubah Listrik" })).toBeHidden();
+  await expect(page.getByText("Senin, 18 Januari")).toBeVisible();
+});
+
+test("a payment stays on the screen until the page shows it", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  await page.goto("/");
+  await button(page, "Tandai lunas").click();
+  const release = await hold(page, "**/overview");
+  const asked = page.waitForRequest("**/overview");
+  const pay = page.getByRole("dialog", { name: "Air sudah dibayar?" });
+  await pay.getByRole("button", { name: "Tandai lunas" }).click();
+  await asked;
+  await page.waitForTimeout(500);
+  expect(await pay.isVisible()).toBe(true);
+  release();
+  await expect(pay).toBeHidden();
+  await expect(page.getByText("Air ditandai lunas.")).toBeVisible();
+});
+
+test("a new day for a bill that somebody else just paid is not saved", async ({ page, mistakes }) => {
+  const { ask } = await signedIn(page);
+  const { home, things } = await newHome(ask, january);
+  const dates = `/homes/${home.id}/occurrences`;
+  const open = `${dates}?from=2027-01-01&to=2027-02-28&status=open&thingId=${things[1]!.id}`;
+  await page.goto(`/things/${things[1]!.id}`);
+  await button(page, "Ubah").click();
+  await page.getByLabel("Jatuh tempo berikutnya").fill("2027-01-25");
+  const { id, version } = (await ask("GET", open)).items[0];
+  const payment = { amountIdr: 486_000, paidBy: null };
+  const paid = { clientId: crypto.randomUUID(), version, settledOn: "2027-01-13", payment };
+  await ask("POST", `${dates}/${id}/done`, paid);
+  const release = await hold(page, "**/things/*");
+  const asked = page.waitForRequest("**/things/*");
+  await button(page, "Simpan").click();
+  await asked;
+  await expect(button(page, "Simpan")).toBeDisabled();
+  release();
+  await expect(page.getByText("Baru saja ada yang mengubah ini")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Ubah Listrik" })).toBeHidden();
+  expect((await ask("GET", open)).items.map(({ day }: { day: string }) => day)).toEqual(["2027-02-20"]);
+  expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("the form of one bill does not stay open above another", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  await page.goto("/things");
+  const steps = ["Air", "Listrik"];
+  for (const name of steps) {
+    await page.getByRole("link", { name }).first().click();
+    await expect(title(page)).toHaveText(name);
+    if (name === "Air") await page.getByRole("link", { name: "Semua" }).click();
+  }
+  await button(page, "Ubah").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.evaluate(() => history.go(-2));
+  await expect(title(page)).toHaveText("Air");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a late bill that moves stays one bill", async ({ page }) => {
@@ -361,6 +519,8 @@ test("the next person on this phone never sees the bills of the one before", asy
   await page.getByRole("link", { name: "Semua" }).click();
   await expect(page.getByRole("link", { name: "Sampah" })).toBeVisible();
   await page.getByRole("link", { name: "Beranda" }).click();
+  // The page before has a button with the same name.
+  await expect(title(page)).toHaveText("Air telat 3 hari");
   await ask("POST", "/devices/all-off");
   // The page hears of it only when somebody does something.
   await button(page, "Tandai lunas").click();

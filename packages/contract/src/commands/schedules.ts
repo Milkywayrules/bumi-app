@@ -137,9 +137,13 @@ export const addSchedule = z.strictObject({
  * The mode is not here, because it cannot change: a bill can have several late dates, and the other
  * modes have one open date. The page offers a new schedule instead. The server puts the changes into the
  * rule of now and reads the result with `scheduleRule`.
+ *
+ * `nextDate` is the open date that the person saw. A payment does not change the version of the schedule, so
+ * without it a new day could bring back a bill that somebody just paid in full. With it, the answer is `stale`.
  */
 export const changeSchedule = z.strictObject({
   version,
+  nextDate: z.strictObject({ id, version }).optional(),
   rule: z
     .strictObject({
       anchorDate: localDate.nullable().optional(),

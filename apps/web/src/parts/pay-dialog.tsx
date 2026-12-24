@@ -71,8 +71,9 @@ export function PayDialog({ homeId, today, date, clientId, open, onOpenChange }:
         await sendProof(homeId, entry, file).catch(() => (text = t("photoFailed", { thing })));
         setSending(false);
       }
+      // The form closes when the page shows the payment. Before that, another form would start from old values.
+      await router.invalidate({ sync: true });
       onOpenChange(false);
-      await router.invalidate();
       say({ text });
     });
 
