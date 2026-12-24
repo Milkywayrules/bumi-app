@@ -16,6 +16,14 @@ test("the log says where an error happened, and never what somebody typed", () =
   expect(errorKind(changed).from).toBeNull();
 });
 
+test("the log says what the database said, also when something is wrapped around it", () => {
+  const inside = Object.assign(new TypeError("Budi"), { code: "23503" });
+  expect(errorKind(new Error("Failed query: Budi", { cause: inside }))).toMatchObject({
+    error: "TypeError",
+    code: "23503",
+  });
+});
+
 test("a long text does not hold up the server", () => {
   const started = performance.now();
   errorKind(new Error(`\n at ${"a".repeat(100_000)}`));
