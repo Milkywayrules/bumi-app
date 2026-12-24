@@ -36,6 +36,7 @@ export const fieldCodes = [
   "too_big",
   "not_an_option",
   "date_in_past",
+  "date_in_future",
   "odometer_required",
 ] as const;
 export type FieldCode = (typeof fieldCodes)[number];
