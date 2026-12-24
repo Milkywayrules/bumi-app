@@ -58,7 +58,15 @@ One origin for web and API, so there is no CORS. Requests that change something 
 
 ## Files
 
-The page asks for a signed link for one file with a fixed size and type and uploads to `in/<key>` in the private storage. The server then checks the real type and size, refuses pictures above 50 megapixels, writes photos again without location data to `files/<key>`, and removes the first copy. Only `files/` is ever shown, so nobody can swap a file after the check. PDFs are not rewritten, and the page says that they may hold hidden details. A file is shown only through a link that lasts 5 minutes and is always downloaded or shown in isolation. JPEG, PNG, WebP and PDF, 10 MB at most.
+A proof goes through our server in both directions, and nobody ever gets an address of the storage ([why](../decisions/2026-12-24-proofs-go-through-the-server.md)).
+
+- The page announces a file and then sends its bytes. The server knows who sends before it reads anything, takes no more than what was announced, and 10 MB at most.
+- It looks at what the file really is: JPEG, PNG, WebP or PDF. A picture above 50 megapixels is refused, because it could fill the memory of a phone.
+- From a photo it keeps only the picture, its colors and which way up it is. Place, time, phone, preview, comments and whatever stands behind the end never reach the storage. It copies pieces and never decodes the picture, so a broken photo can pass, but it cannot attack a decoder on the server.
+- A PDF stays as it is, and the page says that it may hold hidden details. It is always saved, never shown inside the app.
+- Opening one asks every time whether that person is signed in and lives there, and whether it is in the bin. The browser keeps no copy.
+- One payment or thing has 20 proofs at most, and one home 1 GB with its bin. One person sends two files at a time and the whole server takes eight, so slow uploads stop nobody else.
+- What never arrived whole is cleared away after a day.
 
 ## AI access
 

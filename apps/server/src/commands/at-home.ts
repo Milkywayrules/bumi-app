@@ -31,7 +31,43 @@ export function homeCommands(
   seal: Seal,
   now: () => Date,
 ) {
-  return function atHome<Params extends typeof inHome, Search extends Shape, Body, Answer>(
+  /** Opens one home for one step. A file needs two steps, so that it never holds the database. */
+  function enter<T>(
+    person: Person,
+    homeId: string,
+    changes: boolean,
+    work: (at: AtHome) => Promise<T>,
+  ): Promise<T> {
+    return asPerson(web, person.id, async (db) => {
+      const [found] = await db
+        .select({
+          timeZone: households.timeZone,
+          deletedAt: households.deletedAt,
+          role: memberships.role,
+        })
+        .from(households)
+        .innerJoin(memberships, eq(memberships.householdId, households.id))
+        .where(
+          and(
+            eq(households.id, homeId),
+            eq(memberships.personId, person.id),
+            isNotNull(memberships.approvedAt),
+            isNull(memberships.leftAt),
+          ),
+        );
+      if (!found) throw new Refusal("not_found");
+      if (changes && found.deletedAt) throw new Refusal("home_is_closing");
+      const home = { id: homeId, role: found.role };
+      return work({ db, person, home, today: dayIn(found.timeZone, now()) });
+    });
+  }
+
+  async function countChange(person: Person): Promise<void> {
+    const seconds = await secondsToWait(web, seal("changes", person.id), limits.changesPerDay, 24 * 60 * 60);
+    if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+  }
+
+  function atHome<Params extends typeof inHome, Search extends Shape, Body, Answer>(
     command: Omit<Command<Params, Search, Body, Answer>, "path"> & {
       path: `/${string}` | "";
       params: Params;
@@ -43,39 +79,17 @@ export function homeCommands(
     forPerson(
       { ...command, path: `/api/v1/homes/{homeId}${command.path}`, refuses },
       async (person, asked) => {
-        if (command.method !== "get") {
-          const key = seal("changes", person.id);
-          const seconds = await secondsToWait(web, key, limits.changesPerDay, 24 * 60 * 60);
-          if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
-        }
+        const changes = command.method !== "get";
+        if (changes) await countChange(person);
         const { homeId } = asked.params as z.output<typeof inHome>;
-        return asPerson(web, person.id, async (db) => {
-          const [found] = await db
-            .select({
-              timeZone: households.timeZone,
-              deletedAt: households.deletedAt,
-              role: memberships.role,
-            })
-            .from(households)
-            .innerJoin(memberships, eq(memberships.householdId, households.id))
-            .where(
-              and(
-                eq(households.id, homeId),
-                eq(memberships.personId, person.id),
-                isNotNull(memberships.approvedAt),
-                isNull(memberships.leftAt),
-              ),
-            );
-          if (!found) throw new Refusal("not_found");
-          if (command.method !== "get" && found.deletedAt) throw new Refusal("home_is_closing");
-          const home = { id: homeId, role: found.role };
-          return work({ db, person, home, today: dayIn(found.timeZone, now()) }, asked);
-        });
+        return enter(person, homeId, changes, (at) => work(at, asked));
       },
     );
-  };
+  }
+  return { atHome, enter, countChange };
 }
-export type HomeCommands = ReturnType<typeof homeCommands>;
+export type Homes = ReturnType<typeof homeCommands>;
+export type HomeCommands = Homes["atHome"];
 
 /** The row that somebody wants to change, or the reason why not. */
 export function sameVersion<Row extends { version: number }>(row: Row | undefined, version: number): Row {

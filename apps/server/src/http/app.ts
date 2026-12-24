@@ -6,12 +6,14 @@ import { bodyLimit } from "hono/body-limit";
 import { homeCommands } from "../commands/at-home.ts";
 import { datesCommands } from "../commands/dates.ts";
 import { entriesCommands } from "../commands/entries.ts";
+import { filesCommands, isUpload } from "../commands/files.ts";
 import { homesCommands } from "../commands/homes.ts";
 import { meCommands } from "../commands/me.ts";
 import { messagesCommands, stopEmailsPath } from "../commands/messages.ts";
 import { schedulesCommands } from "../commands/schedules.ts";
 import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.ts";
 import { thingsCommands } from "../commands/things.ts";
+import type { FileStorage } from "../files/storage.ts";
 import { errorKind, log } from "../log.ts";
 import { commands, type Env } from "./command.ts";
 import { Refusal } from "./refusal.ts";
@@ -22,6 +24,7 @@ export type Needs = SignInNeeds & {
   /** A test can say what time it is. */
   now?: () => Date;
   version: string;
+  files: FileStorage;
   /** Whether the database answers and has the tables that this version needs. */
   isReady: () => Promise<boolean>;
 };
@@ -38,7 +41,7 @@ const healthRoute = createRoute({
 });
 
 export function createApp(needs: Needs): OpenAPIHono<Env> {
-  const { version, isReady, publicUrl, library, web } = needs;
+  const { version, isReady, publicUrl, library, web, files } = needs;
   const app = new OpenAPIHono<Env>();
 
   app.use(async (c, next) => {
@@ -60,7 +63,12 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
       ms: Math.round(performance.now() - started),
     });
   });
-  app.use(bodyLimit({ maxSize: limits.bodyBytes, onError: (c) => refuse(c, new Refusal("too_large")) }));
+  const small = bodyLimit({
+    maxSize: limits.bodyBytes,
+    onError: (c) => refuse(c, new Refusal("too_large")),
+  });
+  // A file is larger, and its command counts for itself, after it knows who sends it.
+  app.use((c, next) => (isUpload(c.req.path) ? next() : small(c, next)));
   app.use(async (c, next) => {
     const changes = c.req.method !== "GET" && c.req.method !== "HEAD";
     // A browser names the page that asks, and no other page can write our name there.
@@ -79,12 +87,14 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   signInCommands(ours, needs);
   meCommands(ours, web);
   messagesCommands(ours, web);
-  const atHome = homeCommands(ours, web, needs.seal, needs.now ?? (() => new Date()));
+  const homes = homeCommands(ours, web, needs.seal, needs.now ?? (() => new Date()));
+  const { atHome } = homes;
   homesCommands(ours, atHome, web);
   thingsCommands(atHome);
   schedulesCommands(atHome);
   datesCommands(atHome);
   entriesCommands(atHome);
+  filesCommands(ours, homes, files);
 
   app.notFound((c) => refuse(c, new Refusal("not_found")));
   app.onError((error, c) => {

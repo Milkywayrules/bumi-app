@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
+import { inMemory } from "../files/storage.ts";
 import { openLibrary } from "../sign-in/library.ts";
 import { createApp } from "./app.ts";
 
@@ -21,6 +22,7 @@ export function openapiText(): string {
     seal: () => "",
     sendMail: async () => {},
     mailPerDay: 0,
+    files: inMemory(),
     inBackground: () => {},
     mayJoin: () => false,
     secure: true,

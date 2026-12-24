@@ -7,7 +7,8 @@ import { Readable } from "node:stream";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startBackups } from "../src/backup/round.ts";
 import { seal, unseal } from "../src/backup/seal.ts";
-import { type Kind, keyOf, StorageError, type Storage, timeOf } from "../src/backup/storage.ts";
+import { type Kind, keyOf, type Storage, timeOf } from "../src/backup/storage.ts";
+import { StorageError } from "../src/bucket.ts";
 import { readSettings } from "../src/settings.ts";
 
 // deploy/test.sh tries the whole way with a real database and a real storage.

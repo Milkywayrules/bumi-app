@@ -10,19 +10,17 @@ const name = text
   .refine((value) => !/[\p{Cc}\p{Bidi_Control}/\\]/u.test(value));
 const bytes = z.int().positive().max(limits.file.bytes);
 
-/** A proof: a photo of a receipt, or a PDF. */
+/** A proof: a photo of a receipt, or a PDF. Only one that we have looked at is ever shown. */
 export const file = z.object({
   id,
   name,
   mediaType: z.enum(fileTypes),
   bytes,
-  /** Until we have looked at it, nobody can open it. */
-  state: z.enum(["waiting", "ready"]),
   createdAt: moment,
 });
 export type File = z.infer<typeof file>;
 
-/** Asks for a place to upload one file with exactly this size and type. */
+/** Announces one file. Its bytes follow in a second request, which can be repeated. */
 export const addFile = z.strictObject({
   /** It proves a payment, or something about the thing itself, such as a warranty card. */
   of: z.discriminatedUnion("type", [
@@ -34,13 +32,9 @@ export const addFile = z.strictObject({
   bytes,
 });
 
-/** The browser sends the file straight to the storage, with exactly these headers. */
-export const upload = z.object({
-  file,
-  url: z.url(),
-  headers: z.record(z.string(), z.string()),
-  expiresAt: moment,
-});
+/** Where to send the bytes, for the next 12 hours. */
+export const announcedFile = z.object({ id });
 
-/** A short-lived address of a file. Whoever has it can open the file until then. */
-export const fileLink = z.object({ url: z.url(), expiresAt: moment });
+/** The proofs of a thing itself, such as a warranty card. Those of a payment come with the payment. */
+export const fileQuery = z.strictObject({ thingId: id });
+export const fileList = z.object({ items: z.array(file) });

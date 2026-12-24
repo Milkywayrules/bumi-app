@@ -22,6 +22,8 @@ export const limits = {
   pageSize: 50,
   pageSizeMax: 200,
   file: { bytes: 10 * 1024 * 1024, megapixels: 50 },
+  proofs: 20, // of one payment or one thing
+  homeFilesBytes: 1024 * 1024 * 1024, // about 2,000 photos
   aiChangesPerHour: 60,
   bodyBytes: 100 * 1024,
 } as const;

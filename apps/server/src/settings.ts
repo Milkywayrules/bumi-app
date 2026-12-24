@@ -30,6 +30,18 @@ const mail = {
   RESEND_API_KEY: z.string().min(1).optional(),
 };
 
+const bucketUrl = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, ""));
+const bucketName = z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/);
+// The proofs. A local computer without a storage keeps them in memory.
+const files = {
+  S3_ENDPOINT: bucketUrl.optional(),
+  S3_BUCKET: bucketName.optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+};
+// What only a local computer can do without.
+const neededForMailAndFiles = ["MAIL_FROM", "RESEND_API_KEY", ...Object.keys(files)] as const;
+
 const parts = {
   server: everyPart.extend({
     PORT: z.coerce.number().int().min(0).max(65535).default(3000),
@@ -46,9 +58,11 @@ const parts = {
       .refine((list) => list[0] === "*" || list.every((address) => z.email().safeParse(address).success))
       .optional(),
     ...mail,
+    ...files,
   }),
   worker: everyPart.extend({
     ...mail,
+    ...files,
     DATABASE_ADMIN_URL: databaseUrl,
     DATABASE_WORKER_URL: databaseUrlOf("app_worker"),
     // The worker gives each login its password, so it knows all of them.
@@ -60,8 +74,8 @@ const parts = {
   ops: everyPart.extend({
     DATABASE_BACKUP_URL: databaseUrlOf("app_backup"),
     BACKUP_KEY: z.string().regex(/^[0-9a-f]{64}$/i),
-    BACKUP_S3_ENDPOINT: z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, "")),
-    BACKUP_S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/),
+    BACKUP_S3_ENDPOINT: bucketUrl,
+    BACKUP_S3_BUCKET: bucketName,
     BACKUP_S3_ACCESS_KEY_ID: z.string().min(1),
     BACKUP_S3_SECRET_ACCESS_KEY: z.string().min(1),
   }),
@@ -90,13 +104,13 @@ export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): S
     if (!result.data.HEALTHCHECKS_URL.startsWith("https:")) wrong.add("HEALTHCHECKS_URL");
     if (!result.data.HEALTHCHECKS_PING_KEY) wrong.add("HEALTHCHECKS_PING_KEY");
     if (part !== "ops") {
-      const { MAIL_FROM, RESEND_API_KEY } = result.data as Settings<"worker">;
-      if (!MAIL_FROM) wrong.add("MAIL_FROM");
-      if (!RESEND_API_KEY) wrong.add("RESEND_API_KEY");
+      for (const name of neededForMailAndFiles) if (!(name in result.data)) wrong.add(name);
     }
     if (part === "server" && !(result.data as Settings<"server">).SIGN_UP_EMAILS) wrong.add("SIGN_UP_EMAILS");
-    const storage = (result.data as Partial<Settings<"ops">>).BACKUP_S3_ENDPOINT;
-    if (storage && !storage.startsWith("https:")) wrong.add("BACKUP_S3_ENDPOINT");
+    for (const name of ["S3_ENDPOINT", "BACKUP_S3_ENDPOINT"]) {
+      const url = (result.data as Record<string, unknown>)[name];
+      if (typeof url === "string" && !url.startsWith("https:")) wrong.add(name);
+    }
   }
   if (!result.data || wrong.size > 0) {
     throw new StartError(`These settings are missing or wrong: ${[...wrong].toSorted().join(", ")}`);

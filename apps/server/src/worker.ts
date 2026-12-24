@@ -1,6 +1,8 @@
 import { signOfLife } from "./alarm.ts";
 import { migrate } from "./db/migrate.ts";
 import { openPool } from "./db/pool.ts";
+import { openFiles } from "./files/storage.ts";
+import { forgetUploads } from "./files/uploads.ts";
 import { log } from "./log.ts";
 import { openMail } from "./mail.ts";
 import { enoughEmailLeft } from "./mail-of-today.ts";
@@ -38,6 +40,7 @@ await start("worker", async () => {
     tokenFor: await openSigner(pool),
     now: () => new Date(),
   };
+  const files = openFiles(settings);
   const signEvery = settings.SIGN_EVERY_SECONDS * 1000;
   let lastSign = -Infinity;
   let datesWork = true;
@@ -62,6 +65,7 @@ await start("worker", async () => {
       else log("most emails of today are gone");
     }),
     repeat("tidy", hour, () => tidy(pool)),
+    repeat("uploads", hour, (stopped) => forgetUploads(pool, files, stopped)),
   ];
   return async () => {
     await Promise.all(stops.map((stop) => stop()));

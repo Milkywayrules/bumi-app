@@ -603,19 +603,12 @@ test("a file in an answer never says where it is stored", async () => {
   });
   await query(
     adminUrl,
-    `insert into app.file (household_id, entry_id, name, media_type, bytes, storage_key, uploaded_by)
-     values ('${home.id}', '${entry.id}', 'struk.jpg', 'image/jpeg', 5, 'rahasia/1', '${await idOf(sari)}')`,
+    `insert into app.file (household_id, entry_id, name, media_type, bytes, status, storage_key, uploaded_by)
+     values ('${home.id}', '${entry.id}', 'struk.jpg', 'image/jpeg', 5, 'ready', 'rahasia/1', '${await idOf(sari)}')`,
   );
   const [{ files }] = (await ok("GET", "/entries")).items;
   expect(files).toHaveLength(1);
-  expect(Object.keys(files[0]).toSorted()).toEqual([
-    "bytes",
-    "createdAt",
-    "id",
-    "mediaType",
-    "name",
-    "state",
-  ]);
+  expect(Object.keys(files[0]).toSorted()).toEqual(["bytes", "createdAt", "id", "mediaType", "name"]);
 });
 
 test("a home has a name that only its owner changes, and a closing home can only be read", async () => {
@@ -651,6 +644,9 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     thingId: thing.id,
     content: { kind: "note", happenedOn: "2027-01-01", note: "Rahasia" },
   });
+  const of = { type: "entry", id: entry.id };
+  const about = { of, name: "x.pdf", mediaType: "application/pdf", bytes: 5 };
+  const file = await ok("POST", "/files", about);
   const other = await newHome();
   const others = [other.sari, (await join(home.id, "approved_at = now(), left_at = now()")).browser];
   others.push((await join(home.id, "muted = false")).browser);
@@ -671,6 +667,10 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     "GET /entries": undefined,
     "POST /entries": { clientId: uuid(), thingId: thing.id, content: entry.content },
     [`PATCH /entries/${entry.id}`]: { ...change, content: { note: "x" } },
+    [`GET /files?thingId=${thing.id}`]: undefined,
+    "POST /files": about,
+    [`POST /files/${file.id}/content`]: {},
+    [`GET /files/${file.id}/content`]: undefined,
     "GET /overview": undefined,
     "GET /members": undefined,
     "PATCH ": { ...change, name: "x" },
