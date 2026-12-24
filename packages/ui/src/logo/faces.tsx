@@ -1,3 +1,4 @@
+import type { LogoFace } from "@app/contract";
 import type { ReactNode } from "react";
 import { Area, Line, Oval } from "./shapes.tsx";
 
@@ -99,5 +100,4 @@ export const faces = {
       <Smile y={143} half={8} />
     </>
   ),
-} satisfies Record<string, ReactNode>;
-export type LogoFace = keyof typeof faces;
+} satisfies Record<LogoFace, ReactNode>;

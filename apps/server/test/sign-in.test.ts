@@ -38,6 +38,8 @@ test("a code by email signs a person in, and the second time it is the same pers
     timeZone: "Asia/Jakarta",
     remindAt: "07:00",
     iconPack: "3d",
+    logo: { color: "forest", face: "happy", roof: "sunda", style: "flat" },
+    logoExtra: null,
   });
   const laptop = await newBrowser().signIn("sari@example.com");
   expect((await laptop.send("GET", "/api/v1/me")).body.id).toBe(sari.id);
@@ -282,6 +284,35 @@ test("a person changes their name and settings, and nobody else's", async () => 
       { path: "", code: "unknown_field" },
     ]),
   );
+});
+
+test("the logo changes for one person, and an extra only in the days around its event", async () => {
+  let clock = "2026-12-24T03:00:00Z";
+  const { newBrowser: open } = await newApp({ now: () => new Date(clock) });
+  const [ayu, dewi] = [await open().signIn("ayu@example.com"), await open().signIn("dewi@example.com")];
+  const change = (body: object) => ayu.send("PATCH", "/api/v1/me", body);
+  const logo = { color: "grape", face: "wink", roof: "tongkonan", style: "flat" };
+  expect((await change({ logo, logoExtra: "tree" })).body).toMatchObject({ logo, logoExtra: "tree" });
+  expect((await dewi.send("GET", "/api/v1/me")).body).toMatchObject({
+    logo: { color: "forest" },
+    logoExtra: null,
+  });
+  for (const wrong of [
+    { logoExtra: "ketupat" },
+    { logo: { ...logo, roof: "istana" } },
+    { logo: { roof: "bali" } },
+  ])
+    expect((await change(wrong)).status).toBe(400);
+  // Still Saturday the 26th in Jakarta, and then no more.
+  clock = "2026-12-26T16:59:00Z";
+  expect((await change({})).body.logoExtra).toBe("tree");
+  clock = "2026-12-26T17:00:00Z";
+  expect((await change({})).body).toMatchObject({ logo, logoExtra: null });
+  clock = "2026-12-31T03:00:00Z";
+  expect((await change({ logoExtra: "fireworks" })).body.logoExtra).toBe("fireworks");
+  clock = "2027-01-02T03:00:00Z";
+  expect((await change({})).body.logoExtra).toBe("fireworks");
+  expect((await change({ logoExtra: null })).body.logoExtra).toBe(null);
 });
 
 test("only our own page may change something, and only with JSON", async () => {

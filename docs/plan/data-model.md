@@ -95,6 +95,8 @@ A template is data in the contract with `source`, `checkedOn` and `validFrom`: t
 
 The picture of a thing is stored nowhere. The page picks it by the name of the template or the kind, from the pack that the person chose in `person_setting.icon_pack`: `3d` or `sticker`.
 
+The logo that a person chose stands in `person_setting.logo`, and nobody else sees it, because a roof or an extra can say where somebody comes from or what they believe. An extra for an event has its last day beside it, and after that day it counts no more.
+
 ### Cases the date engine must pass
 
 The product team keeps [the list with real Indonesian dates](../research/household-features/deep-research-brief.md#tests-to-write-before-the-date-engine). All of them pass before stage 1 ends, except the ones for vehicles. These come on top:

@@ -1,3 +1,4 @@
+import type { LogoRoof } from "@app/contract";
 import { Area, Line } from "./shapes.tsx";
 
 type Roof = {
@@ -105,8 +106,7 @@ export const roofs = {
       ["M34 90h132l24 28a5 5 0 0 1-4 8H14a5 5 0 0 1-4-8Z", 8],
     ],
   },
-} as const satisfies Record<string, Roof>;
-export type LogoRoof = keyof typeof roofs;
+} as const satisfies Record<LogoRoof, Roof>;
 
 export function RoofShape({ name, color, wall }: { name: LogoRoof; color: string; wall: string }) {
   const { areas, lines, folds, gable }: Roof = roofs[name];

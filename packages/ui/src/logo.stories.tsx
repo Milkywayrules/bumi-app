@@ -1,5 +1,6 @@
+import { logoColorNames, logoExtraNames, logoFaceNames, logoRoofNames, officialLogo } from "@app/contract";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Logo, logoColorNames, logoExtraNames, logoFaceNames, logoRoofNames, officialLogo } from "./logo.tsx";
+import { Logo } from "./logo.tsx";
 
 const meta = {
   component: Logo,

@@ -1,26 +1,9 @@
+import { type LogoExtra, type LogoLook, officialLogo } from "@app/contract";
 import { useId } from "react";
-import { type LogoColor, logoColors } from "./logo/colors.ts";
-import { extras, type LogoExtra } from "./logo/extras.tsx";
-import { faces, type LogoFace } from "./logo/faces.tsx";
-import { type LogoRoof, RoofShape, roofs } from "./logo/roofs.tsx";
-
-/** What a person chose. In 3D only the color counts. */
-export type LogoLook = {
-  color: LogoColor;
-  face: LogoFace;
-  roof: LogoRoof;
-  style: "flat" | "3d";
-};
-
-/** Outside the app the logo always looks like this. */
-export const officialLogo: LogoLook = { color: "forest", face: "happy", roof: "sunda", style: "flat" };
-
-// In the order in which a person sees them.
-const namesOf = <Name extends string>(list: Record<Name, unknown>) => Object.keys(list) as Name[];
-export const logoColorNames = namesOf(logoColors);
-export const logoFaceNames = namesOf(faces);
-export const logoRoofNames = namesOf(roofs);
-export const logoExtraNames = namesOf(extras);
+import { logoColors } from "./logo/colors.ts";
+import { extras } from "./logo/extras.tsx";
+import { faces } from "./logo/faces.tsx";
+import { RoofShape, roofs } from "./logo/roofs.tsx";
 
 const pictures = import.meta.glob<string>("./logo/*.webp", { eager: true, query: "?url", import: "default" });
 
