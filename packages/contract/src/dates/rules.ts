@@ -1,0 +1,267 @@
+// How a schedule makes its dates. Pure functions: they read no clock and no database.
+// The cases are explained in docs/plan/data-model.md.
+import { limits } from "../limits.ts";
+import { addDays, addInterval, intervalsUntil } from "./day.ts";
+import type { Day, Every, EveryUnit } from "./day.ts";
+import { usualGap } from "./estimates.ts";
+
+export const scheduleModes = ["once", "fixed", "from_completion", "from_document", "estimated"] as const;
+export type ScheduleMode = (typeof scheduleModes)[number];
+
+/** The part of a schedule that decides its dates. A row of `app.schedule` fits. */
+export type Rule = {
+  mode: ScheduleMode;
+  everyN: number | null;
+  everyUnit: EveryUnit | null;
+  /** Every date is counted from here, never from the date before. */
+  anchorDate: Day | null;
+  everyKm: number | null;
+  anchorKm: number | null;
+  endsOn: Day | null;
+  ruleVersion: number;
+};
+
+/** A date to add to `app.occurrence`. */
+export type PlannedDate = {
+  ruleVersion: number;
+  seq: number;
+  dueOn: Day | null;
+  dueKm: number | null;
+  needsDate: boolean;
+};
+
+/** A date that exists already. */
+export type StoredDate = PlannedDate & {
+  movedTo: Day | null;
+  guessOn: Day | null;
+  settledOn: Day | null;
+  status: "open" | "done" | "skipped" | "replaced";
+};
+
+export type Refusal = {
+  ok: false;
+  path: "odometerKm" | "newDueOn";
+  code: "odometer_required" | "date_in_past";
+};
+
+const lastDay: Day = "2199-12-31"; // the contract knows no later day
+const planAhead = 60;
+const mostAtOnce = 100;
+
+const everyOf = (rule: Rule): Every | null =>
+  rule.everyN !== null && rule.everyUnit !== null ? { n: rule.everyN, unit: rule.everyUnit } : null;
+
+/** The date with the number `seq`, or null when the rule has ended before it. */
+export function dateAt(rule: Rule, seq: number): PlannedDate | null {
+  const every = everyOf(rule);
+  if (seq > 0 && (rule.mode === "once" || rule.mode === "from_document")) return null;
+  let dueOn = rule.anchorDate;
+  if (dueOn !== null && seq > 0) dueOn = every && addInterval(dueOn, every, seq);
+  if (dueOn !== null && (dueOn > lastDay || (rule.endsOn !== null && dueOn > rule.endsOn))) return null;
+  const dueKm =
+    rule.everyKm === null ? null : Math.min((rule.anchorKm ?? 0) + seq * rule.everyKm, limits.odometerKm);
+  if (dueOn === null && dueKm === null) return null;
+  return { ruleVersion: rule.ruleVersion, seq, dueOn, dueKm, needsDate: false };
+}
+
+/**
+ * The dates to add now. `dates` are all dates of this schedule, in any order.
+ * - `fixed`: the next 60 days, and always at least one open date from today on. No date is left out,
+ *   however long the worker slept. One run adds 100 at most, and the next run goes on.
+ * - Every other mode: one open date at most.
+ *
+ * The first plan of a rule starts at `from`, which is today. To add a bill that is late already, give its day.
+ */
+export function plan(
+  rule: Rule,
+  dates: readonly StoredDate[],
+  today: Day,
+  { from = today }: { from?: Day } = {},
+): PlannedDate[] {
+  const alive = dates.filter((date) => date.status !== "replaced");
+  const ownSeqs = dates.filter((date) => date.ruleVersion === rule.ruleVersion).map((date) => date.seq);
+  if (rule.mode === "fixed") return planFixed(rule, alive, ownSeqs, today, from);
+
+  // `settle` gives the date after a closed one, so here only the first date of a rule is missing.
+  if (alive.some((date) => date.status === "open") || ownSeqs.length > 0) return [];
+  if (rule.mode === "once" || rule.mode === "from_document") {
+    const date = dateAt(rule, 0);
+    const latest = latestOf(alive.map((closed) => closed.dueOn));
+    if (!date?.dueOn || latest === null || date.dueOn > latest) return date ? [date] : [];
+    return rule.mode === "once" ? [] : [withoutDate(rule)];
+  }
+  const every = everyOf(rule);
+  // Work that was done early or late counts from that day.
+  const latest = latestOf(alive.map((closed) => closed.settledOn ?? closed.dueOn));
+  let seq = 1;
+  if (every && rule.anchorDate !== null && latest !== null)
+    seq = Math.max(seq, intervalsUntil(rule.anchorDate, every, addDays(latest, 1)));
+  const date = dateAt(rule, seq);
+  return date ? [date] : [];
+}
+
+function planFixed(rule: Rule, alive: StoredDate[], ownSeqs: number[], today: Day, from: Day): PlannedDate[] {
+  const every = everyOf(rule);
+  if (!every || rule.anchorDate === null) return [];
+  const latest = latestOf(alive.map((date) => date.dueOn));
+  const first = Math.max(
+    ownSeqs.length > 0 ? Math.max(...ownSeqs) + 1 : intervalsUntil(rule.anchorDate, every, from),
+    latest === null ? 0 : intervalsUntil(rule.anchorDate, every, addDays(latest, 1)),
+  );
+  let hasNext = alive.some((date) => date.status === "open" && date.dueOn !== null && date.dueOn >= today);
+  const until = addDays(today, planAhead);
+  const added: PlannedDate[] = [];
+  for (let seq = first; added.length < mostAtOnce; seq++) {
+    const date = dateAt(rule, seq);
+    if (!date?.dueOn || (hasNext && date.dueOn > until)) break;
+    added.push(date);
+    if (date.dueOn >= today) hasNext = true;
+  }
+  return added;
+}
+
+const latestOf = (days: (Day | null)[]): Day | null =>
+  days.reduce((latest, day) => (day !== null && (latest === null || day > latest) ? day : latest), null);
+
+const withoutDate = (rule: Rule): PlannedDate => ({
+  ruleVersion: rule.ruleVersion,
+  seq: 0,
+  dueOn: null,
+  dueKm: null,
+  needsDate: true,
+});
+
+export type How =
+  | {
+      type: "done";
+      settledOn: Day;
+      odometerKm?: number | undefined;
+      /** `from_document`: the date on the new paper. */
+      newDueOn?: Day | undefined;
+      /** `estimated`: the days of all purchases that we know. */
+      purchases?: readonly Day[] | undefined;
+    }
+  | { type: "skip"; today: Day; odometerKm?: number | undefined; newDueOn?: Day | undefined };
+
+/**
+ * What "done" and "skip" do to the schedule. Save `rule`, add `next` when there is one, and then run `plan`,
+ * which adds what a `fixed` rule still needs.
+ */
+export function settle(
+  rule: Rule,
+  date: PlannedDate,
+  how: How,
+): { ok: true; rule: Rule; next: PlannedDate | null } | Refusal {
+  const ruleVersion = rule.ruleVersion + 1;
+  switch (rule.mode) {
+    case "once":
+    case "fixed":
+      return { ok: true, rule, next: null };
+
+    case "from_completion": {
+      if (how.type === "skip") return { ok: true, ...skipWork({ ...rule, ruleVersion }, date, how) };
+      if (rule.everyKm !== null && how.odometerKm === undefined)
+        return { ok: false, path: "odometerKm", code: "odometer_required" };
+      const anchorKm = rule.everyKm === null ? rule.anchorKm : (how.odometerKm ?? null);
+      const after = { ...rule, ruleVersion, anchorDate: how.settledOn, anchorKm };
+      return { ok: true, rule: after, next: dateAt(after, 1) };
+    }
+
+    case "from_document": {
+      if (how.newDueOn === undefined) {
+        const after = { ...rule, ruleVersion };
+        return { ok: true, rule: after, next: withoutDate(after) };
+      }
+      const old = date.dueOn ?? rule.anchorDate;
+      const settledOn = how.type === "done" ? how.settledOn : how.today;
+      if (how.newDueOn <= settledOn || (old !== null && how.newDueOn <= old))
+        return { ok: false, path: "newDueOn", code: "date_in_past" };
+      const after = { ...rule, ruleVersion, anchorDate: how.newDueOn };
+      return { ok: true, rule: after, next: dateAt(after, 0) };
+    }
+
+    case "estimated": {
+      const purchases = how.type === "done" ? [...(how.purchases ?? []), how.settledOn] : [];
+      const anchorDate = how.type === "done" ? latestOf(purchases) : how.today;
+      const after = { ...rule, ruleVersion, anchorDate, everyN: usualGap(purchases) ?? rule.everyN };
+      return { ok: true, rule: after, next: dateAt(after, 1) };
+    }
+  }
+}
+
+/** Counts from the date that was due, and takes the first one after today and after the kilometres now. */
+function skipWork(
+  rule: Rule,
+  date: PlannedDate,
+  how: { today: Day; odometerKm?: number | undefined },
+): { rule: Rule; next: PlannedDate | null } {
+  const every = everyOf(rule);
+  const after = {
+    ...rule,
+    anchorDate: date.dueOn ?? (every ? how.today : rule.anchorDate),
+    anchorKm: rule.everyKm === null ? rule.anchorKm : (date.dueKm ?? rule.anchorKm),
+  };
+  let seq = 1;
+  if (every && after.anchorDate !== null)
+    seq = Math.max(seq, intervalsUntil(after.anchorDate, every, addDays(how.today, 1)));
+  if (after.everyKm !== null && how.odometerKm !== undefined)
+    seq = Math.max(seq, Math.floor((how.odometerKm - (after.anchorKm ?? 0)) / after.everyKm) + 1);
+  return { rule: after, next: dateAt(after, seq) };
+}
+
+/**
+ * Takes back "done" or "skip". `before` is the schedule as it was. Give the closed date the values in
+ * `reopened`, and when `replaceNext` is true, the date that followed becomes `replaced`.
+ */
+export function undo(
+  now: Rule,
+  before: Pick<Rule, "anchorDate" | "anchorKm" | "everyN">,
+): { rule: Rule; reopened: { ruleVersion?: number; seq?: number }; replaceNext: boolean } {
+  if (now.mode === "once" || now.mode === "fixed") return { rule: now, reopened: {}, replaceNext: false };
+  const { anchorDate, anchorKm, everyN } = before;
+  const rule = { ...now, anchorDate, anchorKm, everyN, ruleVersion: now.ruleVersion + 1 };
+  return { rule, reopened: { ruleVersion: rule.ruleVersion, seq: 0 }, replaceNext: true };
+}
+
+/** Fills in the date of a paper that was still missing. */
+export function giveDate(
+  rule: Rule,
+  date: PlannedDate,
+  dueOn: Day,
+): { ok: true; rule: Rule; date: PlannedDate } | Refusal {
+  if (rule.anchorDate !== null && dueOn <= rule.anchorDate)
+    return { ok: false, path: "newDueOn", code: "date_in_past" };
+  return { ok: true, rule: { ...rule, anchorDate: dueOn }, date: { ...date, dueOn, needsDate: false } };
+}
+
+/**
+ * Changes the rule. The dates in `replace` become `replaced`, and then `plan` adds the new ones.
+ * Closed dates, late ones and the one of today stay, because somebody has to deal with them.
+ */
+export function changeRule<Stored extends StoredDate>(
+  rule: Rule,
+  changes: Partial<Omit<Rule, "ruleVersion">>,
+  dates: readonly Stored[],
+  today: Day,
+): { rule: Rule; replace: Stored[] } {
+  const reached = (day: Day | null) => day !== null && day <= today;
+  return {
+    rule: { ...rule, ...changes, ruleVersion: rule.ruleVersion + 1 },
+    replace: dates.filter(
+      (date) =>
+        date.status === "open" && !reached(date.dueOn) && !reached(date.movedTo) && !reached(date.guessOn),
+    ),
+  };
+}
+
+/** The days of a `fixed` rule in a period, for a calendar. The other modes depend on what people do. */
+export function fixedDays(rule: Rule, from: Day, to: Day): Day[] {
+  const every = everyOf(rule);
+  if (rule.mode !== "fixed" || !every || rule.anchorDate === null) return [];
+  const days: Day[] = [];
+  for (let seq = intervalsUntil(rule.anchorDate, every, from); ; seq++) {
+    const day = dateAt(rule, seq)?.dueOn;
+    if (!day || day > to) return days;
+    days.push(day);
+  }
+}
