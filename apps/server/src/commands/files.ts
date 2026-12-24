@@ -86,7 +86,7 @@ export function filesCommands(
       const counts = sql`(${files.status} = 'ready' or ${waiting})`;
       const [used] = await db
         .select({
-          proofs: sql<number>`(count(*) filter (where ${column} = ${of.id} and ${files.deletedAt} is null and ${counts}))::int`,
+          proofs: sql<number>`(count(*) filter (where ${column} = ${of.id} and ${files.deletedAt} is null and (${files.status} = 'ready' or (${waiting} and ${files.uploadedBy} = ${person.id}))))::int`,
           waiting: sql<number>`(count(*) filter (where ${files.uploadedBy} = ${person.id} and ${waiting}))::int`,
           bytes: sql<number>`coalesce(sum(${files.bytes}) filter (where ${counts}), 0)::float8`,
         })
@@ -126,7 +126,8 @@ export function filesCommands(
         if (Date.now() - row.createdAt.getTime() > uploadHours * 60 * 60 * 1000) throw new Refusal("gone");
         const found = clean(await readBytes(c, row.bytes));
         // The bytes can take a minute, and the person may have left since then.
-        await look();
+        const still = await look();
+        if (still.status === "ready") return toFile(still);
         if (typeof found === "string") {
           await enter(person, homeId, true, ({ db }) =>
             db.update(files).set({ deletedAt: new Date() }).where(eq(files.id, fileId)),

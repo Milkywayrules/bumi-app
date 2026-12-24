@@ -60,7 +60,9 @@ export async function passOn(
     clearTimeout(timer);
     leave();
   };
+  let over = false;
   const breakOff = () => {
+    over = true;
     end();
     reader.cancel().catch(() => undefined);
     // The length was promised, so the reader can only learn it from a connection that ends.
@@ -72,10 +74,13 @@ export async function passOn(
       async pull(to) {
         try {
           const { done, value } = await reader.read();
+          // The reader went away meanwhile. That is no fault of the storage.
+          if (over) return;
           if (!done) return to.enqueue(value);
           end();
           to.close();
         } catch (error) {
+          if (over) return;
           // Here and not in the library, which would print the address of the storage.
           log("a file broke off", errorKind(error));
           breakOff();

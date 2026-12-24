@@ -189,7 +189,8 @@ test("a slow second upload cannot replace a file that we have looked at", async 
   const { sari, home, announce } = await newHome();
   const { id } = (await announce(photos.jpeg)).body;
   const path = `${home}/files/${id}/content`;
-  const slow = slowly(sari, path, pdf);
+  // The same file, written in capital letters.
+  const slow = slowly(sari, path.replace(id, id.toUpperCase()), pdf);
   await slow.begun;
   const quick = upload(sari, path, photos.jpeg);
   slow.finish();
@@ -436,6 +437,17 @@ test("a reader who stops reading, and a storage that breaks off, give their plac
     20,
   );
   await expect.poll(() => [left, cancelled]).toEqual([["late"], true]);
+  const never = new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) });
+  const reader = (
+    await passOn(
+      c,
+      () => left.push("closed"),
+      async () => never,
+    )
+  ).getReader();
+  void reader.read();
+  await reader.cancel();
+  expect(JSON.stringify(vi.mocked(process.stdout.write).mock.calls)).not.toContain("a file broke off");
 
   const broken = new ReadableStream<Uint8Array>({
     pull: () => Promise.reject(new Error("connect ECONNREFUSED 10.0.0.1:443")),
@@ -453,7 +465,7 @@ test("a reader who stops reading, and a storage that breaks off, give their plac
       () => Promise.reject(new Error("away")),
     ),
   ).rejects.toThrow("away");
-  expect(left).toEqual(["late", "broken", "away"]);
+  expect(left).toEqual(["late", "closed", "broken", "away"]);
   expect(JSON.stringify(vi.mocked(process.stdout.write).mock.calls)).not.toContain("10.0.0.1");
 });
 
