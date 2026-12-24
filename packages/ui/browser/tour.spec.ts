@@ -44,3 +44,49 @@ test("the page behind cannot be used during the tour", async ({ page }) => {
   for (let presses = 0; presses < 5; presses++) await page.keyboard.press("Tab");
   await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
 });
+
+for (const [width, height] of [
+  [375, 553],
+  [844, 390],
+  [320, 568],
+] as const) {
+  test(`every step fits a window of ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const step = page.getByRole("dialog");
+    for (let number = 1; number <= 4; number++) {
+      await expect(step).toContainText(`${number} dari 4`);
+      await expect(step).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("ArrowRight");
+    }
+  });
+}
+
+test("the light follows the button when the phone is turned", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Lanjut" })).toBeFocused();
+  for (let step = 0; step < 3; step++) await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog")).toContainText("4 dari 4");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(async () => {
+    const [button, light] = await Promise.all([
+      page.locator('[data-tour="add"]:visible').boundingBox(),
+      page.getByTestId("light").boundingBox(),
+    ]);
+    expect(light!.x).toBeCloseTo(button!.x - 6, 0);
+    expect(light!.y).toBeCloseTo(button!.y - 6, 0);
+  }).toPass({ timeout: 3000 });
+});
+
+test("a step whose element disappears is left out", async ({ page }) => {
+  await expect(page.getByRole("dialog")).toContainText("1 dari 4");
+  await page.evaluate(() => document.querySelector('[data-tour="first"]')!.setAttribute("hidden", ""));
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Lalu yang berikutnya");
+  await expect(page.getByRole("dialog")).toContainText("1 dari 3");
+});
+
+test("a press beside the step leaves the arrow keys working", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Lanjut" })).toBeFocused();
+  await page.mouse.click(5, 5);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog")).toContainText("2 dari 4");
+});

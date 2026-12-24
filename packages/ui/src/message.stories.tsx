@@ -5,16 +5,21 @@ import { Messages, useMessage } from "./message.tsx";
 
 function Page({ text }: { text: string }) {
   const [paid, setPaid] = useState(false);
+  const [undone, setUndone] = useState(0);
   const show = useMessage();
   const pay = () => {
     setPaid(true);
-    show({ text, undo: { label: "Batalkan", onClick: () => setPaid(false) } });
+    show({
+      text,
+      undo: { label: "Batalkan", onClick: () => (setPaid(false), setUndone((times) => times + 1)) },
+    });
   };
   const first = useRef(pay);
   useEffect(() => first.current(), []);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="w-full">{paid ? "Lunas" : "Belum dibayar"}</p>
+      <p className="w-full text-ink-quiet">Dibatalkan {undone} kali</p>
       <Button onClick={pay}>Sudah dibayar</Button>
       <Button look="quiet" onClick={() => show({ text: "Pengingat tersimpan" })}>
         Simpan pengingat
@@ -27,7 +32,7 @@ const meta = {
   component: Page,
   args: { text: "Air ditandai lunas" },
   render: (args) => (
-    <Messages closeLabel="Tutup">
+    <Messages labels={{ region: "Pesan", close: "Tutup" }}>
       <Page {...args} />
     </Messages>
   ),

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { TextField } from "./field.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
 
 const meta = {
@@ -55,5 +56,17 @@ export const LongText: Story = {
       })),
     },
     holidays: { "2026-12-24": "Cuti Bersama Hari Raya Natal", "2026-12-25": "Hari Raya Natal" },
+  },
+};
+/** A page may need a moment before it shows another month. */
+export const ArrivesLate: Story = {
+  render: function Late(args) {
+    const [month, setMonth] = useState(args.month);
+    return (
+      <div className="grid max-w-3xl gap-4">
+        <MonthCalendar {...args} month={month} onMonth={(to) => setTimeout(() => setMonth(to), 400)} />
+        <TextField label="Cari tagihan" name="search" />
+      </div>
+    );
   },
 };

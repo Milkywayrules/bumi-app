@@ -1,6 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "./button.tsx";
+import { findSeen, focusHeading } from "./focus.ts";
 
 export type TourStep = {
   /** The `data-tour` of the element. A step whose element is not on the page is left out. */
@@ -24,44 +25,55 @@ type Props = {
   onEnd: (result: { finished: boolean; step: number }) => void;
 };
 
-type Found = TourStep & { element: HTMLElement };
+type Spot = { element: HTMLElement; side: "top" | "bottom" };
 
-/** Only what is seen, because the menu has its button twice and hides one. */
-const find = (selector: string) =>
-  [...document.querySelectorAll<HTMLElement>(selector)].find((one) => one.getClientRects().length > 0);
+const elementOf = ({ target }: TourStep) => findSeen(`[data-tour="${target}"]`);
 
 /** Draw it when the person asks for the tour, on a page that is already drawn. */
 export function Tour({ steps, labels, onEnd }: Props) {
-  const [found, setFound] = useState<readonly Found[]>([]);
+  const [left, setLeft] = useState(steps);
   const [at, setAt] = useState(0);
+  const [spot, setSpot] = useState<Spot | null>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const start = useRef({ steps, onEnd });
+  const step = left[at];
 
+  // Again on every step and whenever the page changes, such as when a phone is turned.
+  const look = useCallback(() => {
+    if (!step) return;
+    const element = elementOf(step);
+    if (!element) {
+      setLeft((before) => before.filter((one) => one !== step));
+      setAt((before) => Math.max(0, Math.min(before, left.length - 2)));
+      return;
+    }
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+    const { top, bottom } = element.getBoundingClientRect();
+    setSpot({ element, side: innerHeight - bottom >= top ? "bottom" : "top" });
+  }, [step, left.length]);
   useEffect(() => {
-    const here = start.current.steps.flatMap((step) => {
-      const element = find(`[data-tour="${step.target}"]`);
-      return element ? [{ ...step, element }] : [];
-    });
-    if (here.length > 0) setFound(here);
-    else start.current.onEnd({ finished: false, step: 0 });
-  }, []);
-
-  const step = found[at];
-  const element = step?.element;
-  useEffect(() => {
-    element?.scrollIntoView({ block: "center", behavior: "instant" });
+    look();
     // "Back" is gone on the first step, and it may have had the focus.
     next.current?.focus({ preventScroll: true });
-  }, [element]);
-  if (!step) return null;
+    addEventListener("resize", look);
+    return () => removeEventListener("resize", look);
+  }, [look]);
 
-  const isLast = at === found.length - 1;
+  // Only once the page is there, because the tour may be drawn together with it.
+  const start = useRef(steps);
+  useEffect(() => setLeft(start.current.filter(elementOf)), []);
+
+  const ended = useRef(onEnd);
+  const isEmpty = left.length === 0;
+  useEffect(() => {
+    if (isEmpty) ended.current({ finished: false, step: 0 });
+  }, [isEmpty]);
+  if (!step || !spot) return null;
+
+  const isLast = at === left.length - 1;
   const end = (finished: boolean) => {
     onEnd({ finished, step: at });
-    const heading = find("h1");
-    heading?.setAttribute("tabindex", "-1");
     // After the tour is gone, because until then it holds the focus.
-    requestAnimationFrame(() => heading?.focus());
+    requestAnimationFrame(focusHeading);
   };
   const goOn = () => (isLast ? end(true) : setAt(at + 1));
   const onKeyDown = (event: KeyboardEvent) => {
@@ -80,16 +92,14 @@ export function Tour({ steps, labels, onEnd }: Props) {
       }}
     >
       <Popover.Portal>
-        <Light element={step.element} />
+        <Light element={spot.element} onLost={look} />
         <Popover.Positioner
-          anchor={step.element}
+          anchor={spot.element}
+          side={spot.side}
           sideOffset={16}
           collisionPadding={16}
-          // Beside a tall element there is no room, so there the step may lie on top of it.
-          collisionAvoidance={{
-            side: step.element.offsetHeight > innerHeight / 2 ? "shift" : "flip",
-            fallbackAxisSide: "none",
-          }}
+          // Without enough room, such as on a phone on its side, the step lies on top of the element.
+          collisionAvoidance={{ side: "shift", fallbackAxisSide: "none" }}
           className="z-50 transition-[top,left,right,bottom,transform] duration-200"
         >
           <Popover.Popup
@@ -99,7 +109,7 @@ export function Tour({ steps, labels, onEnd }: Props) {
             className="max-h-[80dvh] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-card bg-paper p-5 text-ink forced-colors:border"
           >
             <div aria-live="polite">
-              <p className="font-medium text-ink-quiet">{labels.progress(at + 1, found.length)}</p>
+              <p className="font-medium text-ink-quiet">{labels.progress(at + 1, left.length)}</p>
               <Popover.Title className="type-display mt-1 text-2xl leading-tight">{step.title}</Popover.Title>
               <Popover.Description className="mt-1.5">{step.text}</Popover.Description>
             </div>
@@ -135,10 +145,11 @@ export function Tour({ steps, labels, onEnd }: Props) {
 }
 
 /** Leaves one element bright and darkens the rest, which cannot be pressed meanwhile. */
-function Light({ element }: { element: Element }) {
+function Light({ element, onLost }: { element: HTMLElement; onLost: () => void }) {
   const light = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const place = () => {
+      if (element.getClientRects().length === 0) return onLost();
       const { top, left, width, height } = element.getBoundingClientRect();
       const edge = 6;
       Object.assign(light.current!.style, {
@@ -158,11 +169,13 @@ function Light({ element }: { element: Element }) {
       removeEventListener("resize", place);
       removeEventListener("scroll", place, true);
     };
-  }, [element]);
+  }, [element, onLost]);
   return (
-    <div className="fixed inset-0 z-40 overflow-hidden">
+    // A press here would take the focus, and with it the arrow keys, out of the step.
+    <div className="fixed inset-0 z-40 overflow-hidden" onMouseDown={(event) => event.preventDefault()}>
       <div
         ref={light}
+        data-testid="light"
         className="absolute rounded-card shadow-[0_0_0_3px_var(--scene-action),0_0_0_200vmax_var(--shade)] transition-[top,left,width,height] duration-200 forced-colors:border-4"
       />
     </div>

@@ -44,3 +44,22 @@ test("Alt with an arrow is left to the browser", async ({ page }) => {
   await page.keyboard.press("Alt+ArrowUp");
   await expect(day).toBeFocused();
 });
+
+test.describe("a month that arrives late", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/iframe.html?id=month-calendar--arrives-late&viewMode=story");
+    await page.getByRole("button", { name: /28 Desember/ }).focus();
+    await page.keyboard.press("ArrowDown");
+  });
+
+  test("takes the focus along", async ({ page }) => {
+    await expect(page.locator("[data-day='2027-01-04']")).toBeFocused();
+  });
+
+  test("leaves the focus where the person went meanwhile", async ({ page }) => {
+    const field = page.getByLabel("Cari tagihan");
+    await field.focus();
+    await expect(page.locator("[data-day='2027-01-04']")).toBeVisible();
+    await expect(field).toBeFocused();
+  });
+});
