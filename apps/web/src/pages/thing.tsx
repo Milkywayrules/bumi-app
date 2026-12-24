@@ -9,16 +9,18 @@ import {
   type WholeThing,
 } from "@app/contract";
 import { Button, Choice, Dialog, Icon, ItemPicture, itemOf, Status, TextField, useMessage } from "@app/ui";
-import { useLoaderData, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
+import { useLoaderData, useNavigate, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { addressOfProof, api, lastChange } from "../api.ts";
 import { Heading, PageTitle } from "../page.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { Claim } from "../parts/claim.tsx";
-import { type Household, useHousehold } from "../parts/household.ts";
+import { type Household, useHouseholds } from "../parts/household.ts";
 import { AddProof } from "../parts/pay-dialog.tsx";
 import { usePay } from "../parts/pay.tsx";
+import { usePrivate } from "../parts/private.ts";
+import { Share } from "../parts/share.tsx";
 import { ShiftDialog } from "../parts/shift-dialog.tsx";
 import { useUndo } from "../parts/undo.ts";
 import { askedFor, isLate, soonDays, useWords } from "../say.ts";
@@ -29,11 +31,12 @@ export function ThingPage() {
   const paid = useTranslations("overview")("paid");
   const things = useTranslations("things");
   const words = useWords();
-  const homeId = useRouteContext({ from: "/inside" }).session.home!.id;
   const shown = useLoaderData({ from: "/inside/things/$thingId" });
-  const { today, whole, dates, history, members } = shown;
-  const household = useHousehold(members);
-  const pay = usePay({ homeId, today, household });
+  const { homeId, today, whole, dates, history, members } = shown;
+  const householdOf = useHouseholds(members);
+  const household = householdOf(homeId);
+  const pay = usePay({ today, householdOf });
+  const onlyMe = usePrivate().labelOf(homeId);
   const [asking, setAsking] = useState<"edit" | "delete" | "shift" | null>(null);
   // News can arrive while somebody types. The form goes on from what it showed when it was opened.
   const [opened, setOpened] = useState(shown);
@@ -54,6 +57,12 @@ export function ThingPage() {
           <PageTitle title={whole.name} tab={things("title")} />
           {next && (
             <Status state={isLate(next, today) ? "late" : "soon"}>{words.when(next.day, today)}</Status>
+          )}
+          {onlyMe && (
+            <p className="inline-flex items-center gap-1.5 text-ink-quiet">
+              <Icon name="lock" className="size-[1.1em]" />
+              {onlyMe}
+            </p>
           )}
         </div>
       </header>
@@ -107,7 +116,8 @@ export function ThingPage() {
         </div>
       </section>
       <History key={whole.id} homeId={homeId} thingId={whole.id} first={history} household={household} />
-      <div className="md:col-span-2">
+      <div className="flex flex-wrap gap-2 md:col-span-2">
+        <Share homeId={homeId} thing={whole} />
         <Button look="quiet" onClick={() => setAsking("delete")}>
           {t("deleteThing", { thing: whole.name })}
         </Button>

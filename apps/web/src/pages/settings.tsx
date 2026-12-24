@@ -18,7 +18,8 @@ const zones = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"] as const satisf
 export function Settings() {
   const t = useTranslations("settings");
   const { session } = useRouteContext({ from: "/inside" });
-  const { me, home, homes, waiting } = session;
+  const { me, home, homes, waiting, personal } = session;
+  const mine = useTranslations("private");
   return (
     <Page title={t("title")}>
       <div className="mt-6 grid gap-x-10 gap-y-9 md:grid-cols-2">
@@ -46,6 +47,27 @@ export function Settings() {
           )}
           {waiting.length > 0 && <Waiting personId={me.id} homes={waiting} />}
         </Part>
+        {personal && (
+          <Part title={mine("title")}>
+            <p className="text-ink-quiet">{mine("text")}</p>
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink
+                look="quiet"
+                icon="clock"
+                link={<Link to="/settings/history" search={{ private: true }} />}
+              >
+                {t("history")}
+              </ButtonLink>
+              <ButtonLink
+                look="quiet"
+                icon="bin"
+                link={<Link to="/settings/bin" search={{ private: true }} />}
+              >
+                {t("bin")}
+              </ButtonLink>
+            </div>
+          </Part>
+        )}
         <Part title={t("you")}>
           <NameForm key={me.name} name={me.name ?? ""} />
         </Part>

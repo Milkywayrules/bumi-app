@@ -24,6 +24,9 @@ export const Later: Story = { args: { item: "router", name: "Internet", amount: 
 export const WithoutAmount: Story = {
   args: { item: "scooter", name: "Motor Bagas", detail: "Ganti oli 290 km lagi" },
 };
+export const OnlyMe: Story = {
+  args: { item: "receipt", name: "Cicilan", onlyMe: "Hanya kamu yang lihat", amount: "Rp\u00a0750.000" },
+};
 export const LongText: Story = {
   args: {
     name: "Tagihan air rumah orang tua di Yogyakarta",

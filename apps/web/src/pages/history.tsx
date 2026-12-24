@@ -1,6 +1,6 @@
 import { brand, type Change, type Member } from "@app/contract";
 import { Button } from "@app/ui";
-import { useLoaderData, useRouteContext } from "@tanstack/react-router";
+import { useLoaderData } from "@tanstack/react-router";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { api } from "../api.ts";
@@ -13,10 +13,17 @@ type ChangePage = { items: Change[]; next: string | null };
 
 /** Everything that people did at home, with a way back from their last steps. */
 export function History() {
-  const { session } = useRouteContext({ from: "/inside" });
-  const { first, members } = useLoaderData({ from: "/inside/settings/history" });
-  const home = session.home!; // The route sends away somebody without a home.
-  return <List key={home.id} homeId={home.id} homeName={home.name} first={first} members={members} />;
+  const { home, first, members } = useLoaderData({ from: "/inside/settings/history" });
+  const onlyMe = useTranslations("private")("title");
+  return (
+    <List
+      key={home.id}
+      homeId={home.id}
+      homeName={home.personal ? onlyMe : home.name}
+      first={first}
+      members={members}
+    />
+  );
 }
 
 function List({
