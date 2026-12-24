@@ -49,7 +49,7 @@ mindmap
 
 | Label | Meaning |
 | --- | --- |
-| `product` `tech` `design` `growth` `crew` | A research track covers it now. `growth` results are [private](../AGENTS.md#this-repository-is-public) |
+| `product` `tech` `design` `growth` | A research track covers it now. `growth` results are [private](../AGENTS.md#this-repository-is-public) |
 | `settled` | Decided, mostly in the [founding decisions](decisions/2026-12-24-founding-decisions.md) |
 | `open` | Nobody covers it yet, see [open topics](#open-topics-and-when-they-matter) |
 | `later` | On purpose not in version one |
@@ -210,10 +210,10 @@ A label covers everything below it until another label replaces it. Update the l
 
 ## 9. Crew and operations
 
-- **9.1 Crew** `crew`: teams, named members from roles and personalities, talking directly
-- **9.2 Workflow** `crew`: flow, states, parallel work, complex cases
+- **9.1 [Crew](../crew/README.md)** `settled`: teams, named members from roles and personalities, talking directly
+- **9.2 [Workflow](workflow.md)** `settled`: flow, states, parallel work, complex cases
 - **9.3 Learning loop** `settled`: [lessons](lessons/README.md)
-- **9.4 Tools** `crew`: memory, reverse engineering
+- **9.4 Tools** `settled`: [no memory tool](decisions/2026-12-24-no-memory-tool.md), [no reverse engineering tool](decisions/2026-12-24-no-reverse-engineering-tool.md)
 - **9.5 Repository** `settled`: [rules](../AGENTS.md), [contributing](../CONTRIBUTING.md), [skills](skills.md), [versioning](versioning.md)
 - **9.6 Accounts and keys** ➕ `open`: who holds the domain, email, storage and Telegram bot, and how the owner gets back in
 

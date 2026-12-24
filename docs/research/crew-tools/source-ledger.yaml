@@ -1,0 +1,125 @@
+schema_version: "1.0"
+research_slug: crew-tools
+generated_at: "2026-12-24T13:30:00Z"
+source_boundary: public-extended
+domain_primary: technical
+
+sources:
+  - id: S1
+    url: https://code.claude.com/docs/en/claude-projects.md
+    title: "Let Claude coordinate ongoing work with Projects"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Hooks in `.claude/settings.json` - Not run."
+    claim_ids: [C1]
+  - id: S2
+    url: https://code.claude.com/docs/en/cloud-environments.md
+    title: "Cloud environments"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "the proxy rejects branch deletions and pushes of anything other than a branch, such as a tag"
+    claim_ids: [C1]
+  - id: S3
+    url: https://code.claude.com/docs/en/sub-agents.md
+    title: "Create custom subagents"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "the `memory` field has no effect and the subagent launches without the memory instructions"
+    claim_ids: [C1]
+  - id: S4
+    url: https://github.com/DeusData/codebase-memory-mcp
+    title: "codebase-memory-mcp"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "indexes and queries locally and collects no telemetry"
+    claim_ids: [C2]
+  - id: S5
+    url: https://arxiv.org/html/2603.27277
+    title: "Codebase-Memory preprint"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "achieves 83% answer quality versus 92% for a file-exploration agent, at ten times fewer tokens"
+    claim_ids: [C2, C3]
+  - id: S6
+    url: https://github.com/Graphify-Labs/graphify
+    title: "Graphify"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "No telemetry, no usage tracking, no analytics."
+    claim_ids: [C2]
+  - id: S7
+    url: https://dev.to/rentierdigital/i-installed-a-knowledge-graph-on-claude-code-14-days-later-the-audit-killed-my-enthusiasm-1p1n
+    title: "I installed a knowledge graph on Claude Code"
+    tier: T3
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Across 60 sessions, the agent fired around 1,500 hook reminders and invoked the graph exactly 0 times."
+    claim_ids: [C3]
+  - id: S8
+    url: https://arxiv.org/abs/2602.11988
+    title: "Evaluating AGENTS.md"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "does not generally improve task success rates, while increasing inference cost by over 20% on average"
+    claim_ids: [C3]
+  - id: S9
+    url: https://github.com/morluto/rea
+    title: "REA"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "REA: Reverse Engineer Anything"
+    claim_ids: [C4]
+  - id: S10
+    url: https://raw.githubusercontent.com/morluto/rea/main/docs/reference/supported-targets.md
+    title: "REA supported targets"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "REA requires Node.js 22.x"
+    claim_ids: [C4]
+  - id: S11
+    url: https://github.com/morluto/rea/blob/main/SECURITY.md
+    title: "REA security notes"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "This is not a sandbox and does not protect against malicious processes already running as the same operating-system user."
+    claim_ids: [C4]
+  - id: S12
+    url: https://www.wipo.int/wipolex/en/text/370377
+    title: "Copyright law of Indonesia, UU 28/2014"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Setiap Orang dilarang merusak, memusnahkan, menghilangkan, atau membuat tidak berfungsi sarana kontrol teknologi"
+    claim_ids: [C5]
+
+claims:
+  - id: C1
+    text: "Repository files fit our sessions, and most memory tools do not."
+    source_ids: [S1, S2, S3]
+    confidence: {headline: 77, SQ: 90, EC: 60, CG: 80, CO: 65, VR: 85}
+  - id: C2
+    text: "Both memory tools mainly find code, and what they hold on decisions lives outside our reviews."
+    source_ids: [S4, S5, S6]
+    confidence: {headline: 69, SQ: 75, EC: 60, CG: 70, CO: 60, VR: 75}
+  - id: C3
+    text: "There is no independent evidence yet that a code map would help us."
+    source_ids: [S5, S7, S8]
+    confidence: {headline: 57, SQ: 55, EC: 45, CG: 60, CO: 45, VR: 75}
+  - id: C4
+    text: "A reverse engineering tool answers a question that we do not have."
+    source_ids: [S9, S10, S11]
+    confidence: {headline: 66, SQ: 75, EC: 50, CG: 65, CO: 60, VR: 75}
+  - id: C5
+    text: "Copyright law gives no clear permission to decompile a competitor's app."
+    source_ids: [S12]
+    confidence: {headline: 62, SQ: 90, EC: 40, CG: 60, CO: 50, VR: 65}

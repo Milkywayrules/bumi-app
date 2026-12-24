@@ -8,6 +8,7 @@
 ^crew/
 (^|/)scripts/
 ^docs/(decisions|lessons)/
+^docs/(workflow|skills|versioning)\.md$
 (^|/)(AGENTS|CLAUDE|CONTRIBUTING|SECURITY)\.md$
 (^|/)\.mcp\.json$
 (^|/)\.(gitleaks[^/]*|gitattributes)$

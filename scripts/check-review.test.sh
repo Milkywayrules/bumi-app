@@ -19,7 +19,7 @@ failures=0
 # expect pass|fail NAME TITLE BODY
 expect() {
   local want="$1" name="$2" got=pass
-  PR_TITLE="$3" PR_BODY="$4" bash scripts/check-review.sh main >/dev/null 2>&1 || got=fail
+  PR_TITLE="$3" PR_BODY="$4"$'\n'"${issue-Closes #1}" bash scripts/check-review.sh main >/dev/null 2>&1 || got=fail
   [[ "$got" == "$want" ]] || { echo "FAIL: $name: expected $want, got $got" >&2; failures=1; }
 }
 
@@ -39,6 +39,9 @@ expect fail "a review without a result" "docs: add a page" "Reviewed: code, $new
 expect fail "a review inside a comment" "docs: add a page" "<!-- "$'\n'"$code"$'\n'" -->"
 expect fail "a review inside an unclosed comment" "docs: add a page" "<!-- "$'\n'"$code"
 expect fail "a review with open findings" "docs: add a page" "Reviewed: code, $new, two blocking findings, not fixed"
+issue="" expect fail "no issue" "docs: add a page" "$code"
+issue="No issue: <reason>" expect fail "a reason left as it was" "docs: add a page" "$code"
+issue="No issue: typo" expect pass "a reason for no issue" "docs: add a page" "$code"
 expect fail "a review with an exception" "docs: add a page" "$code except one"
 expect pass "a review with a note" "docs: add a page" "$code, two small ones fixed"
 expect fail "an email address in the title" "docs: add budi@""gmail.com" "$code"

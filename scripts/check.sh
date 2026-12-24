@@ -164,6 +164,13 @@ check_files
 python3 scripts/check_private.py --self-test || failed=1
 python3 scripts/check_private.py "$base" || failed=1
 python3 .claude/skills/bumi-write-like-a-human/scripts/check_text.py --self-test >/dev/null || fail "the self-test of check_text.py fails"
+python3 scripts/board.py --self-test || failed=1
+if command -v node >/dev/null; then
+  node scripts/build-crew.mjs --check || failed=1
+  node --test scripts/build-crew.test.mjs >/dev/null || fail "the tests of build-crew.mjs fail. Run: node --test scripts/build-crew.test.mjs"
+else
+  fail "node is needed to check the crew files"
+fi
 bash scripts/check-review.test.sh || fail "the tests of scripts/check-review.sh fail"
 [[ -z "$base" ]] || check_commits "$base"
 if [[ -n "$base" ]]; then check_people "$base..HEAD"; else check_people -1; fi

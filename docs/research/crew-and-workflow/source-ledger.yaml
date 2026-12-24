@@ -1,0 +1,209 @@
+schema_version: "1.0"
+research_slug: crew-and-workflow
+generated_at: "2026-12-24T13:30:00Z"
+source_boundary: public-extended
+domain_primary: technical
+
+sources:
+  - id: S1
+    url: https://arxiv.org/html/2611.33893v1
+    title: "When are parallel subagents effective for coding?"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "only about 1 to 5 percentage points, at up to 3.8 times the cost of a single agent"
+    claim_ids: [C1]
+  - id: S2
+    url: https://arxiv.org/abs/2512.08296
+    title: "Towards a science of scaling agent systems"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "ranges from +80.8% on decomposable financial reasoning to -70.0% on sequential planning"
+    claim_ids: [C1]
+  - id: S3
+    url: https://arxiv.org/abs/2603.21489
+    title: "Effective strategies for asynchronous software engineering agents"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "CAID improves accuracy over single-agent baselines by 25.6% absolute on paper reproduction tasks"
+    claim_ids: [C1]
+  - id: S4
+    url: https://arxiv.org/html/2609.25396
+    title: "Passes alone, fails together"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "GPT-5.5 produced interference in 105/108 runs (97%), with failures on all 12 helpers despite clean textual merges"
+    claim_ids: [C3]
+  - id: S5
+    url: https://arxiv.org/abs/2607.04697
+    title: "AI agent pull requests on GitHub"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "41.7% vs. 19.8%, respectively, with non-overlapping 95% confidence intervals"
+    claim_ids: [C3]
+  - id: S6
+    url: https://arxiv.org/abs/2603.24284
+    title: "The specification gap"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "two-agent integration accuracy drops from 58% to 25% as detail is removed"
+    claim_ids: [C3]
+  - id: S7
+    url: https://arxiv.org/html/2603.18507
+    title: "Expert personas improve alignment but damage accuracy"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "overall: 68.0% vs. 71.6% baseline"
+    claim_ids: [C2]
+  - id: S8
+    url: https://arxiv.org/html/2411.00006v2
+    title: "Personality-guided code generation"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "improved pass rates in 23 out of 28 LLM-dataset combinations"
+    claim_ids: [C2]
+  - id: S9
+    url: https://arxiv.org/html/2603.16244v1
+    title: "More rounds, more noise"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Single-pass CCR (F1 = 0.376) significantly outperformed all multi-turn variants"
+    claim_ids: [C5]
+  - id: S10
+    url: https://arxiv.org/abs/2610.01471
+    title: "When does a second model help?"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "one CCR plus one cross-model review matches more planted errors than two CCR reviews (56.7% vs. 42.7%"
+    claim_ids: [C5]
+  - id: S11
+    url: https://arxiv.org/abs/2607.21656
+    title: "Cross-model code review"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Codex reviewing Claude drafts drops the pass rate from 91.4% to 82.8%"
+    claim_ids: [C5]
+  - id: S12
+    url: https://arxiv.org/html/2606.19616
+    title: "Before the pull request: mining multi-agent coordination"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "duplicate-work rate falls from 0.78 to 0.00"
+    claim_ids: [C4]
+  - id: S13
+    url: https://arxiv.org/abs/2602.11988
+    title: "Evaluating AGENTS.md"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "does not generally improve task success rates, while increasing inference cost by over 20% on average"
+    claim_ids: [C6]
+  - id: S14
+    url: https://arxiv.org/html/2610.32578v1
+    title: "Lessons outlive their failures"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Tools that evolve a harness add lessons faster than they retire them"
+    claim_ids: [C6]
+  - id: S15
+    url: https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+    title: "Effective harnesses for long-running agents"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "see that progress had been made, and declare the job done"
+    claim_ids: [C4]
+  - id: S16
+    url: https://code.claude.com/docs/en/claude-projects.md
+    title: "Let Claude coordinate ongoing work with Projects"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "not enforced settings, so a thread limit you give this way isn't a hard cap"
+    claim_ids: [C4]
+  - id: S17
+    url: https://code.claude.com/docs/en/sub-agents.md
+    title: "Create custom subagents"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "By default, a subagent you define runs on the same model as the conversation that starts it."
+    claim_ids: [C7]
+  - id: S18
+    url: https://code.claude.com/docs/en/costs.md
+    title: "Manage costs"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Agent teams use approximately 7x more tokens than standard sessions when teammates run in plan mode"
+    claim_ids: [C1, C7]
+  - id: S19
+    url: https://code.claude.com/docs/en/memory.md
+    title: "How Claude remembers your project"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "They aren't enforced configuration."
+    claim_ids: [C6]
+  - id: S20
+    url: https://code.claude.com/docs/en/cross-session-messaging.md
+    title: "Cross-session messaging"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "a message from another session never counts as your consent"
+    claim_ids: [C4]
+  - id: S21
+    url: https://techcrunch.com/2026/12/02/instagram-cracks-down-on-undisclosed-realistic-ai-generated-content/
+    title: "Instagram and undisclosed realistic AI content"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "AI-generated content that could be mistaken for an authentic photo needs to have an AI disclosure."
+    claim_ids: [C8]
+
+claims:
+  - id: C1
+    text: "Define many members, but wake only those with separate work."
+    source_ids: [S1, S2, S3, S18]
+    confidence: {headline: 75, SQ: 85, EC: 75, CG: 70, CO: 55, VR: 85}
+  - id: C2
+    text: "Personality should carry tone and not quality."
+    source_ids: [S7, S8]
+    confidence: {headline: 69, SQ: 85, EC: 50, CG: 70, CO: 45, VR: 85}
+  - id: C3
+    text: "Contracts change first and alone, and a clean merge proves little."
+    source_ids: [S4, S5, S6]
+    confidence: {headline: 76, SQ: 85, EC: 70, CG: 80, CO: 55, VR: 85}
+  - id: C4
+    text: "A structured backlog outside the chat is needed."
+    source_ids: [S15, S12, S16, S20]
+    confidence: {headline: 67, SQ: 75, EC: 60, CG: 65, CO: 50, VR: 80}
+  - id: C5
+    text: "One fresh review and a recheck of fixes is a minimum, not proof."
+    source_ids: [S9, S10, S11]
+    confidence: {headline: 72, SQ: 85, EC: 65, CG: 70, CO: 50, VR: 85}
+  - id: C6
+    text: "Lessons should become checks, and rules should be retired."
+    source_ids: [S13, S19, S14]
+    confidence: {headline: 67, SQ: 80, EC: 55, CG: 60, CO: 50, VR: 85}
+  - id: C7
+    text: "Splitting models by role is not shown to save money for us."
+    source_ids: [S17, S18]
+    confidence: {headline: 60, SQ: 75, EC: 40, CG: 55, CO: 40, VR: 80}
+  - id: C8
+    text: "Realistic generated content needs a label check."
+    source_ids: [S21]
+    confidence: {headline: 64, SQ: 70, EC: 40, CG: 85, CO: 45, VR: 75}
