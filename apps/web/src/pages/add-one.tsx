@@ -37,6 +37,8 @@ export function AddOne() {
   return <Form key={what} what={what as BillName} />;
 }
 
+const dayOf = (one: Variant, today: Day) => firstDueDay(templateOf(one, today), today);
+
 function Form({ what }: { what: BillName }) {
   const t = useTranslations("add");
   const back = useTranslations("app");
@@ -62,13 +64,14 @@ function Form({ what }: { what: BillName }) {
   const [due, setDue] = useState<Day>(on ?? (template && firstDueDay(template, today)) ?? "");
   const [every, setEvery] = useState<Often>(template?.everyUnit === "year" ? "year" : "month");
   const [amount, setAmount] = useState("");
-  const [remind, setRemind] = useState<Record<Early, boolean>>({
+  const [remind, setRemind] = useState<Record<Early, boolean | null>>({
     month: true,
     week: true,
     day: true,
-    // For something yearly the week and the day before are enough.
-    same: template?.remindDays.includes(0) ?? true,
+    same: null,
   });
+  // For something yearly the week and the day before are enough, until somebody says otherwise.
+  const isOn = (key: Early) => remind[key] ?? every !== "year";
   const [missing, setMissing] = useState<{ name?: boolean; due?: boolean }>({});
   const [doubted, setDoubted] = useState<Day | null>(null);
   const { busy, problem, run } = useWork();
@@ -79,8 +82,9 @@ function Form({ what }: { what: BillName }) {
   const offered = (Object.keys(early) as Early[]).filter((key) => key !== "month" || every === "year");
   const choose = (next: Variant) => {
     setCompany(next);
-    const day = firstDueDay(templateOf(next, today), today);
-    if (day && !on) setDue(day);
+    // The day of the company before must not stay, but one that somebody typed does.
+    if (dayOf(next, today) || due === dayOf(company as Variant, today))
+      setDue(dayOf(next, today) ?? on ?? "");
   };
   const doubt = due ? doubtAbout({ mode: "fixed", anchorDate: due }, today) : null;
   const save = () => {
@@ -89,7 +93,7 @@ function Form({ what }: { what: BillName }) {
     if (missed.name || missed.due) return;
     if (doubt && doubted !== due) return setDoubted(due);
     const remindDays = [
-      ...offered.flatMap((key) => (remind[key] ? [early[key]] : [])),
+      ...offered.flatMap((key) => (isOn(key) ? [early[key]] : [])),
       ...(template?.remindDays ?? [1, 8, 15, 22]).filter((days) => days > 0),
     ];
     const everyUnit: EveryUnit = every === "year" ? "year" : "month";
@@ -210,7 +214,7 @@ function Form({ what }: { what: BillName }) {
               <SwitchRow
                 key={key}
                 label={t(`remindDays.${key}`)}
-                checked={remind[key]}
+                checked={isOn(key)}
                 onChange={(checked) => setRemind({ ...remind, [key]: checked })}
               />
             ))}

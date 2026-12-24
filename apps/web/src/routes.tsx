@@ -41,11 +41,17 @@ const home = createRoute({
   component: Home,
   loader: async ({ context: { session: known } }) => {
     if (!known) return null;
-    const [overview, messages, notices] = await whileAtHome(known, () =>
-      Promise.all([known.home && api.overview(known.home.id), api.messages(), api.notices()]),
+    const [overview, members, messages, notices] = await whileAtHome(known, () =>
+      Promise.all([
+        known.home && api.overview(known.home.id),
+        known.home && api.members(known.home.id),
+        api.messages(),
+        api.notices(),
+      ]),
     );
     return {
       overview,
+      members: members?.items ?? [],
       unread: [...messages.items, ...notices.items].filter(({ readAt }) => readAt === null).length,
     };
   },
@@ -144,14 +150,15 @@ const things = createRoute({
     if (!known.home) return null;
     const { id } = known.home;
     const today = todayIn(known.home);
-    const [all, overview, dates] = await whileAtHome(known, () =>
+    const [all, overview, dates, members] = await whileAtHome(known, () =>
       Promise.all([
         api.things(id),
         api.overview(id),
         api.dates(id, { from: today, to: addDays(today, farAway), status: "open" }),
+        api.members(id),
       ]),
     );
-    return { all, overview, dates };
+    return { all, overview, dates, members: members.items };
   },
   component: lazyRouteComponent(() => import("./pages/things.tsx"), "Things"),
 });
@@ -166,13 +173,14 @@ const thing = createRoute({
     const today = todayIn(known.home);
     const open = (from: Day, to: Day) => api.dates(id, { from, to, status: "open", thingId });
     try {
-      const [whole, late, coming, history] = await Promise.all([
+      const [whole, late, coming, history, members] = await Promise.all([
         api.thing(id, thingId),
         open(addDays(today, -farAway), addDays(today, -1)),
         open(today, addDays(today, farAway)),
         api.entries(id, thingId),
+        api.members(id),
       ]);
-      return { today, whole, dates: [...late, ...coming], history };
+      return { today, whole, dates: [...late, ...coming], history, members: members.items };
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_found") throw notFound();
       throw error;

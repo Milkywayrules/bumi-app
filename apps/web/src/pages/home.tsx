@@ -1,9 +1,11 @@
-import { type DueDate, daysBetween, type Overview } from "@app/contract";
+import { type DueDate, daysBetween, type Member, type Overview } from "@app/contract";
 import { Button, ButtonLink, DateCard, DateShelf, Icon, itemOf, Scene, SoftCard } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
 import { ChooseBill } from "../parts/choose-bill.tsx";
+import { Claim } from "../parts/claim.tsx";
+import { useHousehold } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { Waiting } from "../parts/waiting.tsx";
 import { askedFor, isLate, soonDays, useWords } from "../say.ts";
@@ -32,7 +34,14 @@ export function Home() {
   const { late, needsDate, soon, next } = data.overview;
   if (!next && late.length + needsDate.length + soon.length === 0)
     return <FirstBill isFirst={false} unread={data.unread} />;
-  return <Attention homeId={session.home.id} overview={data.overview} unread={data.unread} />;
+  return (
+    <Attention
+      homeId={session.home.id}
+      overview={data.overview}
+      members={data.members}
+      unread={data.unread}
+    />
+  );
 }
 
 function FirstBill({ isFirst, unread }: { isFirst: boolean; unread: number }) {
@@ -61,12 +70,23 @@ function ToReminders({ unread }: { unread: number }) {
   );
 }
 
-function Attention({ homeId, overview, unread }: { homeId: string; overview: Overview; unread: number }) {
+function Attention({
+  homeId,
+  overview,
+  members,
+  unread,
+}: {
+  homeId: string;
+  overview: Overview;
+  members: Member[];
+  unread: number;
+}) {
   const t = useTranslations("overview");
   const menu = useTranslations("menu");
   const words = useWords();
   const { today, late, needsDate, soon, next } = overview;
-  const pay = usePay({ homeId, today });
+  const household = useHousehold(members);
+  const pay = usePay({ homeId, today, household });
 
   const nearest = late[0] ?? soon[0] ?? needsDate[0] ?? next!;
   const isNear = nearest.day !== null && daysBetween(today, nearest.day) <= soonDays;
@@ -84,19 +104,23 @@ function Attention({ homeId, overview, unread }: { homeId: string; overview: Ove
       <Scene
         item={itemOf(nearest.thing)}
         title={<PageTitle title={lead} tab={menu("home")} />}
-        detail={
+        detail={[
           !isNear && nearest.day !== null
             ? t("clearText", { thing, day: words.day(nearest.day) })
             : amount === null
               ? nearest.schedule.title
-              : t("asks", { title: nearest.schedule.title, amount: words.money(amount) })
-        }
+              : t("asks", { title: nearest.schedule.title, amount: words.money(amount) }),
+          isNear && household.several && household.whoFor(nearest),
+        ]
+          .filter(Boolean)
+          .join(". ")}
         actions={
           isNear ? (
             <>
               <Button look="scene" onClick={() => pay.ask(nearest)}>
                 {t("paid")}
               </Button>
+              <Claim homeId={homeId} date={nearest} household={household} look="scene-quiet" />
               <ButtonLink look="scene-quiet" link={toThing}>
                 {t("details")}
               </ButtonLink>

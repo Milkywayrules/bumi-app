@@ -5,7 +5,7 @@ import { readAmount } from "../say.ts";
 
 type Props = {
   label: string;
-  help: string;
+  help?: string;
   error: string | undefined;
   /** As it was typed. */
   value: string;

@@ -286,6 +286,25 @@ test("a new day does not bring back a bill that somebody just paid", async () =>
   expect((await dates("&status=open"))[0]).toMatchObject({ day: "2027-02-25" });
 });
 
+test("a new day does not double a bill that somebody just paid in part", async () => {
+  const { ok, send, bill, dates, days } = await newHome();
+  const { schedule } = await bill(monthly);
+  const [{ id, version }] = await dates();
+  await ok("POST", `/occurrences/${id}/done`, {
+    clientId: uuid(),
+    version,
+    settledOn: "2027-01-10",
+    payment: { amountIdr: 100, paidBy: null, partial: true },
+  });
+  const before = await days();
+  const change = { version: 1, nextDate: { id, version }, rule: { anchorDate: "2027-01-25" } };
+  const refused = await send("PATCH", `/schedules/${schedule.id}`, change);
+  expect(refused).toMatchObject({ status: 409, body: { code: "stale" } });
+  expect(await days()).toEqual(before);
+  // An amount changes nothing about the days.
+  await ok("PATCH", `/schedules/${schedule.id}`, { version: 1, nextDate: { id, version }, expectedIdr: 5 });
+});
+
 test("a new rule keeps a bill that is paid in part, and what people said about the others", async () => {
   const { sari, ok, bill, dates } = await newHome();
   const { schedule } = await bill(monthly, { expectedIdr: 500 });

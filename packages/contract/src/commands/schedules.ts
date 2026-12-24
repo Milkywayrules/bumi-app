@@ -139,7 +139,8 @@ export const addSchedule = z.strictObject({
  * rule of now and reads the result with `scheduleRule`.
  *
  * `nextDate` is the open date that the person saw. A payment does not change the version of the schedule, so
- * without it a new day could bring back a bill that somebody just paid in full. With it, the answer is `stale`.
+ * without it a new day could bring back a bill that somebody just paid in full. With it, the answer is `stale`,
+ * also when a part of it is paid by now.
  */
 export const changeSchedule = z.strictObject({
   version,

@@ -63,12 +63,15 @@ export function schedulesCommands(atHome: HomeCommands) {
       const { db, today } = at;
       await mustLiveHere(at, { assigneeId: values.assigneeId, backupId: values.backupId });
       const row = sameVersion(await lockSchedule(at, scheduleId), version);
+      const isPaidInPart = await paidInPart(db, row.id);
       if (nextDate) {
         const dates = await datesOf(db, row);
-        sameVersion(
+        const seen = sameVersion(
           dates.find((date) => date.id === nextDate.id),
           nextDate.version,
         );
+        // Such a date stays where its money is, and the new rule would add the same bill beside it.
+        if (wanted && isPaidInPart(seen)) throw new Refusal("stale", { params: { version: seen.version } });
       }
       const newRule = wanted && changedRule(row, wanted);
       const changes = changesOf(row, values);
@@ -79,7 +82,7 @@ export function schedulesCommands(atHome: HomeCommands) {
           await datesOf(db, row),
           today,
           // The page shows no date that is replaced, so its money would be out of sight.
-          await paidInPart(db, row.id),
+          isPaidInPart,
         );
         await db
           .update(schedules)

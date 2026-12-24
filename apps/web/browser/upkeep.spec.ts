@@ -77,12 +77,20 @@ test("a yearly bill offers a reminder a month ahead, and asks in its own words",
   await expect(page.getByRole("switch", { name: "30 hari sebelumnya" })).toBeVisible();
   await page.getByRole("radio", { name: "Tiap bulan" }).click();
   await expect(page.getByRole("switch", { name: "30 hari sebelumnya" })).toBeHidden();
+  await expect(page.getByRole("switch", { name: "Di hari jatuh tempo" })).toBeChecked();
 });
 
 test("a company whose rule we know fills in the day", async ({ page }) => {
   const { ask } = await signedIn(page);
   await page.goto("/add/internet");
   await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("");
+  await page.getByRole("radio", { name: "IndiHome, tanggal 20" }).click();
+  await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("2027-01-20");
+  // The day of one company does not stay for another one, and the day from the calendar gives way to it.
+  await page.getByRole("radio", { name: "Lainnya" }).click();
+  await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("");
+  await page.goto("/add/internet?on=2027-01-28");
+  await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("2027-01-28");
   await page.getByRole("radio", { name: "IndiHome, tanggal 20" }).click();
   await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("2027-01-20");
   await expect(page.getByText(/internetnya sudah diblokir/)).toBeVisible();

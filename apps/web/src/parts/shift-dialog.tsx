@@ -1,0 +1,81 @@
+import { addDays, type Day, type DueDate } from "@app/contract";
+import { Button, Choice, Dialog, TextField } from "@app/ui";
+import { useState } from "react";
+import { useTranslations } from "use-intl";
+import { api } from "../api.ts";
+import { useWords } from "../say.ts";
+import { Trouble, useFieldError, useSave } from "../work.tsx";
+
+const ways = ["move", "snooze", "skip"] as const;
+type Way = (typeof ways)[number];
+
+type Props = { homeId: string; today: Day; date: DueDate; open: boolean; onClose: () => void };
+
+/** What somebody does with one date that cannot go as planned. The rule and all other dates stay. */
+export function ShiftDialog({ homeId, today, date, open, onClose }: Props) {
+  const t = useTranslations("shift");
+  const app = useTranslations("app");
+  const required = useTranslations("fields")("required");
+  const past = useTranslations("fields")("date_in_past");
+  const words = useWords();
+  const [way, setWay] = useState<Way>("move");
+  const [movedTo, setMovedTo] = useState(date.day ?? "");
+  const [snoozedUntil, setSnoozedUntil] = useState(date.snoozedUntil ?? addDays(today, 1));
+  const { busy, problem, show, run } = useSave({ onOld: onClose });
+  const wrong = useFieldError(problem);
+  const { id, version } = date;
+  const work = {
+    move: () => api.changeDate(homeId, id, { version, movedTo }),
+    snooze: () => api.changeDate(homeId, id, { version, snoozedUntil }),
+    skip: () => api.skipDate(homeId, id, { version }),
+  }[way];
+  const day = { move: movedTo, snooze: snoozedUntil, skip: today }[way];
+  const isPast = way === "snooze" && day !== "" && day <= today;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && !busy && onClose()}
+      title={t("title")}
+      closeLabel={app("close")}
+    >
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (day === "" || isPast) return;
+          void run(async () => {
+            await work();
+            await show(t(`${way}.done`, { thing: date.thing.name, day: words.day(day) }));
+            onClose();
+          });
+        }}
+        className="grid gap-5"
+      >
+        <Choice
+          label={t("title")}
+          options={ways.map((value) => ({ value, label: t(`${value}.label`) }))}
+          value={way}
+          onChange={setWay}
+        />
+        {way === "skip" ? (
+          <p>{t("skip.text")}</p>
+        ) : (
+          <TextField
+            key={way}
+            label={t(`${way}.day`)}
+            help={t(`${way}.text`)}
+            name={way}
+            type="date"
+            value={day}
+            onValueChange={way === "move" ? setMovedTo : setSnoozedUntil}
+            error={day === "" ? required : isPast ? past : wrong(way === "move" ? "movedTo" : "snoozedUntil")}
+          />
+        )}
+        <Trouble problem={problem} />
+        <Button type="submit" wide disabled={busy}>
+          {t(`${way}.label`)}
+        </Button>
+      </form>
+    </Dialog>
+  );
+}

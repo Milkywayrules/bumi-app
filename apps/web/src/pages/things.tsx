@@ -1,8 +1,9 @@
-import type { DueDate, Overview, Thing } from "@app/contract";
+import type { DueDate, Member, Overview, Thing } from "@app/contract";
 import { BillRow, Button, ButtonLink, itemOf, MoneyPanel } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useFormatter, useTranslations } from "use-intl";
 import { Page } from "../page.tsx";
+import { useHousehold } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { askedFor, isLate, useWords } from "../say.ts";
 
@@ -28,13 +29,13 @@ export function Things() {
   );
 }
 
-type Data = { homeId: string; all: Thing[]; overview: Overview; dates: DueDate[] };
+type Data = { homeId: string; all: Thing[]; overview: Overview; dates: DueDate[]; members: Member[] };
 
-function List({ homeId, all, overview, dates }: Data) {
+function List({ homeId, all, overview, dates, members }: Data) {
   const t = useTranslations("things");
   const words = useWords();
   const { today, late, needsDate, soon } = overview;
-  const pay = usePay({ homeId, today });
+  const pay = usePay({ homeId, today, household: useHousehold(members) });
 
   // The earliest date of each thing. What is far beyond the first dates has none here, which is rare.
   const first = new Map<string, DueDate>();
