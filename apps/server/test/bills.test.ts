@@ -249,16 +249,163 @@ test("a new rule replaces the dates to come and keeps the late one", async () =>
     rule: { anchorDate: "2027-01-15", everyN: 1 },
   });
   expect(await days()).toEqual(["2027-01-05", "2027-01-15", "2027-02-15"]);
-  expect((await ok("PATCH", path, { version: 2, rule: { everyN: 1 }, title: "Internet" })).version).toBe(3);
-  expect((await ok("PATCH", path, { version: 3 })).version).toBe(3);
+  const { remindDays } = changed;
+  const same = { version: 2, rule: { everyN: 1 }, title: "Internet", remindDays };
+  expect((await ok("PATCH", path, same)).version).toBe(2);
+  expect((await ok("PATCH", path, { version: 2 })).version).toBe(2);
   for (const [rule, problem] of [
     [{ everyN: null }, "rule.everyN"],
     [{ everyKm: 5 }, "rule"],
     [{ endsOn: "2020-01-01" }, "rule.endsOn"],
   ] as const) {
-    const refused = await send("PATCH", path, { version: 3, rule });
+    const refused = await send("PATCH", path, { version: 2, rule });
     expect(refused.body, problem).toMatchObject({ code: "invalid", fields: [{ path: problem }] });
   }
+});
+
+test("a new rule keeps a bill that is paid in part, and what people said about the others", async () => {
+  const { sari, ok, bill, dates } = await newHome();
+  const { schedule } = await bill(monthly, { expectedIdr: 500 });
+  const [first, second] = await dates();
+  await ok("PATCH", `/occurrences/${first.id}`, { version: 1, billedIdr: 600 });
+  const payment = { amountIdr: 200, paidBy: null, partial: true };
+  await ok("POST", `/occurrences/${first.id}/done`, {
+    clientId: uuid(),
+    version: 2,
+    settledOn: "2027-01-10",
+    payment,
+  });
+  const said = { movedTo: "2027-02-22", snoozedUntil: "2027-02-10", billedIdr: 700 };
+  await ok("PATCH", `/occurrences/${second.id}`, { version: 1, claimed: true, ...said });
+
+  await ok("PATCH", `/schedules/${schedule.id}`, { version: 1, rule: { endsOn: "2028-01-20" } });
+  const [kept, again, ...rest] = await dates();
+  expect(kept).toMatchObject({ id: first.id, paidIdr: 200, billedIdr: 600 });
+  expect(again).toMatchObject({ dueOn: "2027-02-20", claimedBy: await idOf(sari), ...said });
+  expect([again.id === second.id, rest]).toEqual([false, []]);
+  expect((await ok("GET", "/overview")).month).toMatchObject({ openIdr: 400 });
+});
+
+test("two people who change the same thing never overwrite each other", async () => {
+  const { bill, send, ok } = await newHome();
+  const { thing } = await bill(monthly);
+  const path = `/things/${thing.id}`;
+  for (const version of [1, 2, 3]) {
+    const answers = await Promise.all([
+      send("PATCH", path, { version, name: `A${version}` }),
+      send("PATCH", path, { version, note: `B${version}` }),
+      send("PATCH", path, { version, forWhom: `C${version}` }),
+    ]);
+    expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 409, 409]);
+  }
+  const { name } = await ok("GET", path);
+  expect((await ok("PATCH", path, { version: 4, name })).version).toBe(4);
+  const answers = await Promise.all([
+    send("PATCH", path, { version: 4, name: "Lain" }),
+    send("POST", `${path}/archive`, { version: 4, archived: true }),
+  ]);
+  expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+});
+
+test("a date of a thing that was just archived can still be changed and paid", async () => {
+  const { bill, dates, ok } = await newHome();
+  const { thing } = await bill(monthly);
+  const [{ id }] = await dates();
+  await ok("POST", `/things/${thing.id}/archive`, { version: 1, archived: true });
+  expect((await ok("PATCH", `/occurrences/${id}`, { version: 1, claimed: true })).version).toBe(2);
+  const paid = {
+    clientId: uuid(),
+    version: 2,
+    settledOn: "2027-01-10",
+    payment: { amountIdr: 5, paidBy: null, partial: true },
+  };
+  expect((await ok("POST", `/occurrences/${id}/done`, paid)).date.paidIdr).toBe(5);
+});
+
+test("what cannot be kept is refused, and never lost without a word", async () => {
+  const { bill, dates, send, ok } = await newHome();
+  const clientId = uuid();
+  const { thing } = await bill(monthly, { clientId });
+  const [{ id }] = await dates();
+  const paper = await bill({ mode: "from_document", anchorDate: "2027-01-15", everyN: 5, everyUnit: "year" });
+  const [licence] = await dates(`&thingId=${paper.thing.id}`);
+  const day = { version: 1, newDueOn: "2032-01-15" };
+  const done = { clientId: uuid(), settledOn: "2027-01-10", ...day };
+  const partial = { payment: { amountIdr: 5, paidBy: null, partial: true } };
+  const problem = [{ path: "newDueOn", code: "not_an_option" }];
+  expect((await send("POST", `/occurrences/${id}/done`, done)).body.fields).toEqual(problem);
+  expect((await send("POST", `/occurrences/${id}/skip`, day)).body.fields).toEqual(problem);
+  expect(
+    (await send("POST", `/occurrences/${licence.id}/done`, { ...done, ...partial })).body.fields,
+  ).toEqual(problem);
+  const { next } = await ok("POST", `/occurrences/${licence.id}/skip`, { version: 1 });
+  expect(
+    (await send("PATCH", `/occurrences/${next.id}`, { version: 1, movedTo: "2027-02-01" })).body.fields,
+  ).toEqual([{ path: "movedTo", code: "not_an_option" }]);
+
+  const one = { clientId, title: "x", rule: monthly };
+  const other = { clientId: uuid(), kind: "other", name: "Lain" };
+  expect((await send("POST", "/things", { ...other, schedules: [one] })).body.fields).toEqual([
+    { path: "clientId", code: "not_an_option" },
+  ]);
+  const twice = { ...one, clientId: uuid() };
+  expect((await send("POST", "/things", { ...other, schedules: [twice, twice] })).body.fields).toEqual([
+    { path: "schedules", code: "not_an_option" },
+  ]);
+  expect((await ok("GET", "/things")).items.map((each: { id: string }) => each.id)).toEqual([
+    thing.id,
+    paper.thing.id,
+  ]);
+});
+
+test("a very large home stays quick, and has an end", async () => {
+  const { sari, home, bill, ok, send, dates } = await newHome();
+  const daily = { mode: "fixed", anchorDate: "2026-06-01", everyN: 1, everyUnit: "day" };
+  await bill(daily);
+  await bill(daily);
+  const { thing } = await bill(daily);
+  const overview = await ok("GET", "/overview");
+  expect(overview.complete).toBe(false);
+  expect(overview.late).toHaveLength(limits.pageSizeMax);
+  const first = await ok("GET", "/occurrences?from=2026-06-01&to=2027-06-30&limit=150");
+  const second = await ok("GET", `/occurrences?from=2026-06-01&to=2027-06-30&limit=150&after=${first.next}`);
+  const ids = [...first.items, ...second.items].map(({ id }: { id: string }) => id);
+  expect([ids.length, new Set(ids).size, second.next]).toEqual([300, 300, null]);
+  expect(await dates()).toHaveLength(limits.pageSize);
+
+  await query(
+    adminUrl,
+    `insert into app.thing (household_id, kind, name)
+       select '${home.id}', 'other', 'x' from generate_series(4, ${limits.things});
+     insert into app.schedule (household_id, thing_id, title, mode, anchor_date)
+       select '${home.id}', '${thing.id}', 'x', 'once', '2027-01-01' from generate_series(4, ${limits.schedules});
+     insert into app.entry (household_id, thing_id, kind, happened_on, amount_idr)
+       select '${home.id}', '${thing.id}', 'payment', '2027-01-01', ${limits.amountIdr} from generate_series(1, 9100)`,
+  );
+  const more = { clientId: uuid(), kind: "other", name: "Satu lagi" };
+  const full = { status: 409, body: { code: "full", params: { most: 500 } } };
+  expect(await send("POST", "/things", more)).toMatchObject(full);
+  const schedule = { clientId: uuid(), title: "x", rule: monthly };
+  expect(await send("POST", `/things/${thing.id}/schedules`, schedule)).toMatchObject(full);
+  expect((await ok("GET", "/overview")).month.paidIdr).toBe(Number.MAX_SAFE_INTEGER);
+
+  for (let i = 1; i < limits.homes; i++)
+    expect((await sari.send("POST", "/api/v1/homes", { name: "x", timeZone: "Asia/Jakarta" })).status).toBe(
+      200,
+    );
+  expect(await sari.send("POST", "/api/v1/homes", { name: "x", timeZone: "Asia/Jakarta" })).toMatchObject({
+    status: 409,
+    body: { code: "full", params: { most: limits.homes } },
+  });
+});
+
+test("one person with many requests at once does not stop the others", async () => {
+  const [busy, other] = [await newPerson(), await newPerson()];
+  const many = Array.from({ length: 60 }, () => busy.send("GET", "/api/v1/homes"));
+  expect((await other.send("GET", "/api/v1/homes")).status).toBe(200);
+  const answers = await Promise.all(many);
+  expect(new Set(answers.map(({ status }) => status))).toEqual(new Set([200, 429]));
+  expect((await busy.send("GET", "/api/v1/homes")).status).toBe(200);
 });
 
 test("a skipped date is closed without a payment", async () => {
@@ -394,6 +541,46 @@ test("what is in the bin or sold asks for nothing", async () => {
   expect((await send("POST", `/things/${thing.id}/delete`, { version: 4 })).status).toBe(404);
   await ok("POST", `/things/${thing.id}/restore`, { version: 4 });
   expect(await late()).toBe(1);
+});
+
+test("what was erased, or lay in the bin for 30 days, does not come back", async () => {
+  const { bill, send, ok } = await newHome();
+  const { thing } = await bill(monthly);
+  await ok("POST", `/things/${thing.id}/delete`, { version: 1 });
+  for (const gone of ["'-infinity'", "now() - interval '31 days'"]) {
+    await query(
+      adminUrl,
+      `alter table app.thing disable trigger user;
+      update app.thing set deleted_at = ${gone} where id = '${thing.id}';
+      alter table app.thing enable trigger user`,
+    );
+    expect((await send("POST", `/things/${thing.id}/restore`, { version: 2 })).status).toBe(404);
+  }
+});
+
+test("a file in an answer never says where it is stored", async () => {
+  const { sari, home, bill, ok } = await newHome();
+  const { thing } = await bill(monthly);
+  const entry = await ok("POST", "/entries", {
+    clientId: uuid(),
+    thingId: thing.id,
+    content: { kind: "note", happenedOn: "2027-01-01", note: "Struk" },
+  });
+  await query(
+    adminUrl,
+    `insert into app.file (household_id, entry_id, name, media_type, bytes, storage_key, uploaded_by)
+     values ('${home.id}', '${entry.id}', 'struk.jpg', 'image/jpeg', 5, 'rahasia/1', '${await idOf(sari)}')`,
+  );
+  const [{ files }] = (await ok("GET", "/entries")).items;
+  expect(files).toHaveLength(1);
+  expect(Object.keys(files[0]).toSorted()).toEqual([
+    "bytes",
+    "createdAt",
+    "id",
+    "mediaType",
+    "name",
+    "state",
+  ]);
 });
 
 test("a home has a name that only its owner changes, and a closing home can only be read", async () => {

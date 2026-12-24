@@ -1,4 +1,4 @@
-import { addHome, changeHome, home, id, listOf, member } from "@app/contract";
+import { addHome, changeHome, home, id, limits, listOf, member } from "@app/contract";
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import type { z } from "zod";
@@ -6,7 +6,7 @@ import { asPerson, type Db } from "../db/as-person.ts";
 import { households, memberships, people } from "../db/tables.ts";
 import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
-import { type HomeCommands, inHome, mentioned, sameVersion } from "./at-home.ts";
+import { type HomeCommands, changesOf, inHome, sameVersion } from "./at-home.ts";
 
 export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome: HomeCommands, web: Pool) {
   forPerson({ method: "get", path: "/api/v1/homes", name: "listHomes", answer: listOf(home) }, (person) =>
@@ -14,9 +14,18 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
   );
 
   forPerson(
-    { method: "post", path: "/api/v1/homes", name: "addHome", body: addHome, answer: home },
+    {
+      method: "post",
+      path: "/api/v1/homes",
+      name: "addHome",
+      body: addHome,
+      answer: home,
+      refuses: ["full"],
+    },
     (person, { body }) =>
       asPerson(web, person.id, async (db) => {
+        if ((await homesOf(db, person.id)).length >= limits.homes)
+          throw new Refusal("full", { params: { most: limits.homes } });
         const { rows } = await db.execute<{ id: string }>(
           sql`select app.create_household(${body.name}, ${body.timeZone}) as id`,
         );
@@ -37,8 +46,7 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
     async ({ db, person, home: { id: homeId, role } }, { body: { version, ...values } }) => {
       if (role !== "owner") throw new Refusal("not_allowed");
       const [row] = await db.select().from(households).where(eq(households.id, homeId)).for("update");
-      sameVersion(row, version);
-      const changes = mentioned(values);
+      const changes = changesOf(sameVersion(row, version), values);
       if (changes) await db.update(households).set(changes).where(eq(households.id, homeId));
       return (await homesOf(db, person.id, homeId))[0]!;
     },

@@ -262,6 +262,7 @@ export function giveDate(
 /**
  * Changes the rule. The dates in `replace` become `replaced`, and then `plan` adds the new ones.
  * Closed dates, late ones and the one of today stay, because somebody has to deal with them.
+ * So does one that `begun` names, such as a bill that is paid in part.
  * So does an open bill that is older than one of those, because `plan` only adds dates after them.
  * The mode cannot change: a bill can have several late dates, and the other modes have one open date.
  */
@@ -270,11 +271,16 @@ export function changeRule<Stored extends StoredDate>(
   changes: Partial<Omit<Rule, "ruleVersion" | "mode">>,
   dates: readonly Stored[],
   today: Day,
+  begun: (date: Stored) => boolean = () => false,
 ): { rule: Rule; replace: Stored[] } {
   const reached = (day: Day | null) => day !== null && day <= today;
   const future = dates.filter(
     (date) =>
-      date.status === "open" && !reached(date.dueOn) && !reached(date.movedTo) && !reached(date.guessOn),
+      date.status === "open" &&
+      !begun(date) &&
+      !reached(date.dueOn) &&
+      !reached(date.movedTo) &&
+      !reached(date.guessOn),
   );
   const staying = dates.filter((date) => date.status !== "replaced" && !future.includes(date));
   const latest = rule.mode === "fixed" ? latestOf(staying.map((date) => date.dueOn)) : null;

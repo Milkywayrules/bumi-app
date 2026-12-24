@@ -1,7 +1,18 @@
 import { z } from "zod";
 import { daysBetween, scheduleModes } from "../dates/index.ts";
 import { limits } from "../limits.ts";
-import { id, kilometres, localDate, note, rupiah, shortText, templateId, total, version } from "../values.ts";
+import {
+  id,
+  kilometres,
+  localDate,
+  note,
+  rupiah,
+  pageQuery,
+  shortText,
+  templateId,
+  total,
+  version,
+} from "../values.ts";
 import { entry } from "./entries.ts";
 import { thingKinds } from "./things.ts";
 
@@ -46,8 +57,8 @@ export const dueDate = z.object({
 export type DueDate = z.infer<typeof dueDate>;
 
 /** Dates in a period, from `from` to `to`, both included. */
-export const period = z
-  .strictObject({
+export const period = pageQuery
+  .extend({
     from: localDate,
     to: localDate,
     status: z.enum(["open", "done", "skipped"]).optional(),

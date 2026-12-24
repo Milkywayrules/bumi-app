@@ -11,6 +11,10 @@ export const limits = {
   everyKm: 1_000_000,
   quantityMilli: 99_999_999,
   schedulesAtOnce: 5,
+  // For one home, with what is in the bin. For one person. Far more than a family needs.
+  things: 500,
+  schedules: 500,
+  homes: 20,
   periodDays: 400, // a year in a calendar, with the days around it
   fileName: 200,
   pageSize: 50,

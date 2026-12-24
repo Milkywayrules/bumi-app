@@ -69,14 +69,38 @@ export function sameVersion<Row extends { version: number }>(row: Row | undefine
   return row;
 }
 
-/** Leaves out what the person did not mention. Null when nothing is left, so that nothing is saved. */
-export function mentioned<T extends object>(
+type Mentioned<T> = { [Key in keyof T]?: Exclude<T[Key], undefined> };
+
+/** Leaves out what the person did not mention. */
+export const mentioned = <T extends object>(values: T): Mentioned<T> =>
+  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as Mentioned<T>;
+
+/**
+ * What the person mentioned and what is different now. Null when that is nothing, so that nothing is
+ * saved and the next person does not get `stale` for it.
+ */
+export function changesOf<T extends object>(
+  row: { [Key in keyof T]: unknown },
   values: T,
-): { [Key in keyof T]?: Exclude<T[Key], undefined> } | null {
-  const left = Object.entries(values).filter(([, value]) => value !== undefined);
-  return left.length > 0
-    ? (Object.fromEntries(left) as { [Key in keyof T]?: Exclude<T[Key], undefined> })
-    : null;
+): Mentioned<T> | null {
+  const changed = Object.entries(mentioned(values)).filter(
+    // A list, such as the reminder days, is the same when it holds the same.
+    ([key, value]) => JSON.stringify(value) !== JSON.stringify(row[key as keyof T]),
+  );
+  return changed.length > 0 ? (Object.fromEntries(changed) as Mentioned<T>) : null;
+}
+
+/**
+ * Refuses what one home cannot hold any more. Call it after adding, so that a repeated request still works.
+ * Two requests at the same moment can pass it by a few, which does no harm.
+ */
+export async function mustFit(
+  { db, home }: AtHome,
+  table: typeof things | typeof schedules,
+  most: number,
+): Promise<void> {
+  if ((await db.$count(table, eq(table.householdId, home.id))) > most)
+    throw new Refusal("full", { params: { most } });
 }
 
 /**
@@ -109,12 +133,13 @@ export async function mustLiveHere(
 
 export type ThingRow = typeof things.$inferSelect;
 
-/** Finds a thing that is not in the bin. */
-export async function thingRow({ db, home }: AtHome, thingId: string): Promise<ThingRow> {
-  const [row] = await db
+/** Finds a thing that is not in the bin. To change it, hold it, so that two people never do it at once. */
+export async function thingRow({ db, home }: AtHome, thingId: string, hold = false): Promise<ThingRow> {
+  const found = db
     .select()
     .from(things)
     .where(and(eq(things.id, thingId), eq(things.householdId, home.id), isNull(things.deletedAt)));
+  const [row] = await (hold ? found.for("update") : found);
   if (!row) throw new Refusal("not_found");
   return row;
 }

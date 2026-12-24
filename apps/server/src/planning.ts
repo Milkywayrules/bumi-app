@@ -12,7 +12,7 @@ export const datesOf = (db: Db, scheduleId: string): Promise<DateRow[]> =>
 export async function addDates(
   db: Db,
   { id, householdId }: Pick<ScheduleRow, "id" | "householdId">,
-  dates: PlannedDate[],
+  dates: (PlannedDate & Partial<DateRow>)[],
 ): Promise<void> {
   if (dates.length === 0) return;
   await db

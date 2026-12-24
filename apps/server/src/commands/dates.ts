@@ -6,22 +6,23 @@ import {
   type EntryContent,
   giveDate,
   id,
-  listOf,
+  limits,
   markDone,
   overview,
+  page,
   period,
   type Refusal as DateRefusal,
   settle,
   settled,
   skipDate,
 } from "@app/contract";
-import { and, asc, eq, gte, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { entries, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
 import { addDates, type DateRow, datesOf, planDates, type ScheduleRow } from "../planning.ts";
-import { type AtHome, type HomeCommands, inHome, mentioned, sameVersion } from "./at-home.ts";
-import { entryOfClient, type EntryRow, saveEntry, toEntry } from "./entries.ts";
+import { type AtHome, type HomeCommands, changesOf, inHome, sameVersion } from "./at-home.ts";
+import { entryOfClient, type EntryRow, placeOf, saveEntry, toEntry } from "./entries.ts";
 import { columnsOf, lockSchedule } from "./schedules.ts";
 
 const inDate = inHome.extend({ dateId: id });
@@ -39,42 +40,47 @@ export function datesCommands(atHome: HomeCommands) {
       name: "listDates",
       params: inHome,
       search: period,
-      answer: listOf(dueDate),
+      answer: page(dueDate),
     },
-    async (at, { search: { from, to, status, thingId } }) => ({
-      items: await dueDates(
+    async (at, { search: { from, to, status, thingId, after, limit } }) => {
+      const place = after === undefined ? null : placeOf(after);
+      const { items, more } = await dueDates(
         at,
+        limit,
+        notSold,
         gte(theDay, from),
         lte(theDay, to),
         status && eq(occurrences.status, status),
         thingId && eq(things.id, thingId),
-      ),
-    }),
+        place && sql`(${theDay}, ${occurrences.id}) > (${place.day}, ${place.id})`,
+      );
+      const last = items.at(-1);
+      return { items, next: last && more ? `${last.day}_${last.id}` : null };
+    },
   );
 
   atHome(
     { method: "get", path: "/overview", name: "getOverview", params: inHome, answer: overview },
     async (at) => {
       const { today } = at;
-      const open = await dueDates(at, eq(occurrences.status, "open"));
-      const withDay = open.filter((date): date is DueDate & { day: Day } => date.day !== null);
       const soonEnds = addDays(today, 30);
+      const open = (most: number, ...where: SQL[]) =>
+        dueDates(at, most, notSold, eq(occurrences.status, "open"), ...where);
+      const late = await open(limits.pageSizeMax, lt(theDay, today));
+      const needsDate = await open(limits.pageSizeMax, isNull(theDay));
+      const soon = await open(limits.pageSizeMax, gte(theDay, today), lte(theDay, soonEnds));
+      const next = await open(1, gt(theDay, soonEnds));
       const month = today.slice(0, 7);
-      const ofMonth = withDay.filter(({ day }) => day.startsWith(month));
-      const asked = ofMonth.map((date) => date.billedIdr ?? date.schedule.expectedIdr);
       const paid = await paidIn(at, month);
+      const asked = await openIn(at, month);
       return {
         today,
-        late: withDay.filter(({ day }) => day < today),
-        needsDate: open.filter(({ day }) => day === null),
-        soon: withDay.filter(({ day }) => day >= today && day <= soonEnds),
-        next: withDay.find(({ day }) => day > soonEnds) ?? null,
-        month: {
-          paidIdr: paid.known,
-          // What was paid in parts is not open any more.
-          openIdr: ofMonth.reduce((sum, date, i) => sum + Math.max(0, (asked[i] ?? 0) - date.paidIdr), 0),
-          unknown: paid.unknown + asked.filter((amount) => amount === null).length,
-        },
+        complete: !late.more && !needsDate.more && !soon.more,
+        late: late.items,
+        needsDate: needsDate.items,
+        soon: soon.items,
+        next: next.items[0] ?? null,
+        month: { paidIdr: paid.known, openIdr: asked.known, unknown: paid.unknown + asked.unknown },
       };
     },
   );
@@ -106,6 +112,7 @@ export function datesCommands(atHome: HomeCommands) {
         throw new Refusal("already_closed");
       }
       sameVersion(date, version);
+      mustUse(schedule, newDueOn, payment?.partial);
 
       const { partial = false, ...paid } = payment ?? { amountIdr: null, paidBy: null, note: null };
       const content: EntryContent =
@@ -152,6 +159,7 @@ export function datesCommands(atHome: HomeCommands) {
       if (date.status === "skipped") return answer(at, schedule, date.id, null);
       if (date.status !== "open") throw new Refusal("already_closed");
       sameVersion(date, version);
+      mustUse(schedule, newDueOn);
       await close(at, schedule, date, "skipped", null, {
         type: "skip",
         today: at.today,
@@ -173,10 +181,13 @@ export function datesCommands(atHome: HomeCommands) {
       refuses: ["stale", "already_closed"],
     },
     async (at, { params: { dateId }, body: { version, claimed, newDueOn, ...values } }) => {
-      const { db, person, today } = at;
+      const { db, person } = at;
       const { schedule, date } = await findDate(at, dateId);
       if (date.status !== "open") throw new Refusal("already_closed");
       sameVersion(date, version);
+      // Until we know the day of the paper, there is nothing to move, and we go on asking for it.
+      if (date.needsDate && newDueOn === undefined && values.movedTo)
+        throw wrongField("movedTo", "not_an_option");
       let given: Partial<DateRow> = {};
       if (newDueOn !== undefined) {
         // Any other day comes from the rule, and `movedTo` changes one of them.
@@ -188,20 +199,21 @@ export function datesCommands(atHome: HomeCommands) {
       }
       // Taking what somebody else took is fine, because people at home talk to each other.
       const claimedBy = claimed === undefined ? undefined : claimed ? person.id : null;
-      const wanted = mentioned({ ...values, ...given, claimedBy });
-      const changes =
-        wanted && Object.entries(wanted).some(([key, value]) => date[key as keyof DateRow] !== value)
-          ? wanted
-          : null;
+      const changes = changesOf(date, { ...values, ...given, claimedBy });
       if (changes) await db.update(occurrences).set(changes).where(eq(occurrences.id, date.id));
-      if (newDueOn !== undefined) await planDates(db, schedule, today);
-      return (await dueDates(at, eq(occurrences.id, date.id)))[0]!;
+      return (await dueDates(at, 1, eq(occurrences.id, date.id))).items[0]!;
     },
   );
 }
 
 const wrongField = (path: string, code: DateRefusal["code"] | "not_an_option") =>
   new Refusal("invalid", { fields: [{ path, code }] });
+
+/** Only a paper has a new date, and only when it is done. Otherwise the day would be lost without a word. */
+function mustUse({ mode }: ScheduleRow, newDueOn: Day | undefined, partial = false): void {
+  if (newDueOn !== undefined && (partial || mode !== "from_document"))
+    throw wrongField("newDueOn", "not_an_option");
+}
 
 /** Finds a date and holds its schedule, so that two people never close the same date. */
 async function findDate(at: AtHome, dateId: string): Promise<{ schedule: ScheduleRow; date: DateRow }> {
@@ -242,76 +254,110 @@ async function answer(
   dateId: string,
   entry: EntryRow | null,
 ): Promise<Settled> {
-  const [date] = await dueDates(at, eq(occurrences.id, dateId));
-  const open = await dueDates(at, eq(schedules.id, schedule.id), eq(occurrences.status, "open"));
-  return {
-    date: date!,
-    next: open.find((each) => each.id !== dateId) ?? null,
-    entry: entry && (await toEntry(at, entry)),
-  };
+  const { items: closed } = await dueDates(at, 1, eq(occurrences.id, dateId));
+  const { items: open } = await dueDates(
+    at,
+    1,
+    eq(schedules.id, schedule.id),
+    eq(occurrences.status, "open"),
+    ne(occurrences.id, dateId),
+  );
+  return { date: closed[0]!, next: open[0] ?? null, entry: entry && (await toEntry(at, entry)) };
 }
+
+/** What was sold asks for nothing any more, but its history stays. */
+const notSold = or(isNull(things.archivedAt), ne(occurrences.status, "open"))!;
 
 /** Dates with what a list shows beside them, the earliest first and those without a day last. */
 async function dueDates(
   { db, home }: AtHome,
-  ...where: (SQL | false | "" | undefined)[]
-): Promise<DueDate[]> {
-  const payments = db
-    .select({
-      occurrenceId: entries.occurrenceId,
-      known: sql<number>`coalesce(sum(${entries.amountIdr}), 0)`.mapWith(Number).as("known"),
-      unknown: sql<number>`count(*) filter (where ${entries.amountIdr} is null)`
-        .mapWith(Number)
-        .as("unknown"),
-    })
-    .from(entries)
-    .where(and(eq(entries.householdId, home.id), isNull(entries.deletedAt)))
-    .groupBy(entries.occurrenceId)
-    .as("payments");
-  const rows = await db
+  most: number,
+  ...where: (SQL | "" | null | undefined)[]
+): Promise<{ items: DueDate[]; more: boolean }> {
+  const found = await db
     .select({
       date: occurrences,
       day: theDay,
       schedule: schedules,
       thing: { id: things.id, name: things.name, kind: things.kind, template: things.template },
-      paidIdr: payments.known,
-      paidUnknown: payments.unknown,
     })
     .from(occurrences)
     .innerJoin(schedules, eq(schedules.id, occurrences.scheduleId))
     .innerJoin(things, eq(things.id, schedules.thingId))
-    .leftJoin(payments, eq(payments.occurrenceId, occurrences.id))
     .where(
       and(
         eq(occurrences.householdId, home.id),
         ne(occurrences.status, "replaced"),
         isNull(schedules.deletedAt),
         isNull(things.deletedAt),
-        // What was sold asks for nothing any more, but its history stays.
-        or(isNull(things.archivedAt), ne(occurrences.status, "open")),
         ...where.map((condition) => condition || undefined),
       ),
     )
-    .orderBy(sql`${theDay} asc nulls last`, asc(occurrences.id));
-  return rows.map(({ date, day, schedule, thing, paidIdr, paidUnknown }) => ({
+    .orderBy(sql`${theDay} asc nulls last`, asc(occurrences.id))
+    .limit(most + 1);
+  const rows = found.slice(0, most);
+  const ids = rows.map(({ date }) => date.id);
+  const payments =
+    ids.length === 0
+      ? []
+      : await db
+          .select({ dateId: entries.occurrenceId, known: knownSum, unknown: unknownCount })
+          .from(entries)
+          .where(and(inArray(entries.occurrenceId, ids), isNull(entries.deletedAt)))
+          .groupBy(entries.occurrenceId);
+  const paidFor = new Map(payments.map((paid) => [paid.dateId, paid]));
+  const items = rows.map(({ date, day, schedule, thing }) => ({
     ...date,
     thing,
     schedule: { ...schedule, countsKm: schedule.everyKm !== null },
     status: date.status as DueDate["status"],
     day,
-    paidIdr: paidIdr ?? 0,
-    paidUnknown: paidUnknown ?? 0,
+    paidIdr: paidFor.get(date.id)?.known ?? 0,
+    paidUnknown: paidFor.get(date.id)?.unknown ?? 0,
   }));
+  return { items, more: found.length > most };
 }
+
+// A sum that JavaScript cannot hold stops at the largest one, so that the page still opens.
+const sumOf = (amounts: SQL) =>
+  sql<number>`least(coalesce(sum(${amounts}), 0), ${Number.MAX_SAFE_INTEGER}::bigint)`.mapWith(Number);
+const knownSum = sumOf(sql`${entries.amountIdr}`);
+const unknownCount = sql<number>`count(*) filter (where ${entries.amountIdr} is null)`.mapWith(Number);
+
+/** What the open dates of one calendar month still ask for: the bill, else the usual amount. */
+async function openIn({ db, home }: AtHome, month: string) {
+  const asked = sql`coalesce(${occurrences.billedIdr}, ${schedules.expectedIdr})`;
+  const paid = sql`(select coalesce(sum(${entries.amountIdr}), 0) from ${entries}
+    where ${entries.occurrenceId} = ${occurrences.id} and ${entries.deletedAt} is null)`;
+  const [row] = await db
+    .select({
+      known: sumOf(sql`greatest(0, ${asked} - ${paid})`),
+      unknown: sql<number>`count(*) filter (where ${asked} is null)`.mapWith(Number),
+    })
+    .from(occurrences)
+    .innerJoin(schedules, eq(schedules.id, occurrences.scheduleId))
+    .innerJoin(things, eq(things.id, schedules.thingId))
+    .where(
+      and(
+        eq(occurrences.householdId, home.id),
+        eq(occurrences.status, "open"),
+        isNull(schedules.deletedAt),
+        isNull(things.deletedAt),
+        notSold,
+        inMonth(theDay, month),
+      ),
+    );
+  return row!;
+}
+
+const inMonth = (day: SQL | typeof entries.happenedOn, month: string): SQL =>
+  sql`${day} >= ${`${month}-01`}::date and ${day} < ${`${month}-01`}::date + interval '1 month'`;
 
 /** What was paid in one calendar month, such as 2027-01. */
 async function paidIn({ db, home }: AtHome, month: string) {
   const costs = sql`${entries.kind} in ('payment', 'fuel', 'service')`;
   const [row] = await db
-    .select({
-      known: sql<number>`coalesce(sum(${entries.amountIdr}), 0)`.mapWith(Number),
-      unknown: sql<number>`count(*) filter (where ${entries.amountIdr} is null)`.mapWith(Number),
-    })
+    .select({ known: knownSum, unknown: unknownCount })
     .from(entries)
     .innerJoin(things, eq(things.id, entries.thingId))
     .where(
@@ -320,7 +366,7 @@ async function paidIn({ db, home }: AtHome, month: string) {
         isNull(entries.deletedAt),
         isNull(things.deletedAt),
         costs,
-        sql`to_char(${entries.happenedOn}, 'YYYY-MM') = ${month}`,
+        inMonth(entries.happenedOn, month),
       ),
     );
   return row!;

@@ -36,6 +36,8 @@ What a caller must not choose is filled in by the database: who added or decided
 
 **The limit of this wall:** the server tells the database who is asking. Somebody who can run their own SQL as `app_web` can claim to be anyone. So all queries use parameters, and a check in CI refuses SQL that is put together from text.
 
+**Nobody can fill the server alone.** A home holds 500 things and 500 schedules, with what is in the bin, and a person can have 20 homes. After that the answer is `full`. Two requests of one person run at a time, 30 wait, and the rest gets `too_many`, because the database has few connections.
+
 ## Sign-in
 
 - A code of 6 digits, stored as a hash, valid for 10 minutes and 3 tries, only in the browser that asked for it.

@@ -3,24 +3,27 @@ import {
   archiveThing,
   changeThing,
   id,
+  limits,
   page,
   pageQuery,
   thing,
   versionOnly,
   wholeThing,
 } from "@app/contract";
-import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { entries, schedules, things } from "../db/tables.ts";
 import {
   type AtHome,
+  changesOf,
   type HomeCommands,
   inHome,
-  mentioned,
+  mustFit,
   sameVersion,
   thingRow,
   type ThingRow,
 } from "./at-home.ts";
+import { Refusal } from "../http/refusal.ts";
 import { saveSchedule, schedulesOf, toSchedule } from "./schedules.ts";
 
 const inThing = inHome.extend({ thingId: id });
@@ -54,15 +57,29 @@ export function thingsCommands(atHome: HomeCommands) {
   );
 
   atHome(
-    { method: "post", path: "/things", name: "addThing", params: inHome, body: addThing, answer: wholeThing },
+    {
+      method: "post",
+      path: "/things",
+      name: "addThing",
+      params: inHome,
+      body: addThing,
+      answer: wholeThing,
+      refuses: ["full"],
+    },
     async (at, { body: { schedules: first, ...values } }) => {
       const { db, home } = at;
+      // Otherwise the second one would count as a repeat of the first, and be lost.
+      if (new Set(first.map((one) => one.clientId)).size < first.length)
+        throw new Refusal("invalid", { fields: [{ path: "schedules", code: "not_an_option" }] });
       const [added] = await db
         .insert(things)
         .values({ ...values, householdId: home.id })
         .onConflictDoNothing({ target: [things.householdId, things.clientId] })
         .returning();
-      if (added) for (const one of first) await saveSchedule(at, added.id, one);
+      if (added) {
+        await mustFit(at, things, limits.things);
+        for (const one of first) await saveSchedule(at, added.id, one);
+      }
       const [row] = added
         ? [added]
         : await db
@@ -89,8 +106,8 @@ export function thingsCommands(atHome: HomeCommands) {
       refuses: ["stale"],
     },
     async (at, { params, body: { version, ...values } }) => {
-      const row = sameVersion(await thingRow(at, params.thingId), version);
-      return toThing(await save(at, row, mentioned(values)));
+      const row = sameVersion(await thingRow(at, params.thingId, true), version);
+      return toThing(await save(at, row, changesOf(row, values)));
     },
   );
 
@@ -105,7 +122,7 @@ export function thingsCommands(atHome: HomeCommands) {
       refuses: ["stale"],
     },
     async (at, { params, body: { version, archived } }) => {
-      const row = sameVersion(await thingRow(at, params.thingId), version);
+      const row = sameVersion(await thingRow(at, params.thingId, true), version);
       const same = archived === (row.archivedAt !== null);
       return toThing(await save(at, row, same ? null : { archivedAt: archived ? new Date() : null }));
     },
@@ -131,7 +148,8 @@ export function thingsCommands(atHome: HomeCommands) {
           const here = and(
             eq(table.id, params.id),
             eq(table.householdId, home.id),
-            away ? isNull(table.deletedAt) : isNotNull(table.deletedAt),
+            // Somebody who erased it, or left it there for 30 days, was told that it is gone.
+            away ? isNull(table.deletedAt) : sql`${table.deletedAt} > now() - interval '30 days'`,
           );
           const [row] = await db.select({ version: table.version }).from(table).where(here).for("update");
           sameVersion(row, body.version);

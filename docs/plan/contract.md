@@ -12,7 +12,7 @@
 | Ids | UUIDv7. An id is never a secret and never a permission |
 | Adding twice | Adding a thing, schedule or entry, and "done", carry a `clientId`. The second time returns the first result. For "done" without a payment, a date that is already closed with the same values counts as success |
 | Editing | Send `version`. An old one gets `409 stale` with the current version. A change that changes nothing writes nothing. A missing field stays as it is, `null` clears it |
-| Lists | `?after=` with a cursor, 50 at a time, 200 at most |
+| Lists | `?after=` with a cursor, 50 at a time, 200 at most. The overview cuts each of its lists at 200 and says so with `complete: false` |
 | Unknown fields | Refused, so that a typing mistake cannot pass silently. The answer names the object around them and never the field itself, because somebody typed it |
 | Not yours | `404`, the same as something that does not exist |
 | Texts | The server returns codes and values. The words live in `packages/messages` |

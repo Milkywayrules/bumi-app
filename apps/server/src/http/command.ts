@@ -3,6 +3,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { z } from "zod";
 import { Refusal } from "./refusal.ts";
+import { inTurn } from "./turns.ts";
 
 export type Person = { id: string; email: string; sessionId: string };
 export type Env = { Variables: { requestId: string } };
@@ -60,7 +61,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
     const status = answer ? 200 : 204;
     const codes: ErrorCode[] = [
       ...(params || search || body ? (["invalid"] as const) : []),
-      ...(findPerson ? (["sign_in_needed"] as const) : []),
+      ...(findPerson ? (["sign_in_needed", "too_many"] as const) : []),
       ...(method === "get" ? [] : (["wrong_origin"] as const)),
       ...(body ? (["wrong_type", "too_large"] as const) : []),
       ...refuses,
@@ -117,7 +118,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
       command: Command<Params, Search, Body, Answer>,
       work: (person: Person, asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
     ) {
-      add(command, personOrRefuse, (person, asked) => work(person!, asked));
+      add(command, personOrRefuse, (person, asked) => inTurn(person!.id, () => work(person!, asked)));
     },
   };
 

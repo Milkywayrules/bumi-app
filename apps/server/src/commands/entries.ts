@@ -99,7 +99,6 @@ export function entriesCommands(atHome: HomeCommands) {
         .for("update");
       const row = sameVersion(found, version);
       const changes = mentioned(content);
-      if (!changes) return toEntry(at, row);
       const before = contentOf(row);
       const after = read(entryContent, { ...before, ...changes });
       if (!after.ok) {
@@ -120,7 +119,7 @@ export function entriesCommands(atHome: HomeCommands) {
 }
 
 /** Where the next page begins: the last day and id of this one. */
-function placeOf(after: string): { day: string; id: string } {
+export function placeOf(after: string): { day: string; id: string } {
   const [day, last] = after.split("_");
   if (!localDate.safeParse(day).success || !id.safeParse(last).success)
     throw new Refusal("invalid", { fields: [{ path: "after", code: "wrong_format" }] });

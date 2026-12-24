@@ -455,6 +455,14 @@ test("a changed rule keeps closed, late and today's dates, and replaces the futu
   expect(changeRule(bill, {}, dates, "2027-02-20").replace.map((date) => date.seq)).toEqual([2, 3]);
 });
 
+test("a changed rule keeps a date that somebody began to pay", () => {
+  const bill = rule({ anchorDate: "2027-01-20" });
+  const dates = [0, 1].map((seq) => stored(dateAt(bill, seq)!));
+  const changed = changeRule(bill, { endsOn: "2028-01-20" }, dates, "2027-01-10", (date) => date.seq === 0);
+  expect(changed.replace).toEqual([dates[1]]);
+  expect(days(plan(changed.rule, [dates[0]!], "2027-01-10"))).toEqual(["2027-02-20"]);
+});
+
 test("a late date that was moved ahead is still the same bill after a change", () => {
   const bill = rule({ anchorDate: "2027-01-20" });
   const dates = [stored(dateAt(bill, 0)!, { movedTo: "2027-02-10" })];
