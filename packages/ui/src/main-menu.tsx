@@ -7,6 +7,8 @@ type AddProps = {
   /** One short word. On a phone it has room for about seven letters. */
   label: string;
   onClick: () => void;
+  /** The name by which a step of `Tour` finds it. */
+  tour?: string;
 };
 
 type Props = {
@@ -44,11 +46,12 @@ export function MainMenu({ label, places, add }: Props) {
   );
 }
 
-function Add({ label, onClick }: AddProps) {
+function Add({ label, onClick, tour }: AddProps) {
   return (
     <button
       type="button"
       onClick={onClick}
+      data-tour={tour}
       className="-mt-4 flex size-[min(4rem,18vw)] cursor-pointer flex-col items-center justify-center rounded-scene bg-action text-[min(0.75rem,3.4vw)] leading-none font-bold text-on-action transition-transform duration-150 hover:bg-action-hover active:scale-[0.97] md:mt-0 md:h-12 md:w-full md:flex-row md:gap-2 md:rounded-control md:text-base"
     >
       <Icon name="plus" className="size-[min(1.25rem,6vw)] md:size-5" />

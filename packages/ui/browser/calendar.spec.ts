@@ -37,3 +37,29 @@ test("a holiday has a mark besides its color, also on a day with a bill", async 
     await expect(number).toHaveCSS("text-decoration-line", "underline");
   }
 });
+
+test("Alt with an arrow is left to the browser", async ({ page }) => {
+  const day = page.getByRole("button", { name: /20 Desember/ });
+  await day.focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(day).toBeFocused();
+});
+
+test.describe("a month that arrives late", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/iframe.html?id=month-calendar--arrives-late&viewMode=story");
+    await page.getByRole("button", { name: /28 Desember/ }).focus();
+    await page.keyboard.press("ArrowDown");
+  });
+
+  test("takes the focus along", async ({ page }) => {
+    await expect(page.locator("[data-day='2027-01-04']")).toBeFocused();
+  });
+
+  test("leaves the focus where the person went meanwhile", async ({ page }) => {
+    const field = page.getByLabel("Cari tagihan");
+    await field.focus();
+    await expect(page.locator("[data-day='2027-01-04']")).toBeVisible();
+    await expect(field).toBeFocused();
+  });
+});

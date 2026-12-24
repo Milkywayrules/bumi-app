@@ -3,7 +3,7 @@
 - Status: accepted
 - Decided by: owner
 
-The owner picked these four from several complete looks. The parts and their stories are in `packages/ui`, and every color is in `packages/ui/src/tokens.css`.
+The owner picked the first four from several complete looks, and wanted the calendar to stay. The other parts follow the same look. The parts and their stories are in `packages/ui`, and every color is in `packages/ui/src/tokens.css`.
 
 | Part | What it is for |
 | --- | --- |
