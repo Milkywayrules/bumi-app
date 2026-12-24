@@ -120,7 +120,7 @@ export function datesCommands(atHome: HomeCommands) {
           ? { kind: "payment", happenedOn: settledOn, ...paid, kwhMilli: null }
           : { kind: "service", happenedOn: settledOn, ...paid, odometerKm };
       if (!partial) {
-        const dates = await datesOf(at.db, schedule.id);
+        const dates = await datesOf(at.db, schedule);
         const purchases = dates.flatMap((each) => each.settledOn ?? []);
         await close(at, schedule, date, "done", settledOn, {
           type: "done",
@@ -192,7 +192,7 @@ export function datesCommands(atHome: HomeCommands) {
       if (newDueOn !== undefined) {
         // Any other day comes from the rule, and `movedTo` changes one of them.
         if (!date.needsDate) throw wrongField("newDueOn", "not_an_option");
-        const result = giveDate(schedule, date, newDueOn, await datesOf(db, schedule.id));
+        const result = giveDate(schedule, date, newDueOn, await datesOf(db, schedule));
         if (!result.ok) throw wrongField(result.path, result.code);
         await db.update(schedules).set(columnsOf(result.rule)).where(eq(schedules.id, schedule.id));
         given = { dueOn: result.date.dueOn, needsDate: false };

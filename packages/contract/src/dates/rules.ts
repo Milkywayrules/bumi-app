@@ -262,17 +262,30 @@ export function giveDate(
 /**
  * Changes the rule. The dates in `replace` become `replaced`, and then `plan` adds the new ones.
  * Closed dates, late ones and the one of today stay, because somebody has to deal with them.
- * So does one that `begun` names, such as a bill that is paid in part.
- * So does an open bill that is older than one of those, because `plan` only adds dates after them.
+ * So does one that `begun` names, such as a bill that is paid in part, and an open bill that is older
+ * than one of those, because `plan` only adds dates after them.
+ *
+ * `once` and `from_document` have a single day, so a new day is for the same bill. Give the date in `move`
+ * what stands in `to`. A second date would ask for the same money again.
+ *
  * The mode cannot change: a bill can have several late dates, and the other modes have one open date.
  */
 export function changeRule<Stored extends StoredDate>(
-  rule: Rule,
+  before: Rule,
   changes: Partial<Omit<Rule, "ruleVersion" | "mode">>,
   dates: readonly Stored[],
   today: Day,
   begun: (date: Stored) => boolean = () => false,
-): { rule: Rule; replace: Stored[] } {
+): { rule: Rule; replace: Stored[]; move: { date: Stored; to: PlannedDate } | null } {
+  const rule = { ...before, ...changes, ruleVersion: before.ruleVersion + 1 };
+  if (rule.mode === "once" || rule.mode === "from_document") {
+    const date = dates.find((each) => each.status === "open");
+    if (!date) return { rule, replace: [], move: null };
+    const others = dates.filter((each) => each !== date);
+    // `plan` knows when a paper still waits for its day.
+    const to = rule.mode === "once" ? dateAt(rule, 0) : plan(rule, others, today)[0];
+    return { rule, replace: [], move: to ? { date, to } : null };
+  }
   const reached = (day: Day | null) => day !== null && day <= today;
   const future = dates.filter(
     (date) =>
@@ -285,8 +298,9 @@ export function changeRule<Stored extends StoredDate>(
   const staying = dates.filter((date) => date.status !== "replaced" && !future.includes(date));
   const latest = rule.mode === "fixed" ? latestOf(staying.map((date) => date.dueOn)) : null;
   return {
-    rule: { ...rule, ...changes, ruleVersion: rule.ruleVersion + 1 },
+    rule,
     replace: future.filter((date) => latest === null || date.dueOn === null || date.dueOn > latest),
+    move: null,
   };
 }
 

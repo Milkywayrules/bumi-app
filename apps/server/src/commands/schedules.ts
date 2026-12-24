@@ -66,10 +66,10 @@ export function schedulesCommands(atHome: HomeCommands) {
       const newRule = wanted && changedRule(row, wanted);
       const changes = changesOf(row, values);
       if (newRule) {
-        const { rule, replace } = changeRule(
+        const { rule, replace, move } = changeRule(
           row,
           newRule,
-          await datesOf(db, row.id),
+          await datesOf(db, row),
           today,
           // The page shows no date that is replaced, so its money would be out of sight.
           await paidInPart(db, row.id),
@@ -81,9 +81,17 @@ export function schedulesCommands(atHome: HomeCommands) {
         const ids = replace.map((date) => date.id);
         if (ids.length > 0)
           await db.update(occurrences).set({ status: "replaced" }).where(inArray(occurrences.id, ids));
+        if (move) {
+          const { date, to } = move;
+          const elsewhere = to.dueOn === date.dueOn ? {} : { movedTo: null, snoozedUntil: null };
+          await db
+            .update(occurrences)
+            .set({ ...to, ...elsewhere })
+            .where(eq(occurrences.id, date.id));
+        }
         // A new first day can be late already.
         const from = rule.anchorDate === row.anchorDate ? null : rule.anchorDate;
-        const planned = plan(rule, await datesOf(db, row.id), today, from ? { from } : {});
+        const planned = plan(rule, await datesOf(db, { ...row, ...rule }), today, from ? { from } : {});
         await addDates(
           db,
           row,
@@ -136,6 +144,7 @@ export async function saveSchedule(
   at: AtHome,
   thingId: string,
   { rule, ...values }: z.output<typeof addSchedule>,
+  path = "",
 ): Promise<ScheduleRow> {
   const { db, home, today } = at;
   await mustLiveHere(at, { assigneeId: values.assigneeId, backupId: values.backupId });
@@ -156,7 +165,7 @@ export async function saveSchedule(
     .where(and(eq(schedules.householdId, home.id), eq(schedules.clientId, values.clientId)));
   // The same id for a schedule of something else is a mistake of the client.
   if (first?.thingId !== thingId)
-    throw new Refusal("invalid", { fields: [{ path: "clientId", code: "not_an_option" }] });
+    throw new Refusal("invalid", { fields: [{ path: `${path}clientId`, code: "not_an_option" }] });
   return first;
 }
 

@@ -78,7 +78,7 @@ export function thingsCommands(atHome: HomeCommands) {
         .returning();
       if (added) {
         await mustFit(at, things, limits.things);
-        for (const one of first) await saveSchedule(at, added.id, one);
+        for (const [i, one] of first.entries()) await saveSchedule(at, added.id, one, `schedules.${i}.`);
       }
       const [row] = added
         ? [added]

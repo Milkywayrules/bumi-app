@@ -36,7 +36,7 @@ What a caller must not choose is filled in by the database: who added or decided
 
 **The limit of this wall:** the server tells the database who is asking. Somebody who can run their own SQL as `app_web` can claim to be anyone. So all queries use parameters, and a check in CI refuses SQL that is put together from text.
 
-**Nobody can fill the server alone.** A home holds 500 things and 500 schedules, with what is in the bin, and a person can have 20 homes. After that the answer is `full`. Two requests of one person run at a time, 30 wait, and the rest gets `too_many`, because the database has few connections.
+**What one person can use.** They can make 1,000 changes in their homes a day. A home holds 500 things and 500 schedules, with what is in the bin, and a person can have 20 homes. After that the answer is `full`. Two requests of one person run at a time, 30 wait, and the rest gets `too_many`, because the database has few connections.
 
 ## Sign-in
 
@@ -125,4 +125,4 @@ Before stage 5. The product team also made this a condition.
 - [ ] Signed data agreements with the hosting, email and storage companies
 - [ ] A security review of the whole app by someone who did not build it
 - [ ] Limits for new accounts, and a contact address for abuse and security
-- [ ] An alarm for many wrong codes in the whole app, a limit of codes for an address over a month, a part of the daily email kept for people who have an account, and an IPv6 limit that does not put all phones of a mobile provider together
+- [ ] An alarm for many wrong codes in the whole app, a limit of requests for each network and for all slow requests together, a limit of codes for an address over a month, a part of the daily email kept for people who have an account, and an IPv6 limit that does not put all phones of a mobile provider together

@@ -1,4 +1,4 @@
-import { type Day, id, type roles } from "@app/contract";
+import { type Day, id, limits, type roles } from "@app/contract";
 import { and, eq, exists, isNotNull, isNull } from "drizzle-orm";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -6,6 +6,8 @@ import { asPerson, type Db } from "../db/as-person.ts";
 import { type entries, households, memberships, type schedules, things } from "../db/tables.ts";
 import type { Asked, Command, commands, In, Person, Shape } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
+import { secondsToWait } from "../sign-in/limit.ts";
+import type { Seal } from "../sign-in/seal.ts";
 import { dayIn } from "../time.ts";
 
 /** Everything that a command inside a home works with. */
@@ -23,7 +25,12 @@ export const inHome = z.strictObject({ homeId: id });
  * Commands of one home. A home of others looks like one that does not exist, and a home that is
  * closing can only be read.
  */
-export function homeCommands({ forPerson }: ReturnType<typeof commands>, web: Pool, now: () => Date) {
+export function homeCommands(
+  { forPerson }: ReturnType<typeof commands>,
+  web: Pool,
+  seal: Seal,
+  now: () => Date,
+) {
   return function atHome<Params extends typeof inHome, Search extends Shape, Body, Answer>(
     command: Omit<Command<Params, Search, Body, Answer>, "path"> & {
       path: `/${string}` | "";
@@ -32,32 +39,40 @@ export function homeCommands({ forPerson }: ReturnType<typeof commands>, web: Po
     work: (at: AtHome, asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
   ) {
     const refuses = [...(command.refuses ?? []), "not_found" as const];
-    if (command.method !== "get") refuses.push("home_is_closing");
-    forPerson({ ...command, path: `/api/v1/homes/{homeId}${command.path}`, refuses }, (person, asked) => {
-      const { homeId } = asked.params as z.output<typeof inHome>;
-      return asPerson(web, person.id, async (db) => {
-        const [found] = await db
-          .select({
-            timeZone: households.timeZone,
-            deletedAt: households.deletedAt,
-            role: memberships.role,
-          })
-          .from(households)
-          .innerJoin(memberships, eq(memberships.householdId, households.id))
-          .where(
-            and(
-              eq(households.id, homeId),
-              eq(memberships.personId, person.id),
-              isNotNull(memberships.approvedAt),
-              isNull(memberships.leftAt),
-            ),
-          );
-        if (!found) throw new Refusal("not_found");
-        if (command.method !== "get" && found.deletedAt) throw new Refusal("home_is_closing");
-        const home = { id: homeId, role: found.role };
-        return work({ db, person, home, today: dayIn(found.timeZone, now()) }, asked);
-      });
-    });
+    if (command.method !== "get") refuses.push("home_is_closing", "too_many");
+    forPerson(
+      { ...command, path: `/api/v1/homes/{homeId}${command.path}`, refuses },
+      async (person, asked) => {
+        if (command.method !== "get") {
+          const key = seal("changes", person.id);
+          const seconds = await secondsToWait(web, key, limits.changesPerDay, 24 * 60 * 60);
+          if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+        }
+        const { homeId } = asked.params as z.output<typeof inHome>;
+        return asPerson(web, person.id, async (db) => {
+          const [found] = await db
+            .select({
+              timeZone: households.timeZone,
+              deletedAt: households.deletedAt,
+              role: memberships.role,
+            })
+            .from(households)
+            .innerJoin(memberships, eq(memberships.householdId, households.id))
+            .where(
+              and(
+                eq(households.id, homeId),
+                eq(memberships.personId, person.id),
+                isNotNull(memberships.approvedAt),
+                isNull(memberships.leftAt),
+              ),
+            );
+          if (!found) throw new Refusal("not_found");
+          if (command.method !== "get" && found.deletedAt) throw new Refusal("home_is_closing");
+          const home = { id: homeId, role: found.role };
+          return work({ db, person, home, today: dayIn(found.timeZone, now()) }, asked);
+        });
+      },
+    );
   };
 }
 export type HomeCommands = ReturnType<typeof homeCommands>;

@@ -9,7 +9,7 @@ afterEach(() => void (lines.length = 0));
 
 let clock = "2027-01-10T03:00:00Z";
 afterEach(() => void (clock = "2027-01-10T03:00:00Z"));
-const { app, newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
+const { app, seal, newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
 
 const uuid = () => crypto.randomUUID();
 let people = 0;
@@ -286,6 +286,41 @@ test("a new rule keeps a bill that is paid in part, and what people said about t
   expect((await ok("GET", "/overview")).month).toMatchObject({ openIdr: 400 });
 });
 
+test("a bill with one day that is paid in part moves, and is over when the rest is paid", async () => {
+  const { ok, bill, dates } = await newHome();
+  const { schedule } = await bill({ mode: "once", anchorDate: "2027-02-01" });
+  const pay = async (partial: boolean) => {
+    const [{ id, version }] = await dates();
+    const payment = { amountIdr: 100, paidBy: null, partial };
+    const done = { clientId: uuid(), version, settledOn: "2027-01-10", payment };
+    return ok("POST", `/occurrences/${id}/done`, done);
+  };
+  const { date } = await pay(true);
+  await ok("PATCH", `/occurrences/${date.id}`, { version: date.version, movedTo: "2027-02-03" });
+  await ok("PATCH", `/schedules/${schedule.id}`, { version: 1, rule: { anchorDate: "2027-03-01" } });
+  expect(await dates()).toMatchObject([{ id: date.id, day: "2027-03-01", movedTo: null, paidIdr: 100 }]);
+  expect(await pay(false)).toMatchObject({ date: { status: "done", paidIdr: 200 }, next: null });
+  expect(await dates("&status=open")).toEqual([]);
+});
+
+test("one person can make a limited number of changes in a day", async () => {
+  const { sari, home, ok, send, bill } = await newHome();
+  const { thing } = await bill(monthly);
+  await query(
+    adminUrl,
+    `update app.rate_limit set hits = ${limits.changesPerDay} where key = '${seal("changes", await idOf(sari))}'`,
+  );
+  const change = { version: 1, name: "x" };
+  const refused = await send("PATCH", `/things/${thing.id}`, change);
+  expect(refused).toMatchObject({
+    status: 429,
+    body: { code: "too_many", params: { seconds: expect.any(Number) } },
+  });
+  expect((await ok("GET", `/things/${thing.id}`)).name).toBe("Listrik");
+  const { browser: bagas } = await join(home.id);
+  expect((await send("PATCH", `/things/${thing.id}`, change, bagas)).status).toBe(200);
+});
+
 test("two people who change the same thing never overwrite each other", async () => {
   const { bill, send, ok } = await newHome();
   const { thing } = await bill(monthly);
@@ -346,7 +381,7 @@ test("what cannot be kept is refused, and never lost without a word", async () =
   const one = { clientId, title: "x", rule: monthly };
   const other = { clientId: uuid(), kind: "other", name: "Lain" };
   expect((await send("POST", "/things", { ...other, schedules: [one] })).body.fields).toEqual([
-    { path: "clientId", code: "not_an_option" },
+    { path: "schedules.0.clientId", code: "not_an_option" },
   ]);
   const twice = { ...one, clientId: uuid() };
   expect((await send("POST", "/things", { ...other, schedules: [twice, twice] })).body.fields).toEqual([

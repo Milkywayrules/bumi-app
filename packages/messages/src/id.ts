@@ -43,7 +43,7 @@ export const id = {
     bin_not_empty: "Masih ada isinya di tempat sampah. Kosongkan dulu, lalu ulangi.",
     last_owner: "Rumah ini butuh pemilik. Pilih penggantimu dulu.",
     home_is_closing: "Rumah ini sedang ditutup, jadi isinya hanya bisa dibaca.",
-    full: "Sudah penuh. Hapus dulu yang sudah tidak dipakai.",
+    full: "Sudah penuh. Hapus dulu yang sudah tidak dipakai, lalu kosongkan tempat sampah.",
     gone: "Ini sudah tidak berlaku.",
     too_large: "Ukurannya terlalu besar.",
     wrong_type: "Jenis file ini tidak bisa dipakai.",
