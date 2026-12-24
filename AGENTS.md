@@ -17,7 +17,7 @@ The main session of a thread leads it. Take the role that owns the task from `cr
 
 ## This repository is public
 
-It starts private and opens once the foundation is merged. Write as if a stranger reads every line. These stay out of files, commits, issues and pull requests:
+Write as if a stranger reads every line. These stay out of files, commits, issues and pull requests:
 
 - the owner's name, email, employer and household, and what they said in chat (write "the owner decided")
 - our server's provider, size and address, what else runs on it, and any account or key

@@ -69,7 +69,7 @@ The server tests start PostgreSQL in Docker. The browser tests need `pnpm --filt
 
 The hooks are copies from [verasic-skills](https://github.com/Milkywayrules/verasic-skills). Fix a problem there first, then copy the new version. A hook is easy to skip, so anything that must hold belongs in a check.
 
-GitHub enforces the checks through [the ruleset](.github/rulesets/main.json). Sessions cannot turn it on, so the owner imports it under Settings, Rules, Rulesets when the repository becomes public. Until then the crew keeps to it by hand.
+GitHub enforces the checks through [the ruleset](.github/rulesets/main.json). Sessions cannot turn it on, so the owner imports it under Settings, Rules, Rulesets. Until that is done, the crew keeps to it by hand.
 
 ## Versions
 

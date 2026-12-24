@@ -80,13 +80,30 @@ for name in sorted(os.listdir(skills)) if os.path.isdir(skills) else []:
     if not os.path.isdir(folder):
         continue
     path = os.path.join(folder, "SKILL.md")
-    if not name.startswith("bumi-"):
-        errors.append(f"{folder} must start with bumi-")
+    copied = os.path.isfile(os.path.join(folder, "LICENSE"))
+    if not name.startswith("bumi-") and not copied:
+        errors.append(f"{folder} must start with bumi-, or hold the LICENSE of the skill it was copied from")
+    if os.path.islink(folder):
+        errors.append(f"{folder} must be a folder, not a link")
+    if copied:
+        rows = open("docs/skills.md", encoding="utf-8").read().splitlines()
+        if not any(f"skills/{name}/" in row and re.search(r"at commit `[0-9a-f]{7,40}`", row) for row in rows):
+            errors.append(f"{folder} is copied, so a table row in docs/skills.md must say where it comes from, at commit `...`")
+        for root, folders, names in os.walk(folder):
+            for extra in folders + names:
+                full = os.path.join(root, extra)
+                if os.path.islink(full) or extra.startswith(".") or (extra == "SKILL.md" and root != folder) or (extra in names and full != os.path.join(folder, "LICENSE") and not extra.endswith(".md")):
+                    errors.append(f"{full}: a copied skill holds only its SKILL.md, other Markdown and its LICENSE")
+                elif extra.endswith(".md") and extra in names and re.search(r"!`|`{3,}\s*!|^[\"']?hooks\b[\"']?\s*:", open(full, encoding="utf-8").read(), flags=re.M):
+                    errors.append(f"{full}: a copied skill must not bring hooks or commands that run by themselves")
     if not os.path.isfile(path):
         errors.append(f"{folder} has no SKILL.md")
         continue
     front = re.match(r"---\n(.*?)\n---\n", open(path, encoding="utf-8").read(), flags=re.S)
     fields = dict(re.findall(r"^([\w-]+):[ \t]*(.*)$", front.group(1), flags=re.M)) if front else {}
+    header = [line for line in front.group(1).splitlines() if line.strip()] if front else []
+    if copied and any(not re.match(r"(name|description|license): |\s", line) for line in header):
+        errors.append(f"{path}: the header of a copied skill holds only name, description and license")
     if fields.get("name", "").strip("\"' ") != name:
         errors.append(f"{path} needs a name that matches its folder")
     if not fields.get("description", "").strip():
@@ -168,8 +185,9 @@ python3 scripts/board.py --self-test || failed=1
 if command -v node >/dev/null; then
   node scripts/build-crew.mjs --check || failed=1
   node --test scripts/build-crew.test.mjs >/dev/null || fail "the tests of build-crew.mjs fail. Run: node --test scripts/build-crew.test.mjs"
+  node --test .claude/skills/bumi-check-design/scripts/look.test.mjs >/dev/null || fail "the tests of look.mjs fail. Run: node --test .claude/skills/bumi-check-design/scripts/look.test.mjs"
 else
-  fail "node is needed to check the crew files"
+  fail "node is needed to check the crew files and the design tool"
 fi
 bash scripts/check-review.test.sh || fail "the tests of scripts/check-review.sh fail"
 [[ -z "$base" ]] || check_commits "$base"

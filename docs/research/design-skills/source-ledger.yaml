@@ -1,0 +1,191 @@
+schema_version: "1.0"
+research_slug: design-skills
+generated_at: "2026-12-24T14:20:00Z"
+source_boundary: public-extended
+domain_primary: creative-technical
+
+sources:
+  - id: S1
+    url: https://arxiv.org/pdf/2508.20410
+    title: "UI-Bench"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "converged on generic templates"
+    claim_ids: [C1]
+  - id: S2
+    url: https://www.anthropic.com/engineering/harness-design-long-running-apps
+    title: "Harness design for long-running apps"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "agents reliably skew positive when grading their own work"
+    claim_ids: [C3]
+  - id: S3
+    url: https://arxiv.org/abs/2604.05839
+    title: "Vision-Guided Iterative Refinement for Frontend Code Generation"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "achieving up to 17.8% increase in performance over three refinement cycles"
+    claim_ids: [C3]
+  - id: S4
+    url: https://arxiv.org/pdf/2403.13139
+    title: "Generating Automatic Feedback on UI Mockups with Large Language Models"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "a general trend of decreasing performance per round for both accuracy and helpfulness"
+    claim_ids: [C3]
+  - id: S5
+    url: https://arxiv.org/pdf/2607.22928
+    title: "Design Theater"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "of user-facing design rationales are not implemented"
+    claim_ids: [C2]
+  - id: S6
+    url: https://arxiv.org/pdf/2403.11164
+    title: "The Effects of Generative AI on Design Fixation and Divergent Thinking"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "leads to higher fixation on an initial example"
+    claim_ids: [C2]
+  - id: S7
+    url: https://hci.stanford.edu/publications/2010/parallel-prototyping/ParallelPrototyping2010-submitted.pdf
+    title: "Parallel prototyping, Dow et al., 2010"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Parallel ads were rated higher (µ=24.4, SD=9.7) than Serial ads (µ=21.7, SD=8.8)"
+    claim_ids: [C1]
+  - id: S8
+    url: https://cs.uwaterloo.ca/~jianzhao/cs449-649/files/right-design.pdf
+    title: "Getting the Right Design and the Design Right, Tohidi et al., 2006"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "when presented with a single design, users give significantly higher ratings and were more reluctant to criticize"
+    claim_ids: [C1]
+  - id: S9
+    url: https://www.nngroup.com/articles/parallel-and-iterative-design/
+    title: "Parallel and iterative design, Nielsen Norman Group"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "refine them only to the level of rough wireframes"
+    claim_ids: [C1]
+  - id: S10
+    url: https://arxiv.org/pdf/2511.20513
+    title: "DesignPref"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "disagreements stem from differing perceptions"
+    claim_ids: [C4]
+  - id: S11
+    url: https://arxiv.org/pdf/2605.20731
+    title: "TASTE"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "loses the per-axis signal"
+    claim_ids: [C4]
+  - id: S12
+    url: https://arxiv.org/pdf/2510.18560
+    title: "WebDevJudge"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "models still exhibit a systematic preference for responses in a specific position"
+    claim_ids: [C4]
+  - id: S13
+    url: https://arxiv.org/pdf/2506.03139
+    title: "SVGenius"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "systematic performance degradation with increasing complexity"
+    claim_ids: [C5]
+  - id: S14
+    url: https://arxiv.org/pdf/2608.28678
+    title: "Evaluating Constrained Iterative Refinement for SVG"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "precise vector-level corrections"
+    claim_ids: [C5]
+  - id: S15
+    url: https://arxiv.org/pdf/2606.01057
+    title: "3DCodeBench"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "disconnected parts and incorrect structural alignments"
+    claim_ids: [C5]
+  - id: S16
+    url: https://www.ibm.com/design/language/illustration/isometric-style/design
+    title: "IBM Design Language, isometric style"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Use a single light source throughout an illustration."
+    claim_ids: [C5]
+  - id: S17
+    url: https://www.nngroup.com/articles/visual-hierarchy-ux-definition/
+    title: "Visual hierarchy, Nielsen Norman Group"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Limit how many elements are big to a maximum of 2 so that they do stand out"
+    claim_ids: [C6]
+  - id: S18
+    url: https://www.nngroup.com/articles/icon-usability/
+    title: "Icon usability, Nielsen Norman Group"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Icon labels should be visible at all times, without any interaction from the user."
+    claim_ids: [C6]
+  - id: S19
+    url: https://support.google.com/accessibility/android/answer/7101858?hl=en
+    title: "Touch target size, Android Accessibility Help"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Consider making touch targets at least 48x48dp, separated by 8dp of space or more"
+    claim_ids: [C6]
+  - id: S20
+    url: https://www.w3.org/TR/WCAG22/
+    title: "WCAG 2.2"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "The visual presentation of text and images of text has a contrast ratio of at least 4.5:1"
+    claim_ids: [C6]
+  - id: S21
+    url: https://jutei.ukdw.ac.id/index.php/jurnal/article/download/213/70
+    title: "A health app for older Indonesians, Hawini et al., 2022"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Menggunakan icon 3 dimensi berukuran minimal 48dp dengan keterangan"
+    claim_ids: [C6]
+  - id: S22
+    url: https://www.gov.uk/service-manual/design/making-prototypes
+    title: "Making prototypes, GOV.UK"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Do not just copy prototype code into production."
+    claim_ids: [C7]
+  - id: S23
+    url: https://m1.material.io/motion/duration-easing.html
+    title: "Duration and easing, Material Design 1"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    excerpt: "Transitions that exceed 400ms may feel too slow."
+    claim_ids: [C7]
