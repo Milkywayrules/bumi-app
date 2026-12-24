@@ -44,7 +44,8 @@ test("finds planted faults and takes pictures", { skip: !chrome && "no Chrome" }
     <label style="display:block;height:60px">Paid <input type=checkbox></label>
     <div style="width:80px;overflow:hidden;white-space:nowrap">A label that is much too long</div>
     ${'<div class="card"></div>'.repeat(5)}<div style="width:600px">wide</div><div style="position:relative;height:30px"><span>First</span><span style="position:absolute;left:10px;top:0">Second</span></div><button style="width:30px;height:60px">B</button><p style="position:relative;left:-60px;width:200px">Too far left</p><a href="#main" style="position:absolute;left:-999px">Skip</a>
-    <div style="width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><span>Inside a clipped row</span></div><div role="radio" style="width:10px;height:60px">R</div><div style="height:600px;overflow:auto"><div style="height:3000px"></div></div><img src="missing.png" width=50 height=50><script>console.error("planted")</script>`);
+    <div style="width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><a href="#row" style="display:block;height:50px"><span>Inside a clipped row</span></a></div><div role="radio" style="width:10px;height:60px">R</div><div style="height:600px;overflow:auto"><div style="height:3000px"></div></div><div style="position:relative;height:30px"><b>24</b><svg width=16 height=16 style="position:absolute;left:4px;top:2px"><circle r=8 /></svg></div>
+    <button style="width:50px;height:50px;padding:0;white-space:nowrap">Catat pengeluaran</button><a href="x" style="display:contents">Boxless</a><br><button style="height:50px"><svg width=16 height=16></svg> Fine</button><img src="missing.png" width=50 height=50><script>console.error("planted")</script>`);
   const { phone, desktop } = await look(file, { out: join(dir, "out"), wait: 0 });
   assert.match(phone.scrolls_sideways, /390 px/);
   assert.equal(desktop.scrolls_sideways, false);
@@ -54,6 +55,8 @@ test("finds planted faults and takes pictures", { skip: !chrome && "no Chrome" }
   assert.deepEqual(phone.targets_under_24px, ["Close: 20x20", "R: 10x60"]);
   assert.deepEqual(phone.targets_under_44px, ["B: 30x60"]);
   assert.deepEqual(phone.words_that_collide, ["First / Second"]);
+  assert.deepEqual(phone.words_over_an_icon, ["24"]);
+  assert.deepEqual(phone.words_wider_than_their_button, ["Catat pengeluaran"]);
   assert.equal(phone.said_more_than_once["Same words"], 2);
   assert.equal(phone.five_or_more_equal_boxes["70x50"], 5);
   assert.deepEqual(phone.whole_picture_misses, ["the part of <div> that has to be scrolled"]);
