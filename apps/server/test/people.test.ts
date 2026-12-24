@@ -322,6 +322,12 @@ test("nobody joins more homes than they could have, or goes on after too many ch
     await ok(bagas, "POST", "/homes", { name: `Rumah ${i}`, timeZone: "Asia/Jakarta" });
   const { token } = await invite();
   expect(await codeOf(bagas, "POST", "/invitations/accept", { token })).toBe("full");
+  // A home where they still wait counts too, or the yes would make it one too many.
+  const eko = await newPerson("Eko");
+  await ask(eko, (await invite()).token);
+  const own = { name: "Rumah", timeZone: "Asia/Jakarta" };
+  for (let i = 1; i < limits.homes; i++) await ok(eko, "POST", "/homes", own);
+  expect(await codeOf(eko, "POST", "/homes", own)).toBe("full");
   const citra = await join("Citra");
   await query(
     adminUrl,

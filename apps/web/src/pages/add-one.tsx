@@ -6,15 +6,30 @@ import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
-import { type BillName, templateOf } from "../parts/choose-bill.tsx";
+import { type BillName, templateOf, type Variant, variants } from "../parts/choose-bill.tsx";
 import { todayIn, useWords } from "../say.ts";
 import { chooseHome, homeOfPerson } from "../session.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
 const often = ["month", "year", "once"] as const;
 type Often = (typeof often)[number];
-const early = { week: -7, day: -1, same: 0 } as const;
+const early = { month: -30, week: -7, day: -1, same: 0 } as const;
 type Early = keyof typeof early;
+
+// These are asked for in their own words. The others are a bill with a due date.
+const titles = {
+  "bpjs-kesehatan": true,
+  "piped-gas": true,
+  "school-fees": true,
+  "helper-pay": true,
+  "property-tax": true,
+  rent: true,
+  insurance: true,
+} as const satisfies Partial<Record<BillName, true>>;
+type Titled = keyof typeof titles;
+
+/** Some homes pay these every month and others once a year. */
+const asksHowOften: readonly BillName[] = ["other", "rent", "insurance", "school-fees"];
 
 export function AddOne() {
   const { what } = useParams({ from: "/inside/add/$what" });
@@ -33,24 +48,40 @@ function Form({ what }: { what: BillName }) {
   const { session } = useRouteContext({ from: "/inside" });
   // Another home can open its door while somebody types, and this bill is not for the people there.
   const [startedAt] = useState(session.home);
+  const isStillThere = session.homes.some(({ id }) => id === startedAt?.id);
   const { on } = useSearch({ from: "/inside/add/$what" });
   const today = todayIn(session.home);
-  const template = templateOf(what, today);
+  const [company, setCompany] = useState<BillName | Variant>(what);
+  const known: readonly Variant[] = what in variants ? variants[what as keyof typeof variants] : [];
+  const template = company === "other" ? undefined : templateOf(company, today);
   const kind: Thing["kind"] = template?.kind ?? "utility";
 
   // The same id again after a lost answer, so that one bill never becomes two.
   const [ids] = useState(() => ({ thing: crypto.randomUUID(), schedule: crypto.randomUUID() }));
   const [name, setName] = useState(what === "other" ? "" : t(`names.${what}`));
   const [due, setDue] = useState<Day>(on ?? (template && firstDueDay(template, today)) ?? "");
-  const [every, setEvery] = useState<Often>("month");
+  const [every, setEvery] = useState<Often>(template?.everyUnit === "year" ? "year" : "month");
   const [amount, setAmount] = useState("");
-  const [remind, setRemind] = useState<Record<Early, boolean>>({ week: true, day: true, same: true });
+  const [remind, setRemind] = useState<Record<Early, boolean>>({
+    month: true,
+    week: true,
+    day: true,
+    // For something yearly the week and the day before are enough.
+    same: template?.remindDays.includes(0) ?? true,
+  });
   const [missing, setMissing] = useState<{ name?: boolean; due?: boolean }>({});
   const [doubted, setDoubted] = useState<Day | null>(null);
   const { busy, problem, run } = useWork();
   const wrong = useFieldError(problem);
   const required = useTranslations("fields")("required");
 
+  // A month ahead helps to put money aside for something yearly. For a monthly bill it is the bill before.
+  const offered = (Object.keys(early) as Early[]).filter((key) => key !== "month" || every === "year");
+  const choose = (next: Variant) => {
+    setCompany(next);
+    const day = firstDueDay(templateOf(next, today), today);
+    if (day && !on) setDue(day);
+  };
   const doubt = due ? doubtAbout({ mode: "fixed", anchorDate: due }, today) : null;
   const save = () => {
     const missed = { name: name.trim() === "", due: due === "" };
@@ -58,12 +89,12 @@ function Form({ what }: { what: BillName }) {
     if (missed.name || missed.due) return;
     if (doubt && doubted !== due) return setDoubted(due);
     const remindDays = [
-      ...Object.entries(early).flatMap(([key, days]) => (remind[key as Early] ? [days] : [])),
+      ...offered.flatMap((key) => (remind[key] ? [early[key]] : [])),
       ...(template?.remindDays ?? [1, 8, 15, 22]).filter((days) => days > 0),
     ];
     const everyUnit: EveryUnit = every === "year" ? "year" : "month";
     void run(async () => {
-      const home = startedAt ?? (await homeOfPerson(t("homeName")));
+      const home = (isStillThere ? startedAt : null) ?? (await homeOfPerson(t("homeName")));
       const { name: saved, schedules } = await api.addThing(home.id, {
         clientId: ids.thing,
         kind,
@@ -73,7 +104,7 @@ function Form({ what }: { what: BillName }) {
           {
             clientId: ids.schedule,
             template: template?.id ?? null,
-            title: t(`billTitle.${every}`),
+            title: what in titles ? t(`titles.${what as Titled}`) : t(`billTitle.${every}`),
             rule:
               every === "once"
                 ? { mode: "once", anchorDate: due }
@@ -98,8 +129,14 @@ function Form({ what }: { what: BillName }) {
   };
 
   return (
-    <Page title={what === "other" ? t("askOther") : t("ask", { name })}>
-      <p className="mt-3 text-ink-quiet">{what === "electricity" ? t("electricityHint") : t("hint")}</p>
+    <Page
+      title={
+        what in titles ? t(`asks.${what as Titled}`) : what === "other" ? t("askOther") : t("ask", { name })
+      }
+    >
+      <p className="mt-3 text-ink-quiet">
+        {what in titles || what === "electricity" ? t(`hints.${what as Titled | "electricity"}`) : t("hint")}
+      </p>
       <div className="mt-6 grid items-start gap-6 md:grid-cols-[1fr_16rem]">
         <form
           noValidate
@@ -109,6 +146,21 @@ function Form({ what }: { what: BillName }) {
           }}
           className="grid max-w-lg gap-6"
         >
+          {known.length > 0 && (
+            <div className="grid gap-2">
+              {/* The group below has the same name for a screen reader. */}
+              <span aria-hidden="true" className="font-semibold">
+                {t("company")}
+              </span>
+              <Choice
+                label={t("company")}
+                options={known.map((value) => ({ value, label: t(`companies.${value}`) }))}
+                value={company as Variant}
+                onChange={choose}
+              />
+              {template?.consequence?.code === "blocked" && <p className="text-ink-quiet">{t("blocked")}</p>}
+            </div>
+          )}
           <TextField
             label={t("due")}
             name="due"
@@ -130,7 +182,7 @@ function Form({ what }: { what: BillName }) {
             onValueChange={setName}
             error={(missing.name && !name.trim() && required) || wrong("name")}
           />
-          {what === "other" && (
+          {asksHowOften.includes(what) && (
             <div className="grid gap-2">
               <span aria-hidden="true" className="font-semibold">
                 {t("every")}
@@ -154,7 +206,7 @@ function Form({ what }: { what: BillName }) {
             <legend>
               <Heading>{t("remind")}</Heading>
             </legend>
-            {(Object.keys(early) as Early[]).map((key) => (
+            {offered.map((key) => (
               <SwitchRow
                 key={key}
                 label={t(`remindDays.${key}`)}

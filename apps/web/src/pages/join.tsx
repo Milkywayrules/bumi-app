@@ -1,6 +1,6 @@
 import type { InvitedTo, Me } from "@app/contract";
 import { Button, ButtonLink, TextField } from "@app/ui";
-import { Link, useLoaderData, useLocation, useRouteContext, useRouter } from "@tanstack/react-router";
+import { Link, useLoaderData, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
@@ -27,7 +27,7 @@ export function Join() {
         </div>
       </Page>
     );
-  const { home, state } = invited;
+  const { home, state, token } = invited;
   if (state === "waiting")
     return (
       <Page title={t("waiting")}>
@@ -44,13 +44,12 @@ export function Join() {
         </div>
       </Page>
     );
-  return <AskIn key={home.id} me={session.me} home={home} />;
+  return <AskIn key={home.id} me={session.me} home={home} token={token} />;
 }
 
 /** The owner decides by the name alone, so nobody comes without one. */
-function AskIn({ me, home }: { me: Me; home: InvitedTo["home"] }) {
+function AskIn({ me, home, token }: { me: Me; home: InvitedTo["home"]; token: string }) {
   const t = useTranslations("join");
-  const token = useLocation().hash;
   const router = useRouter();
   const [name, setName] = useState(me.name ?? "");
   const [missing, setMissing] = useState(false);

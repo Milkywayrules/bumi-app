@@ -252,3 +252,27 @@ test("somebody who is removed while they look starts again with what they have",
   await phone.context().close();
   expect(mistakes).toEqual([]);
 });
+
+test("somebody who is removed while they type a bill still saves it, at their own home", async ({
+  page,
+  browser,
+}) => {
+  const { ask, home, invite } = await sariWithHome(page);
+  const phone = await anotherPhone(browser);
+  const { ask: askAsBagas } = await signedIn(phone);
+  await askAsBagas("PATCH", "/me", { name: "Bagas" });
+  await askAsBagas("POST", "/invitations/accept", { token: (await invite()).split("#")[1] });
+  const { id } = await askAsBagas("GET", "/me");
+  await ask("POST", `/homes/${home.id}/members/${id}/approve`);
+  await phone.goto("/add/other");
+  await phone.getByLabel("Nama tagihan").fill("Arisan");
+  await phone.getByLabel("Jatuh tempo berikutnya").fill("2027-01-25");
+  await ask("POST", `/homes/${home.id}/members/${id}/leave`);
+  await press(phone, "Simpan pengingat");
+  await message(phone, "Ini tidak ada, atau kamu tidak punya akses.");
+  await press(phone, "Tutup");
+  await press(phone, "Simpan pengingat");
+  await message(phone, "Arisan sudah dicatat.");
+  await expect(phone.getByText(/^Berikutnya Arisan/)).toBeVisible();
+  await phone.context().close();
+});
