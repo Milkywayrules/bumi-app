@@ -1,8 +1,8 @@
 import { copyThing, id, limits, placeOfThing, shareThing } from "@app/contract";
 import { and, eq, sql } from "drizzle-orm";
-import { entries, files, households, schedules, things } from "../db/tables.ts";
+import { entries, events, files, households, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
-import { addDates, type DateRow, datesOf } from "../planning.ts";
+import { addDates, type DateRow, datesOf, type ScheduleRow } from "../planning.ts";
 import { type AtHome, type Homes, inHome, mustFit, sameVersion, thingRow, type ThingRow } from "./at-home.ts";
 import { isKept } from "./bin.ts";
 import { privateSpace } from "./homes.ts";
@@ -24,6 +24,8 @@ export function shareCommands({ atHome, open }: Homes) {
     },
     async (at, { params: { thingId }, body }) => {
       const { db, person } = at;
+      if (body.keep === "everything" && at.home.isPrivate && (await cameFrom(at, body.to, thingId)))
+        return { homeId: body.to, thingId };
       const row = await thingRow(at, thingId, true);
       // What is shared already is not theirs alone to move.
       if (!at.home.isPrivate) throw new Refusal("not_allowed");
@@ -62,6 +64,7 @@ export function shareCommands({ atHome, open }: Homes) {
       body: copyThing,
       answer: placeOfThing,
       refuses: ["not_allowed", "full"],
+      alsoWhileClosing: true,
     },
     async (at, { params: { thingId }, body: { clientId } }) => {
       const { db, person, home } = at;
@@ -72,10 +75,24 @@ export function shareCommands({ atHome, open }: Homes) {
         .from(households)
         .where(eq(households.id, home.id));
       const to = await open(db, person, await privateSpace(db, person.id, here!.timeZone), true);
-      const copy = (await copyOf(to, clientId)) ?? (await copyTo(at, to, row, clientId, { note: row.note }));
+      const copy =
+        (await copyOf(to, clientId)) ??
+        (await copyTo(at, to, row, clientId, { note: row.note, forWhom: row.forWhom }));
       return { homeId: to.home.id, thingId: copy };
     },
   );
+}
+
+/** True when this person moved the thing there already, and only the answer was lost. */
+async function cameFrom({ db, person }: AtHome, homeId: string, thingId: string): Promise<boolean> {
+  const moved = and(
+    eq(events.householdId, homeId),
+    eq(events.objectType, "thing"),
+    eq(events.objectId, thingId),
+    eq(events.personId, person.id),
+    sql`${events.after} ->> 'moved' = 'here'`,
+  );
+  return (await db.$count(events, moved)) > 0;
 }
 
 async function copyOf({ db, home }: AtHome, clientId: string): Promise<string | undefined> {
@@ -93,14 +110,14 @@ async function copyOf({ db, home }: AtHome, clientId: string): Promise<string | 
 async function copyTo(
   { db }: AtHome,
   to: AtHome,
-  { kind, template, name, forWhom, id: from }: ThingRow,
+  { kind, template, name, id: from }: ThingRow,
   clientId: string,
-  more: { note?: string | null } = {},
+  more: Partial<Pick<ThingRow, "note" | "forWhom">> = {},
 ): Promise<string> {
   const householdId = to.home.id;
   const [thing] = await db
     .insert(things)
-    .values({ clientId, kind, template, name, forWhom, ...more, householdId })
+    .values({ clientId, kind, template, name, ...more, householdId })
     .returning({ id: things.id });
   await mustFit(to, things, limits.things);
   for (const schedule of await schedulesOf(db, from)) {
@@ -126,7 +143,7 @@ async function copyTo(
       })
       .returning();
     await addDates(db, copy!, [
-      ...lastClosed(dates),
+      ...lastClosed(schedule.mode, dates),
       ...ahead.map(({ guessOn, movedTo, billedIdr, ...date }) => ({
         ...planned(date),
         guessOn,
@@ -155,11 +172,15 @@ const planned = ({
 
 /**
  * The day up to which everything is dealt with, or another rule would later add a bill that is paid. It
- * says nothing about a payment, because that stays behind.
+ * says nothing about a payment, because that stays behind. Upkeep counts from the day of the work, as `plan`
+ * does, so there it is that day.
  */
-function lastClosed(dates: DateRow[]) {
+function lastClosed(mode: ScheduleRow["mode"], dates: DateRow[]) {
+  const fromTheWork = mode === "from_completion" || mode === "estimated";
   const closed = dates
-    .filter(({ status, dueOn }) => dueOn !== null && (status === "done" || status === "skipped"))
+    .filter(({ status }) => status === "done" || status === "skipped")
+    .map((date) => (fromTheWork ? { ...date, dueOn: date.settledOn ?? date.dueOn } : date))
+    .filter(({ dueOn }) => dueOn !== null)
     .toSorted((a, b) => a.dueOn!.localeCompare(b.dueOn!));
   return closed.slice(-1).map((date) => ({ ...planned(date), needsDate: false, status: "skipped" as const }));
 }

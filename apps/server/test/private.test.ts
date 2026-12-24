@@ -1,3 +1,4 @@
+import { limits } from "@app/contract";
 import { Pool } from "pg";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
 import { type Browser, newApp } from "./client.ts";
@@ -140,6 +141,9 @@ test("what was thrown away in private is erased before others could find it", as
   // A photo that never arrived, on something that has been in the bin for long.
   const of = { type: "entry", id: old.id };
   await ok(sari, "POST", `${own}/files`, { of, name: "dulu.pdf", mediaType: "application/pdf", bytes: 5 });
+  // Another one on the thing itself, which stays.
+  const lost = { of: { type: "thing", id: thing.id }, name: "x.pdf", mediaType: "application/pdf", bytes: 5 };
+  await ok(sari, "POST", `${own}/files`, lost);
   await query(
     adminUrl,
     `update app.entry set deleted_at = now() - interval '31 days' where id = '${old.id}'`,
@@ -147,7 +151,13 @@ test("what was thrown away in private is erased before others could find it", as
   const share = { keep: "everything", version: 1, to: home.id };
   expect(await codeOf(sari, "POST", `${own}/things/${thing.id}/share`, share)).toBe("bin_not_empty");
   expect((await ok(sari, "GET", `${own}/things/${thing.id}`)).id).toBe(thing.id);
-  await ok(sari, "POST", `${own}/things/${thing.id}/share`, { ...share, eraseBin: true });
+  const place = await ok(sari, "POST", `${own}/things/${thing.id}/share`, { ...share, eraseBin: true });
+  // A lost answer is asked for again, also by a page that still has the old version.
+  expect(await ok(sari, "POST", `${own}/things/${thing.id}/share`, share)).toEqual(place);
+  const kept = await admin.query("select from app.file where household_id = $1 and deleted_at is null", [
+    home.id,
+  ]);
+  expect(kept.rows).toHaveLength(0);
   expect((await ok(bagas, "GET", `${shared}/entries`)).items).toEqual([]);
   expect((await ok(bagas, "GET", `${shared}/bin`)).items).toEqual([]);
   const { rows } = await admin.query("select object_type from app.event where object_id = any ($1)", [
@@ -238,4 +248,94 @@ test("the same client id in both homes does not stop a thing from moving", async
   const thing = await ok(sari, "POST", `${own}/things`, body);
   await ok(sari, "POST", `${own}/things/${thing.id}/share`, { keep: "everything", version: 1, to: home.id });
   expect((await ok(sari, "GET", `${shared}/things`)).items).toHaveLength(2);
+});
+
+test("upkeep that is copied counts from the day of the work, as the original does", async () => {
+  const { sari, home, own, shared, add, open } = await start();
+  clock = "2027-02-15T03:00:00Z";
+  const upkeep = { mode: "from_completion", anchorDate: "2026-12-20", everyN: 1, everyUnit: "month" };
+  const thing = await add(own, upkeep);
+  const [first] = await open(sari, own);
+  await ok(sari, "POST", `${own}/occurrences/${first.id}/done`, {
+    clientId: uuid(),
+    version: first.version,
+    settledOn: "2027-02-15",
+  });
+  const place = await ok(sari, "POST", `${own}/things/${thing.id}/share`, {
+    keep: "fresh_start",
+    version: 1,
+    to: home.id,
+    clientId: uuid(),
+  });
+  const copy = await ok(sari, "GET", `${shared}/things/${place.thingId}`);
+  await ok(sari, "PATCH", `${shared}/schedules/${copy.schedules[0].id}`, {
+    version: copy.schedules[0].version,
+    rule: { anchorDate: "2027-01-10" },
+  });
+  // Not 10 February, because the work was done after it.
+  expect((await open(sari, shared)).map(({ day }: { day: string }) => day)).toEqual(["2027-03-10"]);
+});
+
+test("whom it is for stays private, and goes along in one's own copy", async () => {
+  const { sari, home, own, shared, add } = await start();
+  const thing = await add(own);
+  await ok(sari, "PATCH", `${own}/things/${thing.id}`, { version: 1, forWhom: "Rani" });
+  const place = await ok(sari, "POST", `${own}/things/${thing.id}/share`, {
+    keep: "fresh_start",
+    version: 2,
+    to: home.id,
+    clientId: uuid(),
+  });
+  expect(await ok(sari, "GET", `${shared}/things/${place.thingId}`)).toMatchObject({ forWhom: null });
+  await ok(sari, "PATCH", `${shared}/things/${place.thingId}`, { version: 1, forWhom: "Bagas" });
+  const mine = await ok(sari, "POST", `${shared}/things/${place.thingId}/copy`, { clientId: uuid() });
+  expect(await ok(sari, "GET", `${own}/things/${mine.thingId}`)).toMatchObject({ forWhom: "Bagas" });
+});
+
+test("a home that is closing still gives a copy, and a full one takes nothing", async () => {
+  const { sari, bagas, home, own, shared, add } = await start();
+  const [thing, mine] = [await add(shared), await add(own)];
+  await query(
+    adminUrl,
+    `insert into app.thing (household_id, kind, name) select '${home.id}', 'other', 'x' from generate_series(1, ${limits.things - 1})`,
+  );
+  const share = { version: 1, to: home.id };
+  for (const how of [{ keep: "everything" }, { keep: "fresh_start", clientId: uuid() }])
+    expect(await codeOf(sari, "POST", `${own}/things/${mine.id}/share`, { ...share, ...how })).toBe("full");
+  expect(await ok(sari, "GET", `${own}/things/${mine.id}`)).toMatchObject({ archivedAt: null });
+  await query(
+    adminUrl,
+    `update app.household set deleted_at = now(), erase_after = now() + interval '30 days' where id = '${home.id}'`,
+  );
+  const copy = await ok(bagas, "POST", `${shared}/things/${thing.id}/copy`, { clientId: uuid() });
+  expect(copy.homeId).not.toBe(home.id);
+  expect(await codeOf(bagas, "PATCH", `${shared}/things/${thing.id}`, { version: 1, name: "y" })).toBe(
+    "home_is_closing",
+  );
+});
+
+test("what is thrown away while the thing is being shared is not left for others", async () => {
+  const { sari, bagas, home, own, shared, add } = await start();
+  const thing = await add(own);
+  const secret = await ok(sari, "POST", `${own}/entries`, {
+    clientId: uuid(),
+    thingId: thing.id,
+    content: { kind: "note", happenedOn: "2027-01-01", note: "Rahasia" },
+  });
+  const slow = await admin.connect();
+  await slow.query("begin");
+  await slow.query("update app.entry set deleted_at = now() where id = $1", [secret.id]);
+  const answer = codeOf(sari, "POST", `${own}/things/${thing.id}/share`, {
+    keep: "everything",
+    version: 1,
+    to: home.id,
+  });
+  await vi.waitFor(async () => {
+    const { rows } = await admin.query("select from pg_stat_activity where wait_event_type = 'Lock'");
+    expect(rows.length).toBeGreaterThan(0);
+  });
+  await slow.query("commit");
+  slow.release();
+  expect(await answer).toBe("bin_not_empty");
+  expect((await ok(bagas, "GET", `${shared}/bin`)).items).toEqual([]);
 });

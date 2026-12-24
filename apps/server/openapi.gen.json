@@ -58586,7 +58586,7 @@
             }
           },
           "409": {
-            "description": "full, home_is_closing",
+            "description": "full",
             "content": {
               "application/problem+json": {
                 "schema": {

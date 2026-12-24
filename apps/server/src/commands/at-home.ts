@@ -75,25 +75,26 @@ export function homeCommands(
     command: Omit<Command<Params, Search, Body, Answer>, "path"> & {
       path: `/${string}` | "";
       params: Params;
+      /** Changes nothing in this home, so it still works while the home is closing. */
+      alsoWhileClosing?: boolean;
     },
     work: (at: AtHome, asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
   ) {
+    const { alsoWhileClosing = false, ...shown } = command;
     const refuses = [...(command.refuses ?? []), "not_found" as const];
-    if (command.method !== "get") refuses.push("home_is_closing", "too_many");
-    forPerson(
-      { ...command, path: `/api/v1/homes/{homeId}${command.path}`, refuses },
-      async (person, asked) => {
-        const changes = command.method !== "get";
-        if (changes) await countChange(person);
-        const { homeId } = asked.params as z.output<typeof inHome>;
-        return enter(person, homeId, changes, async (at) => {
-          const answer = await work(at, asked);
-          const change = changes && (await changeNow(at));
-          if (change) asked.c.header("Change-Id", change);
-          return answer;
-        });
-      },
-    );
+    if (command.method !== "get") refuses.push("too_many");
+    if (command.method !== "get" && !alsoWhileClosing) refuses.push("home_is_closing");
+    forPerson({ ...shown, path: `/api/v1/homes/{homeId}${command.path}`, refuses }, async (person, asked) => {
+      const changes = command.method !== "get";
+      if (changes) await countChange(person);
+      const { homeId } = asked.params as z.output<typeof inHome>;
+      return enter(person, homeId, changes && !alsoWhileClosing, async (at) => {
+        const answer = await work(at, asked);
+        const change = changes && (await changeNow(at));
+        if (change) asked.c.header("Change-Id", change);
+        return answer;
+      });
+    });
   }
   return { atHome, enter, open, countChange };
 }

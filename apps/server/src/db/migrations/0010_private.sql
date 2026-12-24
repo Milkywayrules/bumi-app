@@ -10,6 +10,11 @@ begin
   if source is null or home = source or home not in (select app.my_open_households()) then
     raise exception 'not possible' using errcode = '42501';
   end if;
+  -- Something thrown away at this moment, on another phone, counts too.
+  perform from app.schedule s where s.thing_id = moving order by s.id for update;
+  perform from app.entry e where e.thing_id = moving order by e.id for update;
+  perform from app.file f where f.thing_id = moving
+    or f.entry_id in (select e.id from app.entry e where e.thing_id = moving) order by f.id for update;
   -- What was thrown away in private must not appear in front of others.
   if exists (select from app.schedule s where s.thing_id = moving and s.deleted_at > now() - interval '30 days')
     or exists (select from app.entry e where e.thing_id = moving and e.deleted_at > now() - interval '30 days')
