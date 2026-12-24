@@ -78,7 +78,7 @@ It is the most used command, so it does the whole job in one transaction:
 ```ts
 export const markDone = z.strictObject({
   clientId: z.uuid(),
-  version: z.int().positive(),
+  version,
   settledOn: localDate,            // defaults to today in the household's zone, on the page
   payment: z.strictObject({
     amountIdr: rupiah.nullable(),

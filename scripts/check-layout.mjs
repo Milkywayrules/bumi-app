@@ -46,8 +46,8 @@ export function problems(files, name) {
       });
     }
     if (path.endsWith("/package.json")) {
-      const { dependencies, devDependencies } = JSON.parse(text);
-      for (const other of Object.keys({ ...dependencies, ...devDependencies })) {
+      const { dependencies, devDependencies, peerDependencies } = JSON.parse(text);
+      for (const other of Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies })) {
         const target = byPackage.get(other);
         if (target && !allowed[part].includes(target)) {
           found.push(`${path} depends on ${target}, which ${part} must not know`);
@@ -57,7 +57,7 @@ export function problems(files, name) {
     if (!/\.(m|c)?[jt]sx?$|\.css$/.test(path)) continue;
     // Also `import type`, `export … from`, `import("…")`, `import.meta.glob("…")`, and @import in CSS.
     for (const [, from] of text.matchAll(
-      /(?:\bfrom|\bimport|\brequire|\bglob|@import|@source)\s*(?:\(|url\()?\s*["'`]([^"'`]+)["'`]/g,
+      /(?:\bfrom|\bimport|\brequire|\bglob|@import|@source)\s*(?:<[^>]*>)?\s*(?:url\(|\()?\s*\[?\s*(?:\/\*.*?\*\/)?\s*["'`]?([^"'`()\s;]+)["'`)]/g,
     )) {
       const target = from.startsWith(".")
         ? partOf(normalize(join(dirname(path), from)).replaceAll("\\", "/"))
@@ -75,8 +75,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const list = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "apps", "packages"];
   const files = execFileSync("git", list, { encoding: "utf8" })
     .split("\0")
-    .filter((path) => /\.([mc]?[jt]sx?|json|css|html|sql|ya?ml|webmanifest|svg|sh)$/.test(path))
+    .filter(Boolean)
     .flatMap((path) => {
+      // Of a picture or a font only the name counts.
+      if (!/\.([mc]?[jt]sx?|json|css|html|sql|ya?ml|webmanifest|svg|sh|md|txt)$/.test(path))
+        return [{ path, text: "" }];
       try {
         return [{ path, text: readFileSync(path, "utf8") }];
       } catch (error) {

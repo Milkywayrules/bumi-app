@@ -57,7 +57,7 @@ export type FieldProblem = NonNullable<Problem["fields"]>[number];
  * Reads something from outside. What the schema refuses comes back as codes,
  * and never repeats what the person typed. The name of an unknown field was typed
  * too, so `path` then names only the object around it. A request must not use
- * `z.record`, because its keys would appear in `path`.
+ * `z.record` or `.catchall`, because typed keys would appear in `path`.
  */
 export function read<Schema extends z.ZodType>(
   schema: Schema,

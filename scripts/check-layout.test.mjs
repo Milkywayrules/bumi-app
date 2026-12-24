@@ -16,7 +16,10 @@ test("a part imports only what it may know", () => {
   assert.equal(look("apps/web/src/a.ts", 'const db = await import("../../server/src/db.ts");'), 1);
   assert.equal(look("apps/web/src/a.ts", "const db = await import(`../../server/src/db.ts`);"), 1);
   assert.equal(look("apps/web/src/a.ts", 'import.meta.glob("../../server/src/*.ts");'), 1);
+  assert.equal(look("apps/web/src/a.ts", 'import.meta.glob<Db>(["../../server/src/*.ts"]);'), 1);
+  assert.equal(look("apps/web/src/a.ts", 'import(/* @vite-ignore */ "@app/server");'), 1);
   assert.equal(look("apps/web/src/a.css", '@import url("../../server/src/a.css");'), 1);
+  assert.equal(look("apps/web/src/a.css", "@import url(../../server/src/a.css);"), 1);
   assert.equal(
     look("apps/web/package.json", '{"name":"@app/web","dependencies":{"@app/server":"workspace:*"}}'),
     1,

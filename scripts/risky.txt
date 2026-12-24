@@ -12,7 +12,7 @@
 (^|/)(AGENTS|CLAUDE|CONTRIBUTING|SECURITY)\.md$
 (^|/)\.mcp\.json$
 (^|/)\.(gitleaks[^/]*|gitattributes)$
-(^|/)(vite(st)?\.config\.[^/]*|tsconfig[^/]*\.json|\.ox(lint|fmt)rc\.json)$
+(^|/)(vite(st)?\.config\.[^/]*|tsconfig[^/]*\.json|\.ox(lint|fmt)rc\.jsonc?|ox(lint|fmt)\.config\.[^/]*)$
 
 # dependencies and deployment
 (^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|npm-shrinkwrap\.json|\.npmrc|\.yarnrc[^/]*|\.pnpmfile\.[cm]?js|bunfig\.toml|\.node-version)$

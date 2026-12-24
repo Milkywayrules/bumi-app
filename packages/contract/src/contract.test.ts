@@ -37,6 +37,15 @@ test.each([
   expect(localDate.safeParse(day).success).toBe(false);
 });
 
+test("a wrong day or moment is one problem, not two", () => {
+  for (const schema of [localDate, moment])
+    expect(read(schema, "garbage")).toMatchObject({
+      ok: false,
+      fields: [{ path: "", code: "wrong_format" }],
+    });
+  for (const schema of [localDate, moment]) expect(schema.safeParse("garbage").error?.issues).toHaveLength(1);
+});
+
 test("a moment is in UTC, and a day is not a moment", () => {
   expect(moment.safeParse("2027-01-20T00:00:00.000Z").success).toBe(true);
   expect(moment.safeParse("2027-01-20T07:00:00+07:00").success).toBe(false);
@@ -134,4 +143,6 @@ test("the server's library can write an OpenAPI file from every schema", () => {
   }
   const file = app.getOpenAPI31Document({ openapi: "3.1.0", info: { title: "test", version: "1" } });
   expect(Object.keys(file.paths ?? {})).toHaveLength(schemas.length);
+  for (const whole of ["/version", "/rupiah", "/kilometres"])
+    expect(JSON.stringify(file.paths?.[whole])).toMatch(/"integer".*"maximum"|"maximum".*"integer"/);
 });
