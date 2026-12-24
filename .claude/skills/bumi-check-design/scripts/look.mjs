@@ -71,11 +71,19 @@ function measure() {
     const rects = own.flatMap((n) => { range.selectNodeContents(n); return [...range.getClientRects()]; });
     return { el, rects, layer: layer(el) };
   });
+  const overlap = (r, q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) / 3;
+  // Text on a large picture is often meant that way. On an icon it never is.
+  const icons = all.filter((el) => el.matches("svg,img") && !el.parentElement.closest("svg") && box(el).width <= 64 && box(el).height <= 64);
+  const onIcons = words.filter((word) => icons.some((icon) => !icon.contains(word.el) && layer(icon) === word.layer && word.rects.some((r) => overlap(r, box(icon)))));
+  const tooWide = words.filter(({ el, rects }) => {
+    const button = el.closest("button,[role=button],[role=tab],a[href]");
+    if (!button || getComputedStyle(button).display === "inline") return false;
+    return rects.some((r) => r.left < box(button).left - 1 || r.right > box(button).right + 1);
+  });
   const collisions = [];
   words.forEach((a, i) => words.slice(i + 1).forEach((b) => {
     if (a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) return;
-    const hit = a.rects.some((r) => b.rects.some((q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) / 3));
-    if (hit) collisions.push(`${say(a.el)} / ${say(b.el)}`);
+    if (a.rects.some((r) => b.rects.some((q) => overlap(r, q)))) collisions.push(`${say(a.el)} / ${say(b.el)}`);
   }));
   // Text can be clipped by its own box or by any box around it.
   const cutOff = ({ el, rects }) => {
@@ -105,6 +113,8 @@ function measure() {
     text_sizes: sizes,
     text_under_13px: visible.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 13).slice(0, 12).map(say),
     words_that_collide: collisions.slice(0, 8),
+    words_over_an_icon: onIcons.slice(0, 8).map(({ el }) => say(el)),
+    words_wider_than_their_button: tooWide.slice(0, 8).map(({ el }) => say(el)),
     targets_under_24px: targets(0, 24),
     targets_under_44px: targets(24, 44),
     said_more_than_once: Object.fromEntries(Object.entries(count).filter(([, n]) => n > 1)),
