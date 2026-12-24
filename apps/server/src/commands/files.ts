@@ -24,6 +24,24 @@ const opens = { atOnce: 40, waiting: 200 };
 const opensOfOne = { atOnce: 4, waiting: 30 };
 const alone = { atOnce: 1, waiting: 5 };
 
+// What never came, or was refused, takes no room.
+const waiting = sql`(${files.status} = 'waiting' and ${files.deletedAt} is null
+  and ${files.createdAt} > now() - make_interval(hours => ${uploadHours}))`;
+
+/** Refuses when the home now holds more proofs than it may. */
+export async function filesMustFit({ db, home }: AtHome): Promise<void> {
+  const [used] = await db
+    .select({
+      count: sql<number>`count(*)::int`,
+      bytes: sql<number>`coalesce(sum(${files.bytes}), 0)::float8`,
+    })
+    .from(files)
+    .where(and(eq(files.householdId, home.id), sql`(${files.status} = 'ready' or ${waiting})`));
+  if (used!.count > limits.files) throw new Refusal("full", { params: { most: limits.files } });
+  if (used!.bytes > limits.homeFilesBytes)
+    throw new Refusal("full", { params: { mostBytes: limits.homeFilesBytes } });
+}
+
 /**
  * Proofs go through us in both directions. Nobody gets an address of the storage, so a proof opens only
  * for somebody who is signed in and lives there.
@@ -80,24 +98,16 @@ export function filesCommands(
         .values({ ...its, householdId: home.id, name, mediaType, bytes, uploadedBy: person.id })
         .returning({ id: files.id });
       const column = of.type === "thing" ? files.thingId : files.entryId;
-      // What never came, or was refused, takes no room.
-      const waiting = sql`(${files.status} = 'waiting' and ${files.deletedAt} is null
-        and ${files.createdAt} > now() - make_interval(hours => ${uploadHours}))`;
-      const counts = sql`(${files.status} = 'ready' or ${waiting})`;
       const [used] = await db
         .select({
           proofs: sql<number>`(count(*) filter (where ${column} = ${of.id} and ${files.deletedAt} is null and (${files.status} = 'ready' or (${waiting} and ${files.uploadedBy} = ${person.id}))))::int`,
           waiting: sql<number>`(count(*) filter (where ${files.uploadedBy} = ${person.id} and ${waiting}))::int`,
-          all: sql<number>`(count(*) filter (where ${counts}))::int`,
-          bytes: sql<number>`coalesce(sum(${files.bytes}) filter (where ${counts}), 0)::float8`,
         })
         .from(files)
         .where(eq(files.householdId, home.id));
       if (used!.proofs > limits.proofs) throw new Refusal("full", { params: { most: limits.proofs } });
-      if (used!.all > limits.files) throw new Refusal("full", { params: { most: limits.files } });
       if (used!.waiting > limits.uploadsWaiting) throw new Refusal("too_many");
-      if (used!.bytes > limits.homeFilesBytes)
-        throw new Refusal("full", { params: { mostBytes: limits.homeFilesBytes } });
+      await filesMustFit(at);
       return added!;
     },
   );

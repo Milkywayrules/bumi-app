@@ -21,7 +21,7 @@ const filePath = "/api/v1/downloads/{downloadId}/file";
 
 // A home with many proofs is up to a gigabyte, and a slow line needs long for it.
 const patience = 30 * 60_000;
-const all = { atOnce: 10, waiting: 50 };
+const all = { atOnce: 10, waiting: 0 };
 // Nobody waits in line for half an hour, so one more is refused.
 const ofOne = { atOnce: 2, waiting: 0 };
 

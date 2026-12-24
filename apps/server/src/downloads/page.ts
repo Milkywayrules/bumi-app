@@ -11,6 +11,8 @@ type DateRow = Row & {
   moved_to: Day | null;
   billed_idr: number | null;
   settled_on: Day | null;
+  /** Null for a skipped one that only marks how far the bills went before the thing was shared. */
+  settled_by: string | null;
 };
 /** What `app.household_snapshot` gives, as far as the page shows it. A list without rows is null. */
 export type Snapshot = {
@@ -145,7 +147,8 @@ export async function pageOf(snapshot: Snapshot, { locale, day, home, proofs }: 
       const closed = itsSchedules.flatMap((rule) =>
         (datesOf.get(rule.id) ?? []).flatMap((date) => {
           const on = date.settled_on ?? dayOf(date);
-          if (date.status === "open" || noted.has(date.id) || on === null) return [];
+          const isMark = date.status === "skipped" && date.settled_by === null;
+          if (date.status === "open" || isMark || noted.has(date.id) || on === null) return [];
           return [{ day: on, line: row(on, t(date.status), "", [rule.title]) }];
         }),
       );

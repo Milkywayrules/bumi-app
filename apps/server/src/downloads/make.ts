@@ -18,9 +18,9 @@ type Asked = {
   timeZone: string;
 };
 const mediaType = "application/zip";
-const mostTries = 12; // almost two days, for a storage that does not answer
-// Enough for twenty busy years. Putting the page together needs about eight times as much memory.
-const mostBytes = 30 * 1024 * 1024;
+const mostTries = 24; // almost five days, because somebody who left cannot ask again
+// Enough for twenty busy years. Putting the page together needs up to 17 times as much memory.
+const mostBytes = 20 * 1024 * 1024;
 
 /** Makes the copies that people download, one after the other, and removes them after their 30 days. */
 export function openDownloads(pool: Pool, storage: FileStorage) {
@@ -35,7 +35,7 @@ export function openDownloads(pool: Pool, storage: FileStorage) {
         log("a download could not be made", { attempts: asked.attempts, ...errorKind(error) });
         await pool.query(
           `update app.export set status = case when attempts >= $2 then 'failed' else status end,
-             try_at = now() + least(interval '2 minutes' * power(4, attempts - 1), interval '6 hours')
+             try_at = now() + interval '1 minute' * least(2 * power(4, attempts - 1), 360)
            where id = $1 and status = 'waiting'`,
           [asked.id, mostTries],
         );
@@ -104,8 +104,10 @@ async function makeOne(pool: Pool, storage: FileStorage, asked: Asked): Promise<
      select from done`,
     [id, bytes],
   );
+  if (rowCount !== 0) return;
   // Its row went away meanwhile, and nobody else knows this file.
-  if (rowCount === 0) await storage.remove(key);
+  const { rows: still } = await pool.query("select from app.export where id = $1", [id]);
+  if (still.length === 0) await storage.remove(key);
 }
 
 /**
@@ -126,7 +128,7 @@ async function freeze(pool: Pool, { id }: Asked): Promise<Snapshot | "gone" | "t
   }
   // The database measures it, because reading it is what needs the memory. A sign such as & takes 5 in the page.
   const { rows } = await pool.query<{ snapshot: Snapshot | null }>(
-    `select case when octet_length(t) + 4 * (length(t) - length(translate(t, '&<>"''', ''))) <= $2 then snapshot end as snapshot
+    `select case when octet_length(t) + 4 * (length(t) - length(translate(t, '&<>"''', ''))) <= $2 and not snapshot ? 'too_large' then snapshot end as snapshot
      from (select snapshot, snapshot::text as t from app.export where id = $1) e`,
     [id, mostBytes],
   );

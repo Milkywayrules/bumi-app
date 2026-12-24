@@ -280,9 +280,9 @@ test("a copy that fails comes again later, and gives up in the end", async () =>
   expect(await row()).toEqual({ status: "waiting", attempts: 1, minutes: 2 });
   await broken.make(); // not before its time
   expect((await row()).attempts).toBe(1);
-  await admin.query("update app.export set attempts = 11, try_at = now() where household_id = $1", [home.id]);
+  await admin.query("update app.export set attempts = 23, try_at = now() where household_id = $1", [home.id]);
   await broken.make();
-  expect(await row()).toMatchObject({ status: "failed", attempts: 12 });
+  expect(await row()).toMatchObject({ status: "failed", attempts: 24 });
   expect(await listOf(sari)).toMatchObject([{ homeId: home.id, status: "failed", bytes: null }]);
   // Asked again it is a new one, and takes the place of the one that failed.
   const { id } = await ok(sari, "POST", `${path}/downloads`);
@@ -294,17 +294,20 @@ test("a home that is too large stops neither the worker nor somebody who leaves"
   const { sari, bagas, bagasId, path, thing, home } = await start();
   await admin.query(
     `insert into app.entry (household_id, thing_id, kind, happened_on, note)
-     select $1, $2, 'note', '2027-01-01', repeat('&', 2000) from generate_series(1, 4000)`,
+     select $1, $2, 'note', '2027-01-01', repeat('&', 2000) from generate_series(1, 11000)`,
     [home.id, thing.id],
   );
   await ok(sari, "POST", `${path}/downloads`);
   await make();
   expect(await listOf(sari)).toMatchObject([{ status: "failed" }]);
   await ok(bagas, "POST", `${path}/members/${bagasId}/leave`);
+  // Whoever left is told too, and does not wait for something that never comes.
+  await make();
+  expect(await listOf(bagas)).toMatchObject([{ status: "failed" }]);
   await admin.query(
     `insert into app.entry (household_id, thing_id, kind, happened_on)
      select $1, $2, 'note', '2027-01-01' from generate_series(1, $3::int)`,
-    [home.id, thing.id, limits.entries - 4_001],
+    [home.id, thing.id, limits.entries - 11_001],
   );
   const note = {
     clientId: uuid(),
@@ -387,4 +390,30 @@ test("a proof opens while the person's downloads are on their way", async () => 
   expect(await seen.text()).toBe("%PDF-struk");
   for (const one of two) await one.body?.cancel();
   expect((await fetchFile(sari, id)).answer.status).toBe(200);
+});
+
+test("a copy does not call a bill skipped that was paid before the thing was shared", async () => {
+  const { sari, home, path } = await start();
+  const own = `/homes/${(await ok(sari, "POST", "/private-space", { timeZone: "Asia/Jakarta" })).id}`;
+  const rule = { mode: "fixed", anchorDate: "2027-01-08", everyN: 1, everyUnit: "month" };
+  const thing = await ok(sari, "POST", `${own}/things`, {
+    clientId: uuid(),
+    kind: "utility",
+    name: "Pulsa",
+    schedules: [{ clientId: uuid(), title: "Tagihan pulsa", rule }],
+  });
+  const [date] = (await ok(sari, "GET", `${own}/occurrences?from=2027-01-01&to=2027-01-31`)).items;
+  await ok(sari, "POST", `${own}/occurrences/${date.id}/done`, {
+    clientId: uuid(),
+    version: date.version,
+    settledOn: "2027-01-08",
+    payment: { amountIdr: 50_000, paidBy: (await ok(sari, "GET", "/me")).id },
+  });
+  const share = { keep: "fresh_start", version: 1, to: home.id, clientId: uuid() };
+  await ok(sari, "POST", `${own}/things/${thing.id}/share`, share);
+  const { id } = await ok(sari, "POST", `${path}/downloads`);
+  await make();
+  const page = (await unpack((await fetchFile(sari, id)).bytes))["index.html"];
+  expect(page).toContain("Tagihan pulsa");
+  expect(page).not.toContain("Dilewati");
 });

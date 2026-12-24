@@ -32847,7 +32847,7 @@
             }
           },
           "409": {
-            "description": "stale, already_closed, home_is_closing",
+            "description": "stale, already_closed, full, home_is_closing",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38525,7 +38525,7 @@
             }
           },
           "409": {
-            "description": "home_is_closing",
+            "description": "full, home_is_closing",
             "content": {
               "application/problem+json": {
                 "schema": {

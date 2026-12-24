@@ -19,9 +19,13 @@ revoke execute on function app.name_export() from public;
 create trigger name_export before insert on app.export for each row execute function app.name_export();
 
 -- As before, and now without people who were never let in and without numbers that mean something only to us.
--- Null when it is more than PostgreSQL can put together, because nobody may stay at home for that reason.
+-- When the notes alone are more than one file may hold, it says only that, because putting them together takes
+-- long, and nobody may stay at home for that reason.
 create or replace function app.household_snapshot(home uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
+  if (select coalesce(sum(octet_length(x.note)), 0) from app.entry x where x.household_id = home and x.deleted_at is null) > 20 * 1024 * 1024 then
+    return jsonb_build_object('too_large', true);
+  end if;
   return jsonb_build_object(
     'household', (select to_jsonb(h) - 'version' from app.household h where h.id = home),
     'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)) from app.membership m join app.person p on p.id = m.person_id
@@ -35,5 +39,5 @@ begin
       where x.household_id = home and x.deleted_at is null and t.deleted_at is null),
     'files', (select jsonb_agg(to_jsonb(x) - 'storage_key') from app.file x left join app.entry e on e.id = x.entry_id left join app.thing t on t.id = coalesce(x.thing_id, e.thing_id)
       where x.household_id = home and x.deleted_at is null and x.status = 'ready' and e.deleted_at is null and t.deleted_at is null));
-exception when program_limit_exceeded then return null;
+exception when program_limit_exceeded then return jsonb_build_object('too_large', true);
 end $$;

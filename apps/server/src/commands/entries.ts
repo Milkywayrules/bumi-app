@@ -69,7 +69,15 @@ export function entriesCommands(atHome: HomeCommands) {
   );
 
   atHome(
-    { method: "post", path: "/entries", name: "addEntry", params: inHome, body: addEntry, answer: entry },
+    {
+      method: "post",
+      path: "/entries",
+      name: "addEntry",
+      params: inHome,
+      body: addEntry,
+      answer: entry,
+      refuses: ["full"],
+    },
     async (at, { body: { clientId, thingId, content } }) => {
       await thingRow(at, thingId);
       return toEntry(at, await saveEntry(at, { clientId, thingId, occurrenceId: null, content }));

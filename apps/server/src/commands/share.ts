@@ -4,6 +4,7 @@ import { entries, events, files, households, schedules, things } from "../db/tab
 import { Refusal } from "../http/refusal.ts";
 import { addDates, type DateRow, datesOf, type ScheduleRow } from "../planning.ts";
 import { type AtHome, type Homes, inHome, mustFit, sameVersion, thingRow, type ThingRow } from "./at-home.ts";
+import { filesMustFit } from "./files.ts";
 import { isKept } from "./bin.ts";
 import { privateSpace } from "./homes.ts";
 import { columnsOf, schedulesOf } from "./schedules.ts";
@@ -52,6 +53,7 @@ export function shareCommands({ atHome, open }: Homes) {
       await mustFit(to, things, limits.things);
       await mustFit(to, schedules, limits.schedules);
       await mustFit(to, entries, limits.entries);
+      await filesMustFit(to);
       return { homeId: to.home.id, thingId: row.id };
     },
   );
