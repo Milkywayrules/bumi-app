@@ -37,9 +37,9 @@ def check(base):
 
     for commit in git("rev-list", f"{base}..HEAD").decode().split() if base else []:
         scan(f"the message of commit {commit[:9]}", git("log", "-1", "--format=%B", commit).decode("utf-8", "replace"))
-        for line in git("show", "--text", "--format=", "--unified=0", commit).decode("utf-8", "replace").splitlines():
-            # Lines of binary files are skipped, because random bytes can look like a key.
-            if line.startswith("+") and not line.startswith("+++") and "\0" not in line and "\ufffd" not in line:
+        for line in git("show", "--format=", "--unified=0", commit).decode("utf-8", "replace").splitlines():
+            # Git leaves out binary files. A change to .gitattributes, which could hide more, is risky.
+            if line.startswith("+") and not line.startswith("+++"):
                 before = len(errors)
                 scan(f"commit {commit[:9]}", line[1:])
                 if len(errors) > before:
