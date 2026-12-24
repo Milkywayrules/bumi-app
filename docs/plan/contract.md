@@ -1,0 +1,124 @@
+# The contract
+
+`packages/contract` holds the schemas in Zod. The server builds its OpenAPI file from them, the web app and the CLI get their client from that file, and the AI tools use the same schemas. A change starts here.
+
+## Rules
+
+| Topic | Rule |
+| --- | --- |
+| Address | `/api/v1/homes/{homeId}/…` for everything inside a household. The personal space is a home like any other |
+| Money | `amountIdr`, a whole number of rupiah. `null` means unknown, `0` means free. Totals say how many amounts are unknown |
+| Dates | `2027-01-20` for a day, ISO time in UTC for a moment. Never one in place of the other |
+| Ids | UUIDv7. An id is never a secret and never a permission |
+| Adding twice | Adding a thing, schedule or entry, and "done", carry a `clientId`. The second time returns the first result. For "done" without a payment, a date that is already closed with the same values counts as success |
+| Editing | Send `version`. An old one gets `409 stale` with the current row. A missing field stays as it is, `null` clears it |
+| Lists | `?after=` with a cursor, 50 at a time, 200 at most |
+| Unknown fields | Refused, so that a typing mistake cannot pass silently |
+| Not yours | `404`, the same as something that does not exist |
+| Texts | The server returns codes and values. The words live in `packages/messages` |
+
+An error follows RFC 9457:
+
+```json
+{
+  "type": "about:blank",
+  "status": 409,
+  "code": "stale",
+  "params": { "version": 4 },
+  "fields": [{ "path": "dueOn", "code": "date_in_past" }],
+  "requestId": "0193…"
+}
+```
+
+The codes are one list in the contract. A missing sentence for a code is a type error.
+
+## Commands
+
+The columns say who may call each one. "Page" means a signed-in person in the web app.
+
+| Command | Request | Page | CLI | AI |
+| --- | --- | --- | --- | --- |
+| Who am I, language, time, tour | `GET PATCH /me` | ✓ | id and name | |
+| Agreements | `GET POST /consents`, `POST /consents/{id}/withdraw` | ✓ | | |
+| Homes | `GET POST /homes`, `PATCH /homes/{homeId}` | ✓ | read | read |
+| Close, reopen | `POST …/close`, `POST …/reopen` | ✓ | | |
+| People, approve, roles | `GET …/members`, `POST …/members/{id}/approve`, `PATCH …/members/{id}` | ✓ | | read |
+| Leave, remove | `POST …/members/{id}/leave` | ✓ | | |
+| Invite, take back, accept | `GET POST …/invitations`, `POST …/invitations/{id}/revoke`, `POST /invitations/accept` | ✓ | | |
+| Claim a home | `POST …/claim`, `…/claim/cancel`, `…/claim/take-back` | ✓ | | |
+| What needs attention | `GET …/overview` | ✓ | ✓ | ✓ |
+| Things | `GET POST …/things`, `GET PATCH …/things/{id}` | ✓ | ✓ | ✓ |
+| Archive | `POST …/things/{id}/archive` | ✓ | | |
+| Share a private thing | `POST …/things/{id}/share` with `keep: "everything" \| "fresh_start"` | ✓ | | |
+| Private copy, copy of a home | `POST …/things/{id}/copy`, `POST …/copy` | ✓ | | |
+| Schedules | `POST …/schedules`, `PATCH …/schedules/{id}` | ✓ | ✓ | ✓ |
+| Dates | `GET …/occurrences?from=&to=&status=` | ✓ | ✓ | ✓ |
+| Done, skip, move, snooze, "Saya urus" | `POST …/occurrences/{id}/done` and so on | ✓ | ✓ | ✓ |
+| Entries: payment, fuel, service, odometer | `GET POST …/entries`, `PATCH …/entries/{id}` | ✓ | ✓ | ✓ |
+| Costs | `GET …/costs?by=month\|thing` | ✓ | ✓ | ✓ |
+| Proof | `POST …/files`, `POST …/files/{id}/ready`, `GET …/files/{id}/link` | ✓ | | |
+| History, undo | `GET …/history`, `POST …/history/{id}/undo` | ✓ | read | read |
+| Bin | `POST …/{type}/{id}/delete`, `…/restore`, `…/erase`, `GET …/bin` | ✓ | | |
+| Ask for a deletion | `POST …/deletion-requests` | | ✓ | ✓ |
+| Decide on it | `GET …/deletion-requests/{id}`, `POST …/{id}/confirm`, `…/refuse` | ✓ | | |
+| Messages in the app | `GET /messages`, `POST /messages/{id}/read` | ✓ | | |
+| Channels, test, Telegram link | `GET POST PATCH DELETE /channels`, `POST /channels/{id}/test`, `POST /channels/telegram-link` | ✓ | | |
+| Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |
+| Downloads | `GET POST /exports`, `GET /exports/{id}/link` | ✓ | | |
+| Delete account | `POST /me/delete` | ✓ | | |
+
+Without a session work only: `GET /api/health`, the sign-in paths, the addresses that OAuth needs, `POST /telegram` and `POST /mail/events` (bounces), each with its own secret, and `POST /mail/unsubscribe` with a signed link that can do nothing else.
+
+**Undo** works on one change, which is everything that one command did (`change_id`). It is refused when somebody changed the same rows later. It covers edits, done, skip, move, snooze and the bin, and not people, homes, sharing or erasing.
+
+### Marking something as done
+
+It is the most used command, so it does the whole job in one transaction:
+
+```ts
+export const markDone = z.strictObject({
+  clientId: z.uuid(),
+  version: z.int().positive(),
+  settledOn: localDate,            // defaults to today in the household's zone, on the page
+  payment: z.strictObject({
+    amountIdr: rupiah.nullable(),
+    paidBy: z.uuid().nullable(),
+    partial: z.boolean().default(false),   // true: the bill stays open with the rest
+  }).optional(),
+  odometerKm: kilometres.optional(),       // required when the schedule counts kilometres
+  newDueOn: localDate.optional(),          // from_document: the date on the new paper, or it stays "needs a date"
+});
+```
+
+The answer holds the closed date, the next date and the entry, so that the page needs no second request.
+
+## AI tools
+
+| Tool | Does |
+| --- | --- |
+| `get_overview` | Late, due soon, needs someone |
+| `list_things`, `get_thing` | What is in the home, with schedules and last entries |
+| `list_due` | Dates in a period |
+| `get_costs`, `get_history` | Sums and changes |
+| `list_templates` | Ready-made schedules with their sources |
+| `add_thing`, `update_thing` | |
+| `add_schedule`, `update_schedule` | |
+| `mark_done`, `change_date` | Done, or skip, move, snooze, claim |
+| `add_entry`, `update_entry` | |
+| `request_deletion` | Returns a link. A person decides in the web app |
+
+- No tool takes a household id, because the connection already belongs to one.
+- Text that people typed comes back in fields marked as data from the household, never mixed into our own sentences.
+- `readOnlyHint` and `destructiveHint` are set, but nothing depends on them.
+- 60 changes an hour for each connection, then `429`.
+- An AI sees that a proof exists. It does not get the file or its name.
+
+## Command line tool
+
+`login`, `logout`, `status`, `due`, `things`, `thing`, `add`, `done`, `log`, `costs`, `history`, `request-delete`.
+
+- `--json` prints exactly what the API returned. Without it, a table for people.
+- Results go to stdout, everything else to stderr. Exit codes: 0 fine, 1 failed, 2 wrong use, 3 sign in again, 4 not found, 5 changed by someone else.
+- It never asks a question when no person is at the keyboard, and it has no switch that skips a confirmation.
+- Sign-in opens the browser and returns to a local address. Without a browser it prints the link, and the person pastes the final address back.
+- The key is stored in the keychain of the system, or in a file that only the user can read.

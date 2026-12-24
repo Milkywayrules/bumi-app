@@ -1,0 +1,65 @@
+# Hosting
+
+Two environments, `staging` and `production`, set by `APP_ENV`. Same images, separate domain, database, buckets, keys and bot. Nothing depends on Coolify, which runs them for us.
+
+| Part | Address | Can reach the database as |
+| --- | --- | --- |
+| `web` | `https://<domain>` | |
+| `server` | `/api`, `/mcp`, `/telegram`, `/.well-known` | `app_web`, `app_ai`, `app_auth` |
+| `worker` | None | `app_worker`. The administrator only while it updates the tables |
+| `ops` | None | `app_backup` |
+
+Three images: `web`, `server` (also starts the worker) and `ops`, which has PostgreSQL's own tools. Paths are passed on as they are, without cutting the prefix.
+
+## From a merge to a server
+
+```mermaid
+flowchart LR
+  M[Merge] --> I[Images, tested<br/>as a whole] --> S[Staging, by itself] --> C[Smoke check] --> P[Production, by hand<br/>with the same images]
+```
+
+- **Tables change in two steps.** The tables must fit the new version and the one before, so a column is added first and removed one release later. Going back means starting the previous images. The database stays.
+- **No ports on the server** except those of the proxy. The database is never open to the internet.
+- The health check of the server asks the database. Start with the worker, which updates the tables. The server waits for it.
+- `TRUSTED_IP_HEADER` is `x-real-ip`, set by the proxy. Change it before putting any other service in front.
+- Memory and processor limits are set for every part, so that a mistake in one part cannot stop the others. The numbers are kept privately.
+
+## Settings
+
+| Setting | Part |
+| --- | --- |
+| `APP_ENV`, `PUBLIC_URL` | all |
+| `DATABASE_WEB_URL`, `DATABASE_AI_URL`, `DATABASE_AUTH_URL` | server |
+| `DATABASE_WORKER_URL`, `DATABASE_ADMIN_URL` | worker |
+| `DATABASE_BACKUP_URL`, `BACKUP_KEY`, `BACKUP_S3_…` | ops |
+| `AUTH_SECRET`, `TRUSTED_IP_HEADER` | server |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | server, worker |
+| `MAIL_FROM`, `MAIL_PER_DAY`, and `RESEND_API_KEY` or `SMTP_URL` | server, worker |
+| `TELEGRAM_BOT_TOKEN` | server, worker |
+| `HEALTHCHECKS_PING_KEY` | server, worker, ops |
+
+Each part stops at once with a clear message when a setting is missing or wrong. A part without a key for a channel hides that channel. The keys for browser push are made by the worker and stored in the database.
+
+## Backups
+
+- A full, encrypted copy every hour for 7 days and one a week for 35 days. A second provider comes before stage 5.
+- Once a week `ops` restores the newest copy into a throwaway database and compares the numbers of rows.
+- Files are not in this copy. The app erases one only after 30 days in the bin. Before stage 5, `ops` also copies new files to the second provider, and removes them there when they are erased.
+- The worker writes the journal to the same storage, under `journal/`, within a minute.
+- The storage locks young copies, so a stolen key cannot delete them.
+- `ops` needs the key to test a restore, so it is on the server and also in the owner's password manager. Without it nothing can be restored.
+
+**Restore:** stop server and worker, restore into a new database, let the worker repeat the journal from the storage, then start the server. All sessions, AI connections and open invitations end, and everyone signs in again. Test this in stage 2 and again before stage 6.
+
+## Alarms
+
+An outside service expects a sign of life and writes to the owner when it stays away.
+
+| Sign | Every | Missing means |
+| --- | --- | --- |
+| `site` | 5 minutes | The page or the API does not open from outside |
+| `reminders` | 5 minutes | The worker stands still, or messages that should have left are still waiting |
+| `mail` | hour | More than 70% of today's email is used, or many bounces |
+| `backup` | hour | No fresh copy, or the restore test failed |
+
+Only the name of the sign leaves our server.

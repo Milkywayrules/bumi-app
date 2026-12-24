@@ -1,0 +1,123 @@
+# Security and privacy
+
+The checklists are OWASP Top 10:2025 and ASVS level 2. This page names what matters for a household.
+
+## Who might attack
+
+| Who | Wants | What stops them |
+| --- | --- | --- |
+| A stranger on the internet | Any account or file | Codes by email with few tries, limits, no public files |
+| Someone in another household | Our bills, by changing an id | Access is checked in the command, and again by the database |
+| Someone at home, or who left | Private things, or to lock others out, take over or erase | Personal space, waiting times that nobody can shorten, notices to everybody, access ends at once |
+| A text inside a bill or note | To instruct an AI | An AI has no way to delete, reach files or change people. A person decides |
+| An AI that misunderstands | Nothing, but breaks things | Old versions are kept, undo, 60 changes an hour, read-only as a choice |
+| Someone who steals a phone | What is on the lock screen | Messages without amounts and addresses |
+| A bad package | Our server | Seven days of waiting, no install scripts, fixed versions |
+| Whoever gets a backup | Everything | Encrypted before it leaves the server. The storage refuses to delete young copies |
+
+Whoever runs the server can still reach the data. The privacy text says so.
+
+## Two walls
+
+1. **The command** finds the household through the membership of the person who asks. Something that is not yours looks like something that does not exist.
+2. **The database** repeats the check for every row. Each door has its own login and pool, so a mistake in the code still meets a closed door.
+
+| Login | Can | Cannot |
+| --- | --- | --- |
+| `app_web` | Read and edit where the person is a member | Erase, write history, choose who did something, read codes or tokens |
+| `app_ai` | Read and edit in the household of one connection | Bin, archive, share, manage people, claim a home, start a download, read file names or channels, or reach private things from a shared home |
+| `app_auth` | Sign-in tables, connections, names of homes | Things, entries, files |
+| `app_worker` | Plan, send, erase | Write or change history |
+| `app_backup` | Read | Write |
+
+Composite keys (household and id together) stop a row from pointing into another household. Every transaction sets the person with `set_config(…, true)`, so nothing is left over for the next one.
+
+What a caller must not choose is filled in by the database: who added or decided something, when it went to the bin, the version, the name of a stored file. Steps with a rule behind them, such as approving, closing or claiming a home, are functions and not columns.
+
+**The limit of this wall:** the server tells the database who is asking. Somebody who can run their own SQL as `app_web` can claim to be anyone. So all queries use parameters, and a check in CI refuses SQL that is put together from text.
+
+## Sign-in
+
+- A code of 6 digits, stored as a hash, valid for 10 minutes and 3 tries, only in the browser that asked for it.
+- The answer is the same whether the address has an account or not.
+- Limits for each address together with its network and browser, so that a stranger cannot lock somebody out, plus one for the whole app. Counted in PostgreSQL under an HMAC, not a plain hash.
+- Session cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, new after sign-in, 30 days. A list of devices, with "keluar dari semua".
+- A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, an AI connection that can edit, and deletion requests with more than 10 items.
+- The secret of an invitation stands after `#` in the link, so it reaches no log.
+- Only the paths of better-auth that we use are open. All others return 404, and a test lists them.
+
+## Browser
+
+One origin for web and API, so there is no CORS. Requests that change something need our `Origin`. Headers: a strict content security policy without inline scripts except one with a hash, `frame-ancestors 'none'`, `nosniff`, `no-referrer`, HSTS. Text from people is never used as HTML.
+
+## Files
+
+The page asks for a signed link for one file with a fixed size and type and uploads to `in/<key>` in the private storage. The server then checks the real type and size, refuses pictures above 50 megapixels, writes photos again without location data to `files/<key>`, and removes the first copy. Only `files/` is ever shown, so nobody can swap a file after the check. PDFs are not rewritten, and the page says that they may hold hidden details. A file is shown only through a link that lasts 5 minutes and is always downloaded or shown in isolation. JPEG, PNG, WebP and PDF, 10 MB at most.
+
+## AI access
+
+```mermaid
+sequenceDiagram
+  participant A as AI app or CLI
+  participant B as Bumi
+  actor P as Person
+  A->>B: Connect
+  B->>P: Sign in, choose one home, read or edit
+  P->>B: Allow
+  B->>A: Key for 10 minutes, and one to renew it
+  A->>B: "Delete the old fridge"
+  B->>B: Store ids, versions, 30 minutes
+  B->>A: A link, nothing is deleted
+  P->>B: Opens the link, sees each item, confirms
+  B->>B: Into the bin, 30 days to restore
+```
+
+- **One authorization server** with OAuth 2.1 for MCP and CLI. AI apps identify themselves with a metadata document, and open registration is off. The CLI is a known client.
+- **The usual OAuth traps:** PKCE with S256 for everyone, the return address must match exactly (on the same computer any port), each key fits one address (`/mcp` or `/api`), renewing gives a new key and a second use of the old one ends the connection. The description of a client is fetched only over HTTPS from public addresses, without redirects, with limits on time and size.
+- **Every call checks** that the connection is on and the person is still a member. A key that is still valid does not help after "putuskan".
+- **The permission page** shows the home, read or edit, a warning when the person picks "Hanya saya", the address the program comes from and where the answer goes. The name a program gives itself is marked as not checked. A program on the same computer gets an extra warning.
+- **A deletion request** counts only from a signed-in page, not with a key. If an item changed in between, the request is void and has to be asked again. The page shows the items from the database, and the reason as a quote.
+- **Nothing about an AI is trusted because it says so,** including "the user already agreed".
+- No sign-in by typing a short code on another device, because that is easy to abuse for phishing.
+
+## Telegram
+
+The webhook compares its secret in constant time and stores each `update_id` once. The secret is derived from the token of the bot, so nobody has to store it. A link works for 10 minutes and one time. The bot first asks "connect to the account of S…?", and a Telegram account that is already linked is never taken over. A button carries only a random reference. We look up the person by the Telegram account and run the same command as the page, so somebody who left can press an old button without effect.
+
+## Browser push
+
+A push address comes from the browser, so it could point at our own network. We accept only HTTPS and the exact hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. We check when saving and again when sending, and never follow a redirect.
+
+## Logs
+
+One JSON line for each request: route, result, time, request id. No addresses, names, amounts, titles, tokens or full IP numbers. The logs of the proxy are off or shortened in the same way. A test sends a marked household through all commands and searches the logs for it.
+
+## Privacy
+
+This is our reading, not legal advice. We read [PP 33/2026](../research/stack-security-hosting/deep-research-brief.md#reasoning) in an unofficial copy up to article 168, and only summaries of the rest. It applies from 16 January 2027.
+
+| Topic | What we do |
+| --- | --- |
+| Children | Adults only. No child accounts, profiles or birthdays. "Untuk siapa" is one short word, with the hint to use a nickname |
+| What we never ask for | Identity card numbers and photos, location, bank access |
+| Bills and costs | Treated like financial data, the stricter reading |
+| Agreement | Separate for the privacy text, being an adult, Telegram and photos of papers, with version and time, and as easy to take back as to give |
+| Three days | Stopping after a withdrawal, correcting, giving access and reporting a leak each have a limit of 3 × 24 hours. The app does the first three at once, by itself |
+| A leak | One page of steps in the repository before outside families join, with the texts ready in Indonesian |
+
+### Gate before outside families
+
+Before stage 5. The product team also made this a condition.
+
+- [ ] Agreement for the privacy text, being an adult, Telegram and photos of papers, each kept with its version
+- [ ] Download and deleting an account work without us
+- [ ] Impact assessment, list of processing and retention times are written
+- [ ] A restore was tried, including the journal
+- [ ] A second backup provider, and steps for a leak
+
+### Gate before public sign-up
+
+- [ ] A lawyer has read the privacy text and answered: bills as financial data, data outside Indonesia, Telegram, registration as an operator (PSE) for an individual, articles 169 to 225
+- [ ] Signed data agreements with the hosting, email and storage companies
+- [ ] A security review of the whole app by someone who did not build it
+- [ ] Limits for new accounts, and a contact address for abuse and security
