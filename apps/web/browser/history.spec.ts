@@ -54,6 +54,28 @@ test("what somebody just did goes back with one press", async ({ page }) => {
   await expect(page.getByText("Rabu, 20 Januari", { exact: true })).toBeVisible();
 });
 
+test("after an undo, the right amount can be noted on the same page", async ({ page }) => {
+  const { ask, home, things } = await start(page);
+  await page.goto(`/things/${things[1]!.id}`);
+  const dialog = page.getByRole("dialog", { name: "Listrik sudah dibayar?" });
+  for (const amount of ["111.000", "222.000"]) {
+    await button(page, "Tandai lunas").click();
+    await dialog.getByRole("textbox").first().fill(amount);
+    await dialog.getByRole("button", { name: "Tandai lunas" }).click();
+    await message(page, "Listrik ditandai lunas.");
+    await expect(page.getByText("Sabtu, 20 Februari", { exact: true })).toBeVisible();
+    if (amount === "222.000") break;
+    await undo(page);
+    await message(page, "Sudah dibatalkan.");
+    await expect(page.getByText("Rabu, 20 Januari", { exact: true })).toBeVisible();
+    for (const close of await said(page).getByRole("button", { name: "Tutup" }).all())
+      await close.click({ timeout: 1000 }).catch(() => {});
+    await expect(said(page)).toHaveCount(0);
+  }
+  const { items } = await ask("GET", `/homes/${home.id}/history`);
+  expect(items[0]).toMatchObject({ kind: "paid", amountIdr: 222_000 });
+});
+
 test("the history tells what happened and takes back what still can be", async ({ page }) => {
   const { ask, home, things } = await start(page);
   const { late } = await ask("GET", `/homes/${home.id}/overview`);

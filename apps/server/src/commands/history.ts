@@ -1,17 +1,17 @@
-import { change, changeId, type ChangeKind, changeQuery, page, undo } from "@app/contract";
-import { and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import { change, changeId, type ChangeKind, changeQuery, page } from "@app/contract";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { entries, events, files, memberships, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
-import type { DateRow, ScheduleRow } from "../planning.ts";
 import { type AtHome, type HomeCommands, inHome } from "./at-home.ts";
-import { applyRule, columnsOf, lockSchedule, paidInPart } from "./schedules.ts";
+import { hold, takeBack } from "./undo.ts";
 
 const inChange = inHome.extend({ changeId });
 
 /** After this, what was deleted is gone, and older steps would bring back things that nobody remembers. */
 const undoDays = 30;
+/** Read for one page. The largest change has a few hundred. */
+const mostEvents = 2000;
 
 export function historyCommands(atHome: HomeCommands) {
   atHome(
@@ -24,22 +24,35 @@ export function historyCommands(atHome: HomeCommands) {
       answer: page(change),
     },
     async (at, { search: { after, limit } }) => {
-      const last = sql<string>`max(${events.id}::text)`;
-      const rows = await at.db
-        .select({ changeId: events.changeId, last })
+      const { db, home } = at;
+      const ours = eq(events.householdId, home.id);
+      // From the newest on, so that a long history costs no more than a short one.
+      const newest = await db
+        .select({ id: events.id, changeId: events.changeId })
         .from(events)
         .where(
           and(
-            eq(events.householdId, at.home.id),
+            ours,
             // The dates that the app plans by itself are no news.
             or(isNotNull(events.personId), ne(events.objectType, "occurrence")),
+            after ? lt(events.id, after) : undefined,
           ),
         )
-        .groupBy(events.changeId)
-        .having(after ? lt(last, after) : undefined)
-        .orderBy(desc(last))
-        .limit(limit + 1);
+        .orderBy(desc(events.id))
+        .limit(mostEvents);
+      const lastOf = new Map<string, string>();
+      for (const row of newest) if (!lastOf.has(row.changeId)) lastOf.set(row.changeId, row.id);
+      // Two people at the same moment write between each other, and the page before showed these.
+      const known = after
+        ? await db
+            .selectDistinct({ changeId: events.changeId })
+            .from(events)
+            .where(and(ours, inArray(events.changeId, [...lastOf.keys()]), gte(events.id, after)))
+        : [];
+      for (const { changeId: one } of known) lastOf.delete(one);
+      const rows = [...lastOf].map(([one, last]) => ({ changeId: one, last }));
       const shown = rows.slice(0, limit);
+      const isMore = rows.length > limit || newest.length === mostEvents;
       const told = await tell(
         at,
         shown.map((row) => row.changeId),
@@ -47,7 +60,7 @@ export function historyCommands(atHome: HomeCommands) {
       // A change that says nothing to people is left out, so a page can be shorter.
       return {
         items: told.map(({ answer }) => answer),
-        next: rows.length > limit ? shown.at(-1)!.last : null,
+        next: isMore ? (shown.at(-1)?.last ?? newest.at(-1)!.id) : null,
       };
     },
   );
@@ -67,16 +80,16 @@ export function historyCommands(atHome: HomeCommands) {
       // Again, because somebody could have changed the same while we waited.
       const [now] = await tell(at, [params.changeId]);
       if (!now) throw new Refusal("not_found");
-      if (!now.answer.canUndo) throw new Refusal(now.isLatest ? "not_allowed" : "stale");
+      if (!now.answer.canUndo) throw new Refusal(now.isOld ? "stale" : "not_allowed");
       await takeBack(at, now.answer.kind, now.parts);
     },
   );
 }
 
-type ObjectType = "thing" | "schedule" | "occurrence" | "entry" | "file";
+export type ObjectType = "thing" | "schedule" | "occurrence" | "entry" | "file";
 
 /** What one change did to one row: the columns as they were before it, and as they were after it. */
-type Part = {
+export type Part = {
   type: string;
   id: string;
   isNew: boolean;
@@ -84,7 +97,7 @@ type Part = {
   after: Record<string, unknown>;
 };
 
-type Told = { answer: z.input<typeof change>; parts: Part[]; isLatest: boolean };
+type Told = { answer: z.input<typeof change>; parts: Part[]; isOld: boolean };
 
 /** Reads changes as a person would tell them, in the order of the ids. */
 async function tell(at: AtHome, ids: string[]): Promise<Told[]> {
@@ -106,19 +119,26 @@ async function tell(at: AtHome, ids: string[]): Promise<Told[]> {
     const thingIds = new Set(parts.flatMap((part) => context.thingOf(part) ?? []));
     const its = thingIds.size > 0 ? context.things.get([...thingIds][0]!) : undefined;
     // Somebody was told that it is gone for good.
-    if (its?.isGone) return [];
+    if (its?.isGone || parts.some((part) => part.type !== "entry" && context.isGone(part))) return [];
+    const [entry] = parts.filter((part) => part.type === "entry" && context.isGone(part));
+    if (entry && meaning.kind !== "paid") return [];
     const { at: when, personId, connectionId } = own[0]!;
     const isLatest = parts
       .filter((part) => touches(part, meaning.kind, context))
       .every((part) => context.latest.get(part.id) === one);
-    const isFresh = when.getTime() > Date.now() - undoDays * 24 * 60 * 60 * 1000;
+    const isUndoable =
+      canTakeBack.has(meaning.kind) &&
+      when.getTime() > Date.now() - undoDays * 24 * 60 * 60 * 1000 &&
+      // What was written before somebody came in is not theirs to bring back.
+      when >= context.joinedAt;
     const isHidden =
       (its?.isDeleted && meaning.kind !== "thing_deleted") ||
-      (parts.some((part) => context.isUnderDeletedSchedule(part)) && meaning.kind !== "schedule_deleted");
+      (parts.some((part) => context.planOf(part)?.isDeleted) && meaning.kind !== "schedule_deleted");
+    const isOld = !isLatest || isHidden || wouldLose(parts, meaning.kind, context);
     return [
       {
         parts,
-        isLatest,
+        isOld: isUndoable && isOld,
         answer: {
           id: one,
           at: when.toISOString(),
@@ -126,10 +146,10 @@ async function tell(at: AtHome, ids: string[]): Promise<Told[]> {
           byAi: connectionId !== null,
           thing: its ? { id: its.id, name: its.name } : null,
           aboutId: null,
-          amountIdr: null,
           day: null,
           ...meaning,
-          canUndo: isLatest && isFresh && !isHidden && canTakeBack.has(meaning.kind),
+          amountIdr: entry ? null : (meaning.amountIdr ?? null),
+          canUndo: isUndoable && !isOld,
         },
       },
     ];
@@ -152,7 +172,7 @@ function partsOf(rows: (typeof events.$inferSelect)[]): Part[] {
 type Context = Awaited<ReturnType<typeof contextOf>>;
 
 /** What stands around these rows now: their things, their schedules and the last change of each. */
-async function contextOf({ db, home }: AtHome, rows: (typeof events.$inferSelect)[]) {
+async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inferSelect)[]) {
   const idsOf = (type: string) => [
     ...new Set(rows.filter((row) => row.objectType === type).map((row) => row.objectId)),
   ];
@@ -165,24 +185,92 @@ async function contextOf({ db, home }: AtHome, rows: (typeof events.$inferSelect
   const dates = await db
     .select({ id: occurrences.id, scheduleId: occurrences.scheduleId })
     .from(occurrences)
-    .where(inArray(occurrences.id, idsOf("occurrence")));
+    .where(and(eq(occurrences.householdId, home.id), inArray(occurrences.id, idsOf("occurrence"))));
   const proofs = await db
-    .select({ id: files.id, thingId: files.thingId, entryId: files.entryId, status: files.status })
+    .select({
+      id: files.id,
+      thingId: files.thingId,
+      entryId: files.entryId,
+      status: files.status,
+      isGone: isGone(files),
+    })
     .from(files)
-    .where(inArray(files.id, idsOf("file")));
+    .where(and(eq(files.householdId, home.id), inArray(files.id, idsOf("file"))));
   const logged = await db
-    .select({ id: entries.id, thingId: entries.thingId })
+    .select({ id: entries.id, thingId: entries.thingId, isGone: isGone(entries) })
     .from(entries)
-    .where(inArray(entries.id, [...idsOf("entry"), ...proofs.flatMap(({ entryId }) => entryId ?? [])]));
+    .where(
+      and(
+        eq(entries.householdId, home.id),
+        inArray(entries.id, [...idsOf("entry"), ...proofs.flatMap(({ entryId }) => entryId ?? [])]),
+      ),
+    );
+  // Also the other schedules of a thing that is new here, because undoing would take them along.
   const plans = await db
     .select({
       id: schedules.id,
       thingId: schedules.thingId,
       mode: schedules.mode,
+      ruleVersion: schedules.ruleVersion,
       isDeleted: sql<boolean>`${schedules.deletedAt} is not null`,
+      isGone: isGone(schedules),
     })
     .from(schedules)
-    .where(inArray(schedules.id, [...idsOf("schedule"), ...dates.map((date) => date.scheduleId)]));
+    .where(
+      and(
+        eq(schedules.householdId, home.id),
+        or(
+          inArray(schedules.id, [...idsOf("schedule"), ...dates.map((date) => date.scheduleId)]),
+          inArray(schedules.thingId, idsOf("thing")),
+        ),
+      ),
+    );
+  const alive = await db
+    .select({
+      id: occurrences.id,
+      scheduleId: occurrences.scheduleId,
+      ruleVersion: occurrences.ruleVersion,
+      status: occurrences.status,
+    })
+    .from(occurrences)
+    .where(
+      and(
+        ne(occurrences.status, "replaced"),
+        inArray(
+          occurrences.scheduleId,
+          plans.map((plan) => plan.id),
+        ),
+      ),
+    );
+  const paid = await db
+    .selectDistinct({ id: entries.occurrenceId })
+    .from(entries)
+    .where(
+      and(
+        isNull(entries.deletedAt),
+        inArray(
+          entries.occurrenceId,
+          alive.map((date) => date.id),
+        ),
+      ),
+    );
+  // What hangs on a thing besides its schedules.
+  const used = await db
+    .select({ id: things.id })
+    .from(things)
+    .where(
+      and(
+        inArray(things.id, idsOf("thing")),
+        or(
+          sql`exists (select from ${entries} where ${entries.thingId} = ${things.id} and ${entries.deletedAt} is null)`,
+          sql`exists (select from ${files} where ${files.thingId} = ${things.id} and ${files.deletedAt} is null)`,
+        ),
+      ),
+    );
+  const [me] = await db
+    .select({ joinedAt: memberships.joinedAt })
+    .from(memberships)
+    .where(and(eq(memberships.householdId, home.id), eq(memberships.personId, person.id)));
   const [dateOf, proofOf, entryOf, scheduleOf] = [byId(dates), byId(proofs), byId(logged), byId(plans)];
   const thingOf = ({ type, id: own }: Part): string | null | undefined => {
     if (type === "thing") return own;
@@ -200,21 +288,37 @@ async function contextOf({ db, home }: AtHome, rows: (typeof events.$inferSelect
       id: things.id,
       name: things.name,
       isDeleted: sql<boolean>`${things.deletedAt} is not null`,
-      isGone: sql<boolean>`${things.deletedAt} is not null and ${things.deletedAt} < now() - interval '30 days'`,
+      isGone: isGone(things),
     })
     .from(things)
-    .where(inArray(things.id, [...new Set(its.flatMap((one) => one ?? []))]));
+    .where(
+      and(eq(things.householdId, home.id), inArray(things.id, [...new Set(its.flatMap((one) => one ?? []))])),
+    );
   const planOf = ({ type, id: own }: Part) =>
     scheduleOf.get(type === "schedule" ? own : (dateOf.get(own)?.scheduleId ?? ""));
   return {
     latest: new Map(latest.map((row) => [row.objectId, row.changeId])),
     things: byId(found),
     thingOf,
-    modeOf: (part: Part) => planOf(part)?.mode,
-    isUnderDeletedSchedule: (part: Part) => planOf(part)?.isDeleted === true,
+    planOf,
+    scheduleOf,
+    /** The dates of a schedule that a person can see. */
+    datesOf: (planId: string) =>
+      alive
+        .filter((date) => date.scheduleId === planId)
+        .map((date) => ({ ...date, isPaid: paid.some((one) => one.id === date.id) })),
+    plansOf: (thingId: string) => plans.filter((plan) => plan.thingId === thingId && !plan.isDeleted),
+    isUsed: (thingId: string) => used.some((one) => one.id === thingId),
     isProof: (part: Part) => proofOf.get(part.id)?.status === "ready",
+    isGone: ({ type, id: own }: Part) =>
+      (type === "file" ? proofOf : type === "entry" ? entryOf : scheduleOf).get(own)?.isGone === true,
+    joinedAt: me!.joinedAt,
   };
 }
+
+/** Erased, or 30 days in the bin. */
+const isGone = ({ deletedAt }: typeof things | typeof schedules | typeof entries | typeof files) =>
+  sql<boolean>`${deletedAt} is not null and ${deletedAt} < now() - interval '30 days'`;
 
 const byId = <Row extends { id: string }>(rows: Row[]) => new Map(rows.map((row) => [row.id, row]));
 
@@ -238,11 +342,11 @@ function meaningOf(parts: Part[], context: Context): Meaning | null {
   if (house?.isNew) return { kind: "home_added" };
   for (const person of of("membership")) {
     const aboutId = person.id;
-    if (has(person, "left_at") && person.after["left_at"] !== null)
-      // Somebody who only asked to come in was never here.
-      return person.before["approved_at"] === null && person.after["approved_at"] === null
-        ? null
-        : { kind: "person_left", aboutId };
+    // Somebody who only asks to come in, or was never let in, is no news for everybody.
+    if (has(person, "left_at"))
+      return has(person, "was_home_until") && person.after["left_at"] !== null
+        ? { kind: "person_left", aboutId }
+        : null;
     if (has(person, "approved_at") && person.after["approved_at"] !== null)
       return { kind: "person_joined", aboutId };
     if (has(person, "role")) return { kind: "role_changed", aboutId };
@@ -287,7 +391,10 @@ function meaningOf(parts: Part[], context: Context): Meaning | null {
     const columns = Object.keys(plan.before);
     if (dates.some((date) => date.before["needs_date"] === true))
       return { kind: "date_given", day: text(plan.after["anchor_date"]) };
-    if (columns.every((column) => ["assignee_id", "backup_id"].includes(column)))
+    if (
+      columns.includes("assignee_id") &&
+      columns.every((column) => ["assignee_id", "backup_id"].includes(column))
+    )
       return { kind: "in_charge_changed", aboutId: text(plan.after["assignee_id"]) };
     return { kind: "schedule_changed" };
   }
@@ -343,189 +450,60 @@ const canTakeBack: ReadonlySet<ChangeKind> = new Set([
   "proof_restored",
 ]);
 
-const isCounted = (mode: ScheduleRow["mode"] | undefined) => mode !== "fixed" && mode !== "once";
+/** Whether the next date counts from the day when the last one was done. */
+const isCounted = (mode: string | undefined) => mode !== "fixed" && mode !== "once";
 
 /**
  * Whether undoing changes this row. The next dates of a fixed rule stay as they are, so somebody can have
- * changed them since. Where the next date counts from this one, it goes away.
+ * changed them since. Everywhere else a new date goes away.
  */
 const touches = (part: Part, kind: ChangeKind, context: Context) =>
   part.type !== "occurrence" ||
   !part.isNew ||
-  ((kind === "paid" || kind === "skipped") && isCounted(context.modeOf(part)));
+  !((kind === "paid" || kind === "skipped") && !isCounted(context.planOf(part)?.mode));
 
-/** Nobody else changes these rows until this command is done. Schedules go first, as in every command. */
-async function hold(at: AtHome, parts: Part[]): Promise<void> {
-  const { db, home } = at;
-  const idsOf = (type: ObjectType) => parts.filter((part) => part.type === type).map((part) => part.id);
-  const dates = idsOf("occurrence");
-  const plans = await db
-    .select({ id: occurrences.scheduleId })
-    .from(occurrences)
-    .where(inArray(occurrences.id, dates));
-  const held = { thing: idsOf("thing"), schedule: [...idsOf("schedule"), ...plans.map((plan) => plan.id)] };
-  for (const [table, ids] of [
-    [things, held.thing],
-    [schedules, [...new Set(held.schedule)]],
-    [entries, idsOf("entry")],
-    [files, idsOf("file")],
-  ] as const)
-    if (ids.length > 0)
-      await db
-        .select({ id: table.id })
-        .from(table)
-        .where(and(eq(table.householdId, home.id), inArray(table.id, [...ids])))
-        .orderBy(table.id)
-        .for("update");
-}
-
-const bin = (isDeleted: boolean) => ({ deletedAt: isDeleted ? new Date() : null });
-
-async function takeBack(at: AtHome, kind: ChangeKind, parts: Part[]): Promise<void> {
-  const { db } = at;
-  const of = (type: ObjectType) => parts.filter((part) => part.type === type);
-  for (const thing of of("thing")) {
-    if (thing.isNew) return void (await db.update(things).set(bin(true)).where(eq(things.id, thing.id)));
-    const { archivedAt, deletedAt, ...values } = valuesOf(things, thing.before);
-    const when = {
-      ...(archivedAt !== undefined && { archivedAt: archivedAt === null ? null : new Date() }),
-      ...(deletedAt !== undefined && bin(deletedAt !== null)),
-    };
-    await db
-      .update(things)
-      .set({ ...values, ...when })
-      .where(eq(things.id, thing.id));
-  }
-  for (const entry of of("entry")) {
-    const { deletedAt, ...values } = valuesOf(entries, entry.before);
-    const set = entry.isNew
-      ? bin(true)
-      : { ...values, ...(deletedAt !== undefined && bin(deletedAt !== null)) };
-    await db.update(entries).set(set).where(eq(entries.id, entry.id));
-  }
-  for (const proof of of("file"))
-    await db
-      .update(files)
-      .set(bin(kind !== "proof_deleted"))
-      .where(eq(files.id, proof.id));
-  if (kind === "paid" || kind === "skipped") return reopen(at, parts);
-  for (const plan of of("schedule")) await scheduleBack(at, kind, plan, of("occurrence"));
-  for (const date of of("occurrence")) if (!date.isNew) await dateBack(at, date);
-}
-
-/** The date asks again. Where the next one counted from it, that one goes away. */
-async function reopen(at: AtHome, parts: Part[]): Promise<void> {
-  const { db } = at;
-  const dates = parts.filter((part) => part.type === "occurrence");
-  const closed = dates.find((date) => !date.isNew && date.before["status"] === "open")!;
-  const [date] = await db.select().from(occurrences).where(eq(occurrences.id, closed.id));
-  const schedule = date && (await lockSchedule(at, date.scheduleId));
-  if (!schedule) throw new Refusal("not_found");
-  const plan = parts.find((part) => part.type === "schedule");
-  const before: Partial<ScheduleRow> = plan ? valuesOf(schedules, plan.before) : {};
-  const { rule, reopened, replaceNext } = undo(schedule, { ...schedule, ...before });
-
-  // A bill with one day has one open date. A new day after it was paid can have added another.
-  const others = await db
-    .select()
-    .from(occurrences)
-    .where(
-      and(
-        eq(occurrences.scheduleId, schedule.id),
-        eq(occurrences.status, "open"),
-        ne(occurrences.id, closed.id),
-      ),
-    );
-  const next = replaceNext || schedule.mode === "once" ? others : [];
-  const isPaidInPart = await paidInPart(db, schedule.id);
-  // Its money would be out of sight.
-  if (next.some(isPaidInPart)) throw new Refusal("stale");
-  if (next.length > 0)
-    await db
-      .update(occurrences)
-      .set({ status: "replaced" })
-      .where(
-        inArray(
-          occurrences.id,
-          next.map((one) => one.id),
-        ),
+/** Whether money, or something that people did later, would go out of sight. Nobody was asked about that. */
+function wouldLose(parts: Part[], kind: ChangeKind, context: Context): boolean {
+  type Shown = ReturnType<Context["datesOf"]>[number];
+  const isDealtWith = (date: Shown) => date.status !== "open" || date.isPaid;
+  const ids = (type: ObjectType) => parts.filter((part) => part.type === type).map((part) => part.id);
+  const own = new Set(parts.filter((part) => !part.isNew).map((part) => part.id));
+  switch (kind) {
+    case "thing_added":
+      return ids("thing").some(
+        (one) =>
+          context.isUsed(one) ||
+          context
+            .plansOf(one)
+            .some((plan) => !ids("schedule").includes(plan.id) || context.datesOf(plan.id).some(isDealtWith)),
       );
-  if (rule !== schedule) await db.update(schedules).set(columnsOf(rule)).where(eq(schedules.id, schedule.id));
-  await db
-    .update(occurrences)
-    .set({ status: "open", settledOn: null, ...reopened })
-    .where(eq(occurrences.id, closed.id));
-}
-
-const ruleColumns = ["anchorDate", "everyN", "everyUnit", "everyKm", "anchorKm", "endsOn"] as const;
-
-async function scheduleBack(at: AtHome, kind: ChangeKind, plan: Part, dates: Part[]): Promise<void> {
-  const { db } = at;
-  const here = eq(schedules.id, plan.id);
-  if (plan.isNew) return void (await db.update(schedules).set(bin(true)).where(here));
-  const { deletedAt, ruleVersion, ...before } = valuesOf(schedules, plan.before);
-  const values = {
-    ...before,
-    ...(before.assigneeId && { assigneeId: await stillHere(at, before.assigneeId) }),
-    ...(before.backupId && { backupId: await stillHere(at, before.backupId) }),
-    ...(deletedAt !== undefined && bin(deletedAt !== null)),
-  };
-  if (ruleVersion !== undefined && kind === "schedule_changed") {
-    const row = await lockSchedule(at, plan.id);
-    if (!row) throw new Refusal("not_found");
-    const replaced = dates.filter((date) => date.after["status"] === "replaced").map((date) => date.id);
-    const said: DateRow[] = await db.select().from(occurrences).where(inArray(occurrences.id, replaced));
-    const isPaidInPart = await paidInPart(db, row.id);
-    const rule = columnsOf({ ...row, ...before });
-    for (const column of ruleColumns) delete values[column];
-    return applyRule(at, row, rule, { isPaidInPart, changes: values, said });
+    case "schedule_added":
+      return ids("schedule").some((one) => context.datesOf(one).some(isDealtWith));
+    case "schedule_changed":
+      // Another name or amount leaves the dates alone.
+      return parts.some(
+        (part) =>
+          part.type === "schedule" &&
+          Object.hasOwn(part.before, "rule_version") &&
+          datesOfRule(part.id, own, context).some(isDealtWith),
+      );
+    case "date_given":
+      return ids("schedule").some((one) =>
+        context.datesOf(one).some((date) => own.has(date.id) && date.isPaid),
+      );
+    case "paid":
+    case "skipped": {
+      const plan = context.planOf(parts.find((part) => part.type === "occurrence" && !part.isNew)!)!;
+      if (plan.mode === "fixed") return false;
+      return context.datesOf(plan.id).some((date) => date.status === "open" && date.isPaid);
+    }
+    default:
+      return false;
   }
-  if (Object.keys(values).length > 0) await db.update(schedules).set(values).where(here);
 }
 
-/** What people said about one date. Its place in the rule comes from the rule. */
-async function dateBack(at: AtHome, date: Part): Promise<void> {
-  const { movedTo, snoozedUntil, billedIdr, claimedBy, dueOn, needsDate } = valuesOf(
-    occurrences,
-    date.before,
-  );
-  if (date.after["status"] === "replaced") return;
-  const values: Partial<DateRow> = {
-    ...(movedTo !== undefined && { movedTo }),
-    ...(snoozedUntil !== undefined && { snoozedUntil }),
-    ...(billedIdr !== undefined && { billedIdr }),
-    ...(claimedBy !== undefined && { claimedBy: claimedBy && (await stillHere(at, claimedBy)) }),
-    // The paper has no day again.
-    ...(needsDate && { needsDate, dueOn: dueOn ?? null }),
-  };
-  if (Object.keys(values).length > 0)
-    await at.db.update(occurrences).set(values).where(eq(occurrences.id, date.id));
+/** The dates that stand there only because of the newest rule. */
+function datesOfRule(planId: string, own: Set<string>, context: Context) {
+  const version = context.scheduleOf.get(planId)?.ruleVersion;
+  return context.datesOf(planId).filter((date) => date.ruleVersion === version && !own.has(date.id));
 }
-
-/** Somebody who left does not get a bill again. */
-async function stillHere({ db, home }: AtHome, personId: string): Promise<string | null> {
-  const [found] = await db
-    .select({ id: memberships.personId })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.householdId, home.id),
-        eq(memberships.personId, personId),
-        isNotNull(memberships.approvedAt),
-        isNull(memberships.leftAt),
-      ),
-    );
-  return found?.id ?? null;
-}
-
-/** The history keeps the names of the database, and the code has its own. What a row never gives back is left out. */
-function valuesOf<Table extends PgTable>(
-  table: Table,
-  stored: Record<string, unknown>,
-): Partial<Table["$inferSelect"]> {
-  const pairs = Object.entries(getTableColumns(table))
-    .filter(([key, column]) => Object.hasOwn(stored, column.name) && !fixed.has(key))
-    .map(([key, column]) => [key, stored[column.name]]);
-  return Object.fromEntries(pairs) as Partial<Table["$inferSelect"]>;
-}
-const fixed = new Set(["version", "settledBy", "status"]);

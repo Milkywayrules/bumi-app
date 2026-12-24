@@ -103,6 +103,8 @@ export function datesCommands(atHome: HomeCommands) {
       if (before) {
         // The same id for something else is a mistake of the client.
         if (before.occurrenceId !== date.id) throw new Refusal("already_closed");
+        // Somebody took it back since then, so it is no repeat, and nothing is noted.
+        if (before.deletedAt !== null) throw new Refusal("stale");
         return answer(at, schedule, date.id, before);
       }
       const hasEntry = payment !== undefined || odometerKm !== undefined;

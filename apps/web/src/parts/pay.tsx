@@ -14,12 +14,12 @@ export function usePay({ homeId, today, household }: Place) {
   // It stays while the dialog closes, so that its words do not vanish first.
   const [open, setOpen] = useState(false);
   // The same id for the same date, also after a lost answer, so that nobody pays twice. After a part of the
-  // bill, the rest is another payment.
+  // bill, or when somebody took a payment back, the next one is another payment.
   const ids = useRef(new Map<string, string>());
   // It should also open when the connection is gone by then.
   useEffect(() => void load().catch(() => undefined), []);
   const ask = (date: DueDate) => {
-    const payment = paidSoFar(date);
+    const payment = `${paidSoFar(date)} ${date.version}`;
     const clientId = ids.current.get(payment) ?? crypto.randomUUID();
     ids.current.set(payment, clientId);
     setAsked({ date, today, clientId });
