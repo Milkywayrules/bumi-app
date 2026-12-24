@@ -17,8 +17,16 @@ const image = "postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2
 
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8" }).trim();
 
-/** Starts an empty PostgreSQL in Docker for this run, and one ready database that tests copy. */
+/** For Vitest: one PostgreSQL for this run, and one ready database that tests copy. */
 export default async function setup(project: TestProject): Promise<() => void> {
+  const { adminUrl, password, stop } = await startPostgres();
+  project.provide("adminUrl", adminUrl);
+  project.provide("passwords", password);
+  return stop;
+}
+
+/** Starts an empty PostgreSQL in Docker, with one ready database called `template_app`. */
+export async function startPostgres() {
   const password = randomBytes(12).toString("hex");
   const id = docker(
     "run",
@@ -43,13 +51,11 @@ export default async function setup(project: TestProject): Promise<() => void> {
     await untilItAnswers(adminUrl);
     await query(adminUrl, "create database template_app");
     await migrate(at(adminUrl, "template_app"), loginUrls(at(adminUrl, "template_app"), password));
-    project.provide("adminUrl", adminUrl);
-    project.provide("passwords", password);
+    return { adminUrl, password, stop };
   } catch (error) {
     stop();
     throw error;
   }
-  return stop;
 }
 
 export function at(url: string, database: string): string {

@@ -95,7 +95,7 @@ A template is data in the contract with `source`, `checkedOn` and `validFrom`: t
 
 The picture of a thing is stored nowhere. The page picks it by the name of the template or the kind, from the pack that the person chose in `person_setting.icon_pack`: `3d` or `sticker`.
 
-The logo that a person chose stands in `person_setting.logo`, and nobody else sees it, because a roof or an extra can say where somebody comes from or what they believe. An extra for an event has its last day beside it, and after that day it counts no more.
+The logo that a person chose stands in `person_setting.logo`, and nobody else sees it, because a roof or an extra can say where somebody comes from or what they believe. An extra for an event has its last day beside it, and after that day it counts no more and is cleared away.
 
 ### Cases the date engine must pass
 
@@ -160,6 +160,7 @@ A broken channel shows a notice in the app, and the message goes to the next wor
 | A thing, schedule, entry or proof in the bin | 30 days. An owner can empty the bin earlier | Files first, then the row and its history |
 | A person leaves or is removed | Nothing | Access, AI connections and messages stop in the same transaction. A copy, frozen at that moment, waits as a download for 30 days |
 | A household | 30 days, read-only, and everybody is told. At once only if nobody else was at home in the last 30 days | Everything is erased, after all downloads are made |
+| The extra on a logo | Two days after its event | Cleared, so that it says nothing about somebody's belief for longer |
 | An account | Nothing | Everything stops at once, see below. An owner first passes the home on or closes it |
 
 Rules for the worker that erases:
