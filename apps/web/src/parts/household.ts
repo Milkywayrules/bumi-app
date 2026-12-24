@@ -32,3 +32,10 @@ export function useHousehold(members: Member[]) {
   };
 }
 export type Household = ReturnType<typeof useHousehold>;
+
+/** The people around a bill of any place that the lists show. In the private space there is only this person. */
+export function useHouseholds(members: Member[]) {
+  const personal = useRouteContext({ from: "__root__" }).session?.personal;
+  const [shared, alone] = [useHousehold(members), useHousehold([])];
+  return (homeId: string): Household => (homeId === personal?.id ? alone : shared);
+}

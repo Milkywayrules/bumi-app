@@ -6,7 +6,7 @@ const at = (day: Day) => new Date(`${day}T00:00:00Z`);
 /** The day at that home now, which can be another one than on this phone. */
 export const todayAt = (timeZone: string, moment = new Date()): Day =>
   new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(moment);
-export const todayIn = (home: Home | null): Day => todayAt(home?.timeZone ?? homeZone());
+export const todayIn = (home: Home | null | undefined): Day => todayAt(home?.timeZone ?? homeZone());
 
 /** Null when the phone does not say it. Some report "Etc/Unknown", and some hide it behind UTC. */
 export function phoneZone(): string | null {

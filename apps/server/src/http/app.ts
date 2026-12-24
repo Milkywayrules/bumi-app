@@ -14,6 +14,7 @@ import { meCommands } from "../commands/me.ts";
 import { messagesCommands, stopEmailsPath } from "../commands/messages.ts";
 import { peopleCommands } from "../commands/people.ts";
 import { schedulesCommands } from "../commands/schedules.ts";
+import { shareCommands } from "../commands/share.ts";
 import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.ts";
 import { thingsCommands } from "../commands/things.ts";
 import type { FileStorage } from "../files/storage.ts";
@@ -102,6 +103,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   filesCommands(ours, homes, files);
   historyCommands(atHome);
   binCommands(atHome);
+  shareCommands(homes);
 
   app.notFound((c) => refuse(c, new Refusal("not_found")));
   app.onError((error, c) => {

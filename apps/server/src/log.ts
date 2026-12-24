@@ -11,9 +11,13 @@ export function log(what: string, values: Record<string, Value> = {}): void {
 /** What an error may say in the log: its kind and code. Its message can hold what a person typed. */
 export function errorKind(error: unknown): { error: string; code: string | null; from: string | null } {
   if (!(error instanceof Error)) return { error: typeof error, code: null, from: null };
-  const code = "code" in error && typeof error.code === "string" ? error.code : null;
-  return { error: error.name, code, from: placeOf(error) };
+  // Drizzle wraps what the database said, and only the inside knows what was wrong.
+  const known = [error, error.cause].find(hasCode);
+  return { error: (known ?? error).name, code: known?.code ?? null, from: placeOf(known ?? error) };
 }
+
+const hasCode = (error: unknown): error is Error & { code: string } =>
+  error instanceof Error && "code" in error && typeof error.code === "string";
 
 /** The file and line where it happened. The stack begins with the message, so that part is cut off first. */
 function placeOf({ message, stack = "" }: Error): string | null {

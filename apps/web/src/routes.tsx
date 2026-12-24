@@ -11,6 +11,7 @@ import { Frame } from "./frame.tsx";
 import { Home } from "./pages/home.tsx";
 import { StopEmail } from "./pages/stop-email.tsx";
 import { billNames } from "./parts/choose-bill.tsx";
+import { byDay, fromAll, overviewOfAll } from "./parts/together.ts";
 import { todayIn } from "./say.ts";
 import { forgetSession, type Session, session } from "./session.ts";
 
@@ -43,7 +44,7 @@ const home = createRoute({
     if (!known) return null;
     const [overview, members, messages, notices] = await whileAtHome(known, () =>
       Promise.all([
-        known.home && api.overview(known.home.id),
+        overviewOfAll(known),
         known.home && api.members(known.home.id),
         api.messages(),
         api.notices(),
@@ -117,6 +118,10 @@ const addOne = createRoute({
   },
   component: lazyRouteComponent(() => import("./pages/add-one.tsx"), "AddOne"),
 });
+/** The same page, for what only this person sees. */
+const ofWhom = ({ private: mine }: Record<string, unknown>): { private?: true | undefined } => ({
+  private: mine === true ? true : undefined,
+});
 const calendar = createRoute({
   getParentRoute: () => inside,
   path: "/calendar",
@@ -129,13 +134,12 @@ const calendar = createRoute({
   },
   loaderDeps: ({ search: { month } }) => ({ month }),
   loader: async ({ context: { session: known }, deps }) => {
-    const today = todayIn(known.home);
+    const today = todayIn(known.places[0]);
     const month = deps.month ?? today.slice(0, 7);
     const from = `${month}-01`;
     const to = addDays(addInterval(from, { n: 1, unit: "month" }), -1);
-    const { home: here } = known;
-    const dates = here ? await whileAtHome(known, () => api.dates(here.id, { from, to })) : [];
-    return { today, month, dates };
+    const dates = await whileAtHome(known, () => fromAll(known, (id) => api.dates(id, { from, to })));
+    return { today, month, dates: dates.toSorted(byDay) };
   },
   component: lazyRouteComponent(() => import("./pages/calendar.tsx"), "Calendar"),
 });
@@ -147,30 +151,33 @@ const things = createRoute({
   getParentRoute: () => inside,
   path: "/things",
   loader: async ({ context: { session: known } }) => {
-    if (!known.home) return null;
-    const { id } = known.home;
-    const today = todayIn(known.home);
+    if (known.places.length === 0) return null;
     const [all, overview, dates, members] = await whileAtHome(known, () =>
       Promise.all([
-        api.things(id),
-        api.overview(id),
-        api.dates(id, { from: today, to: addDays(today, farAway), status: "open" }),
-        api.members(id),
+        fromAll(known, (id) => api.things(id)),
+        overviewOfAll(known),
+        fromAll(known, (id, today) =>
+          api.dates(id, { from: today, to: addDays(today, farAway), status: "open" }),
+        ),
+        known.home && api.members(known.home.id),
       ]),
     );
-    return { all, overview, dates, members: members.items };
+    return { all, overview: overview!, dates: dates.toSorted(byDay), members: members?.items ?? [] };
   },
   component: lazyRouteComponent(() => import("./pages/things.tsx"), "Things"),
 });
 const thing = createRoute({
   getParentRoute: () => inside,
   path: "/things/$thingId",
-  // Another bill is another page, so no form of the bill before stays open.
-  remountDeps: ({ params }) => params,
-  loader: async ({ context: { session: known }, params: { thingId } }) => {
-    if (!known.home || !isId.test(thingId)) throw notFound();
-    const { id } = known.home;
-    const today = todayIn(known.home);
+  validateSearch: ofWhom,
+  loaderDeps: ({ search }) => search,
+  // Another bill is another page, so no form of the bill before stays open. One that was just shared is too.
+  remountDeps: ({ params, search }) => ({ ...params, ...search }),
+  loader: async ({ context: { session: known }, params: { thingId }, deps }) => {
+    const here = deps.private ? known.personal : known.home;
+    if (!here || !isId.test(thingId)) throw notFound();
+    const { id } = here;
+    const today = todayIn(here);
     const open = (from: Day, to: Day) => api.dates(id, { from, to, status: "open", thingId });
     try {
       const [whole, late, coming, history, members] = await Promise.all([
@@ -180,7 +187,7 @@ const thing = createRoute({
         api.entries(id, thingId),
         api.members(id),
       ]);
-      return { today, whole, dates: [...late, ...coming], history, members: members.items };
+      return { homeId: id, today, whole, dates: [...late, ...coming], history, members: members.items };
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_found") throw notFound();
       throw error;
@@ -222,21 +229,27 @@ const people = createRoute({
 const history = createRoute({
   getParentRoute: () => inside,
   path: "/settings/history",
-  loader: async ({ context: { session: known } }) => {
-    if (!known.home) throw redirect({ to: "/settings", replace: true });
-    const { id } = known.home;
+  validateSearch: ofWhom,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ context: { session: known }, deps }) => {
+    const here = deps.private ? known.personal : known.home;
+    if (!here) throw redirect({ to: "/settings", replace: true });
+    const { id } = here;
     const [first, members] = await whileAtHome(known, () => Promise.all([api.history(id), api.members(id)]));
-    return { first, members: members.items };
+    return { home: here, first, members: members.items };
   },
   component: lazyRouteComponent(() => import("./pages/history.tsx"), "History"),
 });
 const bin = createRoute({
   getParentRoute: () => inside,
   path: "/settings/bin",
-  loader: async ({ context: { session: known } }) => {
-    if (!known.home) throw redirect({ to: "/settings", replace: true });
-    const { id } = known.home;
-    return (await whileAtHome(known, () => api.bin(id))).items;
+  validateSearch: ofWhom,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ context: { session: known }, deps }) => {
+    const here = deps.private ? known.personal : known.home;
+    if (!here) throw redirect({ to: "/settings", replace: true });
+    const { id } = here;
+    return { home: here, items: (await whileAtHome(known, () => api.bin(id))).items };
   },
   component: lazyRouteComponent(() => import("./pages/bin.tsx"), "Bin"),
 });

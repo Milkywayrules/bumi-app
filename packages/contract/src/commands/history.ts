@@ -13,6 +13,7 @@ export const changeKinds = [
   "role_changed",
   "thing_added",
   "thing_changed",
+  "thing_shared",
   "thing_archived",
   "thing_unarchived",
   "thing_deleted",

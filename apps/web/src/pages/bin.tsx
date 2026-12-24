@@ -1,6 +1,6 @@
 import type { BinItem, Home } from "@app/contract";
 import { Button } from "@app/ui";
-import { useLoaderData, useRouteContext } from "@tanstack/react-router";
+import { useLoaderData } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
@@ -11,14 +11,13 @@ import { useSave } from "../work.tsx";
 
 /** What was deleted at home in the last 30 days. */
 export function Bin() {
-  const { session } = useRouteContext({ from: "/inside" });
-  const items = useLoaderData({ from: "/inside/settings/bin" });
-  const home = session.home!; // The route sends away somebody without a home.
+  const { home, items } = useLoaderData({ from: "/inside/settings/bin" });
   return <List key={home.id} home={home} items={items} />;
 }
 
 function List({ home, items }: { home: Home; items: BinItem[] }) {
   const t = useTranslations("bin");
+  const onlyMe = useTranslations("private")("title");
   const words = useWords();
   const [asked, setAsked] = useState<BinItem | null>(null);
   const zone = phoneZone() ?? homeZone();
@@ -30,6 +29,7 @@ function List({ home, items }: { home: Home; items: BinItem[] }) {
   };
   return (
     <Page title={t("title")}>
+      <p className="mt-3 text-lg text-ink-quiet">{home.personal ? onlyMe : home.name}</p>
       <p className="mt-3 max-w-2xl text-ink-quiet">{t(items.length > 0 ? "text" : "empty")}</p>
       <ul className="mt-6 grid max-w-2xl list-none gap-2">
         {items.map((item) => {

@@ -1,4 +1,14 @@
-import { addHome, changeHome, home, homesOfPerson, id, limits, listOf, member } from "@app/contract";
+import {
+  addHome,
+  changeHome,
+  home,
+  homesOfPerson,
+  id,
+  limits,
+  listOf,
+  member,
+  openPrivateSpace,
+} from "@app/contract";
 import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import type { z } from "zod";
@@ -32,6 +42,21 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
           sql`select app.create_household(${body.name}, ${body.timeZone}) as id`,
         );
         return (await homesOf(db, person.id, id.parse(rows[0]?.id)))[0]!;
+      }),
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/private-space",
+      name: "openPrivateSpace",
+      body: openPrivateSpace,
+      answer: home,
+    },
+    (person, { body }) =>
+      asPerson(web, person.id, async (db) => {
+        const homeId = await privateSpace(db, person.id, body.timeZone);
+        return (await homesOf(db, person.id, homeId))[0]!;
       }),
   );
 
@@ -87,10 +112,28 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
   );
 }
 
+/** The place for "Hanya saya", a home of one. It is made when somebody first needs it, in the zone where they are. */
+export async function privateSpace(
+  db: Db,
+  personId: string,
+  timeZone: z.output<typeof home>["timeZone"],
+): Promise<string> {
+  const [found] = await db
+    .select({ id: households.id })
+    .from(households)
+    .where(eq(households.personalOf, personId));
+  if (found) return found.id;
+  const { rows } = await db.execute<{ id: string }>(sql`select app.personal_space() as id`);
+  const homeId = id.parse(rows[0]?.id);
+  await db.update(households).set({ timeZone }).where(eq(households.id, homeId));
+  return homeId;
+}
+
 /** Counts the homes where they still wait too, or a yes could come later and make it too many. */
 export async function mustFitOneMore(db: Db, personId: string): Promise<void> {
   const waiting = await db.execute(sql`select from app.waiting_homes()`);
-  if ((await homesOf(db, personId)).length + (waiting.rowCount ?? 0) >= limits.homes)
+  const homes = (await homesOf(db, personId)).filter(({ personal }) => !personal);
+  if (homes.length + (waiting.rowCount ?? 0) >= limits.homes)
     throw new Refusal("full", { params: { most: limits.homes } });
 }
 

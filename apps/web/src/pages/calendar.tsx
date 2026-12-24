@@ -4,6 +4,8 @@ import { Link, useLoaderData, useNavigate, useSearch } from "@tanstack/react-rou
 import { useTranslations } from "use-intl";
 import { useLanguage } from "../language.tsx";
 import { Heading, PageTitle } from "../page.tsx";
+import { usePrivate } from "../parts/private.ts";
+import { useToThing } from "../parts/to-thing.tsx";
 import { askedFor, isLate, useWords } from "../say.ts";
 
 // The server works out the dates of a bill this far ahead, see docs/plan/data-model.md.
@@ -17,6 +19,8 @@ export function Calendar() {
   const { today, month, dates } = useLoaderData({ from: "/inside/calendar" });
   const { day } = useSearch({ from: "/inside/calendar" });
   const chosen = day ?? null;
+  const { labelOf } = usePrivate();
+  const linkTo = useToThing();
 
   const say = (date: DueDate) => (date.status === "open" ? words.when(date.day, today) : t("paid"));
   const marks: Record<Day, DayMark[]> = {};
@@ -68,7 +72,8 @@ export function Calendar() {
                     detail={chosen ? say(date) : `${words.day(date.day!)}, ${say(date)}`}
                     state={isLate(date, today) ? "late" : undefined}
                     {...(date.status === "open" && amount !== null && { amount: words.money(amount) })}
-                    link={<Link to="/things/$thingId" params={{ thingId: date.thing.id }} />}
+                    onlyMe={labelOf(date.homeId)}
+                    link={linkTo(date.homeId, date.thing.id)}
                   />
                 );
               })}

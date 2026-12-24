@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "./icon.tsx";
 import { ItemPicture } from "./item-picture.tsx";
 import type { ItemName } from "./items.ts";
 import { CardLink, type Opens } from "./open-link.tsx";
@@ -12,12 +13,14 @@ type Props = Opens & {
   state?: State | undefined;
   /** Already written as money. A thing without a price has none. */
   amount?: string;
+  /** Says that nobody else sees this one. */
+  onlyMe?: string | undefined;
   /** One wide button at most. */
   action?: ReactNode;
 };
 
 /** One line in the list of bills. With a very long name the amount moves below it. */
-export function BillRow({ item, name, detail, state, amount, action, link }: Props) {
+export function BillRow({ item, name, detail, state, amount, onlyMe, action, link }: Props) {
   return (
     <li
       data-item={item}
@@ -31,6 +34,12 @@ export function BillRow({ item, name, detail, state, amount, action, link }: Pro
           {name}
         </CardLink>
         {state ? <Status state={state}>{detail}</Status> : <span className="text-ink-quiet">{detail}</span>}
+        {onlyMe && (
+          <span className="inline-flex items-center gap-1.5 text-ink-quiet">
+            <Icon name="lock" className="size-[1.1em]" />
+            {onlyMe}
+          </span>
+        )}
       </span>
       {amount && <strong className="type-figure ms-auto pe-1.5 text-lg">{amount}</strong>}
       {action && <span className="relative z-1 flex basis-full">{action}</span>}

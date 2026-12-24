@@ -28,9 +28,13 @@ import type {
   changeMember,
   changeSchedule,
   changeThing,
+  copyThing,
   markDone,
   newInvitation,
+  openPrivateSpace,
+  placeOfThing,
   settled,
+  shareThing,
   signIn,
   skipDate,
 } from "@app/contract";
@@ -87,6 +91,12 @@ type Page<Item> = List<Item> & { next: string | null };
 type Input<Schema extends { _zod: { input: unknown } }> = Schema["_zod"]["input"];
 type Output<Schema extends { _zod: { output: unknown } }> = Schema["_zod"]["output"];
 
+/** The lists show two homes together, so each row knows where it lives. */
+export type Placed<Item> = Item & { homeId: string };
+const placed =
+  (homeId: string) =>
+  <Item>(item: Item): Placed<Item> => ({ ...item, homeId });
+
 export const api = {
   askCode: (email: string, locale: string) => send<void>("POST", "/sign-in/code", { email, locale }),
   signIn: (body: Input<typeof signIn>) => send<void>("POST", "/sign-in", body),
@@ -122,9 +132,20 @@ export const api = {
     send<void>("POST", `/homes/${home}/invitations/${id}/revoke`),
   lookAtInvitation: (token: string) => send<InvitedTo>("POST", "/invitations/look", { token }),
   acceptInvitation: (token: string) => send<InvitedTo>("POST", "/invitations/accept", { token }),
-  overview: (home: string) => ask<Overview>(`/homes/${home}/overview`),
+  openPrivateSpace: (body: Input<typeof openPrivateSpace>) => send<Home>("POST", "/private-space", body),
+  overview: async (home: string) => {
+    const { today, late, needsDate, soon, next } = await ask<Overview>(`/homes/${home}/overview`);
+    const at = placed(home);
+    return {
+      today,
+      late: late.map(at),
+      needsDate: needsDate.map(at),
+      soon: soon.map(at),
+      next: next && at(next),
+    };
+  },
 
-  things: (home: string) => everything<Thing>(`/homes/${home}/things`, {}),
+  things: async (home: string) => (await everything<Thing>(`/homes/${home}/things`, {})).map(placed(home)),
   thing: (home: string, id: string) => ask<WholeThing>(`/homes/${home}/things/${id}`),
   addThing: (home: string, body: Input<typeof addThing>) =>
     send<WholeThing>("POST", `/homes/${home}/things`, body),
@@ -132,12 +153,16 @@ export const api = {
     send<Thing>("PATCH", `/homes/${home}/things/${id}`, body),
   deleteThing: (home: string, id: string, version: number) =>
     send<void>("POST", `/homes/${home}/things/${id}/delete`, { version }),
+  shareThing: (home: string, id: string, body: Input<typeof shareThing>) =>
+    send<Output<typeof placeOfThing>>("POST", `/homes/${home}/things/${id}/share`, body),
+  copyThing: (home: string, id: string, body: Input<typeof copyThing>) =>
+    send<Output<typeof placeOfThing>>("POST", `/homes/${home}/things/${id}/copy`, body),
   changeSchedule: (home: string, id: string, body: Input<typeof changeSchedule>) =>
     send<Schedule>("PATCH", `/homes/${home}/schedules/${id}`, body),
 
   /** At most 400 days, both ends included. Open dates, or those of one thing, can be from any period. */
-  dates: (home: string, period: { from: string; to: string; status?: string; thingId?: string }) =>
-    everything<DueDate>(`/homes/${home}/occurrences`, period),
+  dates: async (home: string, period: { from: string; to: string; status?: string; thingId?: string }) =>
+    (await everything<DueDate>(`/homes/${home}/occurrences`, period)).map(placed(home)),
   changeDate: (home: string, id: string, body: Input<typeof changeDate>) =>
     send<DueDate>("PATCH", `/homes/${home}/occurrences/${id}`, body),
   skipDate: (home: string, id: string, body: Input<typeof skipDate>) =>

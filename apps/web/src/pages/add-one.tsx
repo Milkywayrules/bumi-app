@@ -7,8 +7,8 @@ import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { type BillName, templateOf, type Variant, variants } from "../parts/choose-bill.tsx";
-import { todayIn, useWords } from "../say.ts";
-import { chooseHome, homeOfPerson } from "../session.ts";
+import { homeZone, todayIn, useWords } from "../say.ts";
+import { chooseHome, forgetSession, homeOfPerson } from "../session.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
 const often = ["month", "year", "once"] as const;
@@ -42,6 +42,7 @@ const dayOf = (one: Variant, today: Day) => firstDueDay(templateOf(one, today), 
 function Form({ what }: { what: BillName }) {
   const t = useTranslations("add");
   const back = useTranslations("app");
+  const mine = useTranslations("private");
   const words = useWords();
   const { read } = useAmounts();
   const say = useMessage();
@@ -52,7 +53,7 @@ function Form({ what }: { what: BillName }) {
   const [startedAt] = useState(session.home);
   const isStillThere = session.homes.some(({ id }) => id === startedAt?.id);
   const { on } = useSearch({ from: "/inside/add/$what" });
-  const today = todayIn(session.home);
+  const today = todayIn(session.places[0]);
   const [company, setCompany] = useState<BillName | Variant>(what);
   const known: readonly Variant[] = what in variants ? variants[what as keyof typeof variants] : [];
   const template = company === "other" ? undefined : templateOf(company, today);
@@ -72,6 +73,7 @@ function Form({ what }: { what: BillName }) {
   });
   // For something yearly the week and the day before are enough, until somebody says otherwise.
   const isOn = (key: Early) => remind[key] ?? every !== "year";
+  const [onlyMe, setOnlyMe] = useState(false);
   const [missing, setMissing] = useState<{ name?: boolean; due?: boolean }>({});
   const [doubted, setDoubted] = useState<Day | null>(null);
   const { busy, problem, run } = useWork();
@@ -98,7 +100,9 @@ function Form({ what }: { what: BillName }) {
     ];
     const everyUnit: EveryUnit = every === "year" ? "year" : "month";
     void run(async () => {
-      const home = (isStillThere ? startedAt : null) ?? (await homeOfPerson(t("homeName")));
+      const home = onlyMe
+        ? await api.openPrivateSpace({ timeZone: session.home?.timeZone ?? homeZone() })
+        : ((isStillThere ? startedAt : null) ?? (await homeOfPerson(t("homeName"))));
       const { name: saved, schedules } = await api.addThing(home.id, {
         clientId: ids.thing,
         kind,
@@ -118,7 +122,8 @@ function Form({ what }: { what: BillName }) {
           },
         ],
       });
-      chooseHome(home.id); // so that they see what they just added
+      if (onlyMe) forgetSession();
+      else chooseHome(home.id); // so that they see what they just added
       await navigate({ to: "/" });
       await router.invalidate();
       // After a lost answer this can be what was typed the first time, so the answer counts.
@@ -220,6 +225,10 @@ function Form({ what }: { what: BillName }) {
             ))}
             <p className="mt-1 text-ink-quiet">{t("remindLate")}</p>
           </fieldset>
+          {/* Before the first bill there is nobody to hide it from, and one question less to answer. */}
+          {session.places.length > 0 && (
+            <SwitchRow label={mine("title")} detail={mine("switch")} checked={onlyMe} onChange={setOnlyMe} />
+          )}
           <Trouble problem={problem} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy}>

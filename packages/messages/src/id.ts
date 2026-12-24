@@ -231,6 +231,8 @@ export const id = {
     unknownNames: "{names} belum ada jumlahnya, jadi belum ikut dihitung.",
     none: "Belum ada yang dicatat.",
     noDate: "tidak ada tanggal berikutnya",
+    archive: "Arsip",
+    archived: "tidak diingatkan lagi",
   },
   calendar: {
     title: "Kalender",
@@ -406,6 +408,39 @@ export const id = {
     deleted: "{thing} dihapus.",
     restored: "{thing} dikembalikan.",
   },
+  // What only one person sees. Nobody else at home learns that it exists.
+  private: {
+    title: "Hanya saya",
+    onlyMe: "Hanya kamu yang lihat",
+    text: "Tagihan yang kamu tandai “Hanya saya” tidak terlihat oleh siapa pun di rumah.",
+    switch: "Orang serumah tidak bisa melihatnya, pemilik rumah juga tidak.",
+    share: {
+      action: "Bagikan ke rumah",
+      title: "Bagikan {thing}?",
+      text: "Semua orang di {home} jadi bisa melihat dan mengubahnya. Ini tidak bisa dibatalkan.",
+      where: "Ke rumah mana?",
+      what: "Apa yang ikut?",
+      ways: { fresh_start: "Mulai baru", everything: "Semuanya" },
+      texts: {
+        everything: "Pembayaran, bukti, catatan, dan riwayatnya ikut pindah dan bisa dilihat semua orang.",
+        fresh_start:
+          "Yang ikut hanya nama, jadwal, dan perkiraan jumlahnya. Pembayaran, bukti, dan catatanmu tetap hanya kamu yang lihat. Catatan lamamu pindah ke Arsip dan tidak diingatkan lagi.",
+      },
+      partPaid: "Tagihan ini sudah kamu bayar sebagian. Di {home}, jumlahnya dihitung dari awal lagi.",
+      bin: "Di tempat sampah masih ada bagian dari {thing}. Supaya tidak dilihat orang lain, itu perlu dihapus selamanya dulu.",
+      full: "{home} sudah penuh. Hapus dulu yang tidak dipakai di sana.",
+      go: "Bagikan ke {home}",
+      goAndErase: "Hapus itu, lalu bagikan",
+      done: "{thing} sekarang ada di {home}.",
+    },
+    copy: {
+      action: "Salin untuk saya sendiri",
+      title: "Salin {thing} untukmu sendiri?",
+      text: "Salinannya hanya kamu yang lihat, mulai dari tanggal berikutnya dan tanpa pembayaran yang dulu. Yang di rumah tetap seperti sekarang.",
+      go: "Buat salinan",
+      done: "Salinan {thing} sudah dibuat. Hanya kamu yang lihat.",
+    },
+  },
   history: {
     title: "Riwayat",
     more: "Lihat yang lebih lama",
@@ -425,6 +460,7 @@ export const id = {
       role_changed: "{person} mengubah peran {about}",
       thing_added: "{person} menambah {thing}",
       thing_changed: "{person} mengubah {thing}",
+      thing_shared: "{person} membagikan {thing} ke rumah ini",
       thing_archived: "{person} mengarsipkan {thing}",
       thing_unarchived: "{person} memakai lagi {thing}",
       thing_deleted: "{person} menghapus {thing}",

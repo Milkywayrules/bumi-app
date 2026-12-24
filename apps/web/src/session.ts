@@ -5,9 +5,13 @@ import { homeZone, phoneZone } from "./say.ts";
 /** Who is signed in, and the home that the pages show. */
 export type Session = {
   me: Me;
-  /** Null before the first bill. The private space is not shown yet, so it does not count. */
+  /** The shared home that they chose. Null before the first shared bill. */
   home: Home | null;
-  /** All homes that they can switch between. */
+  /** "Hanya saya". Null until they first need it. */
+  personal: Home | null;
+  /** What the lists show together: the chosen home and the private space. */
+  places: Home[];
+  /** All shared homes that they can switch between. */
   homes: Home[];
   /** Where an owner still has to let them in. */
   waiting: HomesOfPerson["waiting"];
@@ -50,7 +54,9 @@ async function load(): Promise<Session | null> {
     const homes = items.filter(({ personal }) => !personal);
     const wanted = chosenHome();
     const home = homes.find(({ id }) => id === wanted) ?? homes[0] ?? null;
-    return { me: await atPhone(me), home, homes, waiting };
+    const personal = items.find((one) => one.personal) ?? null;
+    const places = [home, personal].filter((one) => one !== null);
+    return { me: await atPhone(me), home, personal, places, homes, waiting };
   } catch (error) {
     if (error instanceof ApiError && error.code === "sign_in_needed") return null;
     throw error;

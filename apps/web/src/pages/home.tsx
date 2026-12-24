@@ -1,12 +1,15 @@
-import { type DueDate, daysBetween, type Member, type Overview } from "@app/contract";
+import { daysBetween, type Member } from "@app/contract";
 import { Button, ButtonLink, DateCard, DateShelf, Icon, itemOf, Scene, SoftCard } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
 import { ChooseBill } from "../parts/choose-bill.tsx";
 import { Claim } from "../parts/claim.tsx";
-import { useHousehold } from "../parts/household.ts";
+import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
+import { useToThing } from "../parts/to-thing.tsx";
+import type { HomeDate, Together } from "../parts/together.ts";
+import { usePrivate } from "../parts/private.ts";
 import { Waiting } from "../parts/waiting.tsx";
 import { askedFor, isLate, soonDays, useWords } from "../say.ts";
 import { Start } from "./start.tsx";
@@ -16,8 +19,8 @@ export function Home() {
   const { session } = useRouteContext({ from: "__root__" });
   const data = useLoaderData({ from: "/" });
   if (!session) return <Start />;
-  if (!data?.overview || !session.home) {
-    const { waiting, me } = session;
+  const { waiting, me } = session;
+  if (!data?.overview) {
     if (waiting.length > 0)
       return (
         <Page title={waitingTitle}>
@@ -35,12 +38,10 @@ export function Home() {
   if (!next && late.length + needsDate.length + soon.length === 0)
     return <FirstBill isFirst={false} unread={data.unread} />;
   return (
-    <Attention
-      homeId={session.home.id}
-      overview={data.overview}
-      members={data.members}
-      unread={data.unread}
-    />
+    <div className="grid gap-8">
+      {!session.home && waiting.length > 0 && <Waiting personId={me.id} homes={waiting} />}
+      <Attention overview={data.overview} members={data.members} unread={data.unread} />
+    </div>
   );
 }
 
@@ -70,23 +71,15 @@ function ToReminders({ unread }: { unread: number }) {
   );
 }
 
-function Attention({
-  homeId,
-  overview,
-  members,
-  unread,
-}: {
-  homeId: string;
-  overview: Overview;
-  members: Member[];
-  unread: number;
-}) {
+function Attention({ overview, members, unread }: { overview: Together; members: Member[]; unread: number }) {
   const t = useTranslations("overview");
   const menu = useTranslations("menu");
   const words = useWords();
-  const { today, late, needsDate, soon, next } = overview;
-  const household = useHousehold(members);
-  const pay = usePay({ homeId, today, household });
+  const { today, days, late, needsDate, soon, next } = overview;
+  const householdOf = useHouseholds(members);
+  const pay = usePay({ days, householdOf });
+  const { isPrivate, onlyMe } = usePrivate();
+  const linkTo = useToThing();
 
   const nearest = late[0] ?? soon[0] ?? needsDate[0] ?? next!;
   const isNear = nearest.day !== null && daysBetween(today, nearest.day) <= soonDays;
@@ -97,7 +90,8 @@ function Attention({
   const thing = nearest.thing.name;
   const lead =
     isNear || nearest.day === null ? t("lead", { thing, when: words.when(nearest.day, today) }) : t("clear");
-  const toThing = <Link to="/things/$thingId" params={{ thingId: nearest.thing.id }} />;
+  const toThing = linkTo(nearest.homeId, nearest.thing.id);
+  const household = householdOf(nearest.homeId);
 
   return (
     <div className="grid gap-8">
@@ -111,6 +105,7 @@ function Attention({
               ? nearest.schedule.title
               : t("asks", { title: nearest.schedule.title, amount: words.money(amount) }),
           isNear && household.several && household.whoFor(nearest),
+          isPrivate(nearest.homeId) && onlyMe,
         ]
           .filter(Boolean)
           .join(". ")}
@@ -120,7 +115,7 @@ function Attention({
               <Button look="scene" onClick={() => pay.ask(nearest)}>
                 {t("paid")}
               </Button>
-              <Claim homeId={homeId} date={nearest} household={household} look="scene-quiet" />
+              <Claim homeId={nearest.homeId} date={nearest} household={household} look="scene-quiet" />
               <ButtonLink look="scene-quiet" link={toThing}>
                 {t("details")}
               </ButtonLink>
@@ -154,7 +149,7 @@ function Attention({
                 item={itemOf(far.thing)}
                 name={far.thing.name}
                 detail={words.shortDay(far.day!)}
-                link={<Link to="/things/$thingId" params={{ thingId: far.thing.id }} />}
+                link={linkTo(far.homeId, far.thing.id)}
               />
             </ul>
           </>
@@ -170,7 +165,7 @@ function Attention({
   );
 }
 
-function ShelfCard({ date: { thing, day }, late }: { date: DueDate; late: boolean }) {
+function ShelfCard({ date: { homeId, thing, day }, late }: { date: HomeDate; late: boolean }) {
   const t = useTranslations("overview");
   const words = useWords();
   return (
@@ -179,7 +174,7 @@ function ShelfCard({ date: { thing, day }, late }: { date: DueDate; late: boolea
       name={thing.name}
       number={Number(day!.slice(8))}
       unit={late ? `${words.month(day!)}, ${t("late").toLowerCase()}` : words.month(day!)}
-      link={<Link to="/things/$thingId" params={{ thingId: thing.id }} />}
+      link={useToThing()(homeId, thing.id)}
     />
   );
 }

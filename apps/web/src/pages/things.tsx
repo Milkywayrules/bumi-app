@@ -1,22 +1,26 @@
-import type { DueDate, Member, Overview, Thing } from "@app/contract";
+import type { DueDate, Member, Thing } from "@app/contract";
 import { BillRow, Button, ButtonLink, itemOf, MoneyPanel } from "@app/ui";
-import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
+import { Link, useLoaderData } from "@tanstack/react-router";
 import { useFormatter, useTranslations } from "use-intl";
-import { Page } from "../page.tsx";
-import { useHousehold } from "../parts/household.ts";
+import type { Placed } from "../api.ts";
+import { Heading, Page } from "../page.tsx";
+import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
+import { usePrivate } from "../parts/private.ts";
+import { useToThing } from "../parts/to-thing.tsx";
+import type { HomeDate, Together } from "../parts/together.ts";
 import { askedFor, isLate, useWords } from "../say.ts";
 
 export function Things() {
   const t = useTranslations("things");
   const add = useTranslations("overview")("addMore");
-  const { session } = useRouteContext({ from: "/inside" });
   const data = useLoaderData({ from: "/inside/things" });
   const things = data?.all.filter(({ archivedAt }) => archivedAt === null) ?? [];
+  const archived = data?.all.filter(({ archivedAt }) => archivedAt !== null) ?? [];
   return (
     <Page title={t("title")}>
       {data && things.length > 0 ? (
-        <List homeId={session.home!.id} {...data} all={things} />
+        <List {...data} all={things} />
       ) : (
         <p className="mt-4 text-ink-quiet">{t("none")}</p>
       )}
@@ -25,20 +29,49 @@ export function Things() {
           {add}
         </ButtonLink>
       </div>
+      {archived.length > 0 && <Archive things={archived} />}
     </Page>
   );
 }
 
-type Data = { homeId: string; all: Thing[]; overview: Overview; dates: DueDate[]; members: Member[] };
+/** What nobody is reminded of any more. The payments, proofs and notes are still there to look at. */
+function Archive({ things }: { things: Placed<Thing>[] }) {
+  const t = useTranslations("things");
+  const { labelOf } = usePrivate();
+  const linkTo = useToThing();
+  return (
+    <section className="mt-8 grid gap-3">
+      <Heading>{t("archive")}</Heading>
+      <ul className="grid list-none gap-2">
+        {things
+          .toSorted((a, b) => a.name.localeCompare(b.name))
+          .map((thing) => (
+            <BillRow
+              key={thing.id}
+              item={itemOf(thing)}
+              name={thing.name}
+              detail={t("archived")}
+              onlyMe={labelOf(thing.homeId)}
+              link={linkTo(thing.homeId, thing.id)}
+            />
+          ))}
+      </ul>
+    </section>
+  );
+}
 
-function List({ homeId, all, overview, dates, members }: Data) {
+type Data = { all: Placed<Thing>[]; overview: Together; dates: HomeDate[]; members: Member[] };
+
+function List({ all, overview, dates, members }: Data) {
   const t = useTranslations("things");
   const words = useWords();
-  const { today, late, needsDate, soon } = overview;
-  const pay = usePay({ homeId, today, household: useHousehold(members) });
+  const { today, days, late, needsDate, soon } = overview;
+  const pay = usePay({ days, householdOf: useHouseholds(members) });
+  const { labelOf } = usePrivate();
+  const linkTo = useToThing();
 
   // The earliest date of each thing. What is far beyond the first dates has none here, which is rare.
-  const first = new Map<string, DueDate>();
+  const first = new Map<string, HomeDate>();
   for (const date of [...late, ...needsDate, ...dates])
     if (!first.has(date.thing.id)) first.set(date.thing.id, date);
   const dayOf = ({ id }: Thing) => first.get(id)?.day ?? "9999";
@@ -59,7 +92,8 @@ function List({ homeId, all, overview, dates, members }: Data) {
               detail={date ? words.when(date.day, today) : t("noDate")}
               state={date && isLate(date, today) ? "late" : undefined}
               {...(amount !== null && { amount: words.money(amount) })}
-              link={<Link to="/things/$thingId" params={{ thingId: thing.id }} />}
+              onlyMe={labelOf(thing.homeId)}
+              link={linkTo(thing.homeId, thing.id)}
               action={
                 date &&
                 isLate(date, today) && (

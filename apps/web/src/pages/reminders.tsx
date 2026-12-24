@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
+import { usePrivate } from "../parts/private.ts";
 import { homeZone, isLate, phoneZone, todayAt, todayIn, useWords } from "../say.ts";
 import { chooseHome } from "../session.ts";
 
@@ -14,12 +15,13 @@ export function Reminders() {
   const words = useWords();
   const { session } = useRouteContext({ from: "/inside" });
   const { items, notices } = useLoaderData({ from: "/inside/reminders" });
-  const today = todayIn(session.home);
+  const today = todayIn(session.places[0]);
   useEffect(() => {
     for (const { id, readAt } of [...items, ...notices])
       // Without an answer it stays new, and the next visit tries again.
       if (readAt === null) void api.readMessage(id).catch(() => undefined);
   }, [items, notices]);
+  const { isPrivate, labelOf } = usePrivate();
   const detailOf = (date: Message["dates"][number]) => {
     const how = date.status === "open" ? words.when(date.day, today) : t(date.status);
     const home = session.homes.length > 1 && session.homes.find(({ id }) => id === date.homeId);
@@ -49,12 +51,16 @@ export function Reminders() {
                   name={date.thing.name}
                   detail={detailOf(date)}
                   state={isLate(date, today) ? "late" : undefined}
+                  onlyMe={labelOf(date.homeId)}
                   link={
                     <Link
                       to="/things/$thingId"
                       params={{ thingId: date.thing.id }}
                       // The page of a bill shows only the chosen home.
-                      onClick={() => date.homeId !== session.home?.id && chooseHome(date.homeId)}
+                      search={isPrivate(date.homeId) ? { private: true } : {}}
+                      onClick={() =>
+                        !isPrivate(date.homeId) && date.homeId !== session.home?.id && chooseHome(date.homeId)
+                      }
                     />
                   }
                 />
