@@ -53,6 +53,7 @@ export const id = {
     too_big: "Angkanya terlalu besar.",
     not_an_option: "Pilih salah satu dari daftar.",
     date_in_past: "Tanggal ini sudah lewat.",
+    date_in_future: "Tanggal ini belum tiba.",
     odometer_required: "Isi angka odometer, karena servis ini dihitung dari kilometer.",
   } satisfies Record<FieldCode, string>,
 } as const;

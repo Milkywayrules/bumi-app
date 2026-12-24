@@ -52,6 +52,7 @@ export const en = {
     too_big: "This number is too big.",
     not_an_option: "Choose one from the list.",
     date_in_past: "This date is in the past.",
+    date_in_future: "This date has not come yet.",
     odometer_required: "Fill in the odometer, because this service counts kilometres.",
   },
 } satisfies Messages;
