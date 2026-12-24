@@ -1,5 +1,5 @@
-// Two rules of docs/plan/README.md that no linter knows:
-// which part may import which, and that the product name stands in one file only.
+// Three rules of docs/plan that no linter knows: which part may import which, that the
+// product name stands in one file only, and that no SQL is put together from text.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
@@ -55,10 +55,18 @@ export function problems(files, name) {
       }
     }
     if (!/\.(m|c)?[jt]sx?$|\.css$/.test(path)) continue;
-    // Also `import type`, `export … from`, `import("…")`, `import.meta.glob("…")`, and @import in CSS.
-    for (const [, from] of text.matchAll(
-      /(?:\bfrom|\bimport|\brequire|\bglob|@import|@source)\s*(?:<[^>]*>)?\s*(?:url\(|\()?\s*\[?\s*(?:\/\*.*?\*\/)?\s*["'`]?([^"'`()\s;]+)["'`)]/g,
+    for (const { index } of text.matchAll(
+      /\.(?:query|execute)(?:<[^()]{0,200}>)?\(\s*(?:`[^`]*\$\{|(["'`])(?:(?!\1).)*\1\s*\+)|\bsql\.raw\(/g,
     )) {
+      if (/(^|\/)tests?\//.test(path)) break; // a test makes and drops its own databases
+      const line = text.slice(0, index).split("\n").length;
+      found.push(`${path}:${line} puts SQL together from text. Use parameters`);
+    }
+    // Also `import type`, `export … from`, `import("…")`, `import.meta.glob("…")`, and @import in CSS.
+    for (const [, , quoted, bare] of text.matchAll(
+      /(?:\bfrom|\bimport|\brequire|\bglob|@import|@source)\s*(?:<[^<>]{0,200}>\s*)?(?:(?:url\(|\()\s*)?(?:\[\s*)?(?:\/\*.{0,200}?\*\/\s*)?(?:(["'`])(.+?)\1|([^"'`()\s;]{1,300})\))/g,
+    )) {
+      const from = quoted ?? bare;
       const target = from.startsWith(".")
         ? partOf(normalize(join(dirname(path), from)).replaceAll("\\", "/"))
         : byPackage.get(from.split("/").slice(0, 2).join("/"));

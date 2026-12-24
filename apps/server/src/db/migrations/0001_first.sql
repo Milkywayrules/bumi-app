@@ -1,15 +1,7 @@
--- Reference schema for PostgreSQL 18. The first migration starts from this file, and
--- then this file is deleted. data-model.md explains it, schema.test.sql checks it.
+-- The first tables, for PostgreSQL 18. docs/plan/data-model.md explains them and
+-- test/walls.sql checks them. A migration that is merged never changes: write a new file.
 -- Names stay neutral, because the name of the product may change.
-
--- Roles ---------------------------------------------------------------------------
--- The worker creates the logins with real passwords. Each one has its own pool.
-create role app_definer nologin bypassrls;  -- owns the few functions that look past a wall
-create role app_web     login;              -- a signed-in person
-create role app_ai      login;              -- the same API, called through the CLI or MCP
-create role app_auth    login;              -- sign-in library only
-create role app_worker  login;              -- reminders and erasing
-create role app_backup  login bypassrls;    -- read only
+-- The logins (app_web, app_ai and so on) are made in roles.ts before this runs.
 
 create schema app;
 create schema auth;  -- tables of the sign-in library, only for app_auth

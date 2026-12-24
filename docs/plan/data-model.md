@@ -1,6 +1,6 @@
 # Data model
 
-[schema.sql](schema.sql) is the source. It loads on PostgreSQL 18 and passes the checks in [schema.test.sql](schema.test.sql). This page explains the ideas behind it.
+[The migrations](../../apps/server/src/db/migrations) are the source, and CI runs [their checks](../../apps/server/test/walls.sql) on PostgreSQL 18. This page explains the ideas behind them. A migration that is merged never changes, so a correction is a new file.
 
 ```mermaid
 erDiagram

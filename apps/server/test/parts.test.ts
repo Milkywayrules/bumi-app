@@ -1,0 +1,108 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { Client } from "pg";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { openPool } from "../src/db/pool.ts";
+import { messagesLeft } from "../src/reminders.ts";
+import { repeat } from "../src/repeat.ts";
+import { newDatabase } from "./database.ts";
+
+// Plays the alarm service and the web page.
+const signs: string[] = [];
+let outside: Server;
+let outsideUrl: string;
+beforeAll(async () => {
+  outside = createServer((request, answer) => {
+    if (request.method === "POST") signs.push(request.url!);
+    answer.end("ok");
+  }).listen(0, "127.0.0.1");
+  await once(outside, "listening");
+  outsideUrl = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`;
+});
+afterAll(() => outside.close());
+
+const run = (part: string, env: Record<string, string>) => {
+  const child = spawn(process.execPath, [`src/${part}.ts`], {
+    cwd: new URL("..", import.meta.url),
+    env: { PATH: process.env["PATH"], ...env },
+  });
+  let output = "";
+  child.stdout.on("data", (text) => (output += text));
+  child.stderr.on("data", (text) => (output += text));
+  return { child, output: () => output };
+};
+const until = (what: () => boolean) => expect.poll(what, { timeout: 10_000 }).toBe(true);
+const stopped = async (child: ChildProcess) => {
+  child.kill("SIGTERM");
+  return (await once(child, "exit"))[0] as number;
+};
+
+test("worker and server start on an empty database, give signs of life and stop cleanly", async () => {
+  const { adminUrl, urls } = await newDatabase("empty");
+  const everyPart = {
+    APP_ENV: "local",
+    PUBLIC_URL: outsideUrl,
+    HEALTHCHECKS_URL: outsideUrl,
+    HEALTHCHECKS_PING_KEY: "key",
+  };
+  const worker = run("worker", {
+    ...everyPart,
+    DATABASE_ADMIN_URL: adminUrl,
+    DATABASE_WEB_URL: urls.app_web,
+    DATABASE_AI_URL: urls.app_ai,
+    DATABASE_AUTH_URL: urls.app_auth,
+    DATABASE_WORKER_URL: urls.app_worker,
+    DATABASE_BACKUP_URL: urls.app_backup,
+  });
+  await until(() => signs.includes("/key/reminders?create=1"));
+
+  const port = String(20_000 + Math.floor(Math.random() * 20_000));
+  const server = run("api", { ...everyPart, PORT: port, DATABASE_WEB_URL: urls.app_web });
+  await until(() => signs.includes("/key/site?create=1"));
+  expect((await fetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
+
+  expect(await stopped(server.child)).toBe(0);
+  expect(await stopped(worker.child)).toBe(0);
+  const password = new URL(urls.app_web).password;
+  expect(worker.output() + server.output()).not.toContain(password);
+});
+
+test("a part without its settings ends at once and says which are missing", async () => {
+  const { child, output } = run("worker", { APP_ENV: "staging" });
+  expect((await once(child, "exit"))[0]).toBe(1);
+  expect(output()).toContain("missing or wrong: DATABASE_ADMIN_URL");
+});
+
+test("a message that is stuck holds back the sign of life", async () => {
+  const { adminUrl, urls } = await newDatabase();
+  const db = new Client({ connectionString: adminUrl });
+  const pool = openPool(urls.app_worker, "test");
+  await db.connect();
+  expect(await messagesLeft(pool)).toBe(true);
+  await db.query(`
+    insert into app.person (id, name) values ('00000000-0000-0000-0000-000000000001', 'Sari');
+    insert into app.delivery (person_id, channel_id, kind, slot, send_at)
+      select person_id, id, 'day', '2027-01-20', now() - interval '16 minutes' from app.channel;
+  `);
+  expect(await messagesLeft(pool)).toBe(false);
+  await db.end();
+  await pool.end();
+});
+
+test("repeated work survives a mistake, never overlaps and stops after the current time", async () => {
+  let running = 0;
+  let times = 0;
+  const stop = repeat("test", 1, async () => {
+    expect(++running).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    running--;
+    if (++times === 2) throw new Error("oops");
+  });
+  await until(() => times >= 4);
+  await stop();
+  const after = times;
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect({ times, running }).toEqual({ times: after, running: 0 });
+});
