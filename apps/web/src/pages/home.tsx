@@ -5,26 +5,59 @@ import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
 import { ChooseBill } from "../parts/choose-bill.tsx";
 import { usePay } from "../parts/pay.tsx";
+import { Waiting } from "../parts/waiting.tsx";
 import { askedFor, isLate, soonDays, useWords } from "../say.ts";
 import { Start } from "./start.tsx";
 
 export function Home() {
+  const waitingTitle = useTranslations("join")("waiting");
   const { session } = useRouteContext({ from: "__root__" });
   const data = useLoaderData({ from: "/" });
   if (!session) return <Start />;
-  if (!session.home || !data) return <FirstBill isFirst />;
+  if (!data?.overview || !session.home) {
+    const { waiting, me } = session;
+    if (waiting.length > 0)
+      return (
+        <Page title={waitingTitle}>
+          <div className="mt-4 max-w-lg">
+            <Waiting personId={me.id} homes={waiting} />
+          </div>
+          <p className="mt-6">
+            <ToReminders unread={data?.unread ?? 0} />
+          </p>
+        </Page>
+      );
+    return <FirstBill isFirst unread={data?.unread ?? 0} />;
+  }
   const { late, needsDate, soon, next } = data.overview;
-  if (!next && late.length + needsDate.length + soon.length === 0) return <FirstBill isFirst={false} />;
+  if (!next && late.length + needsDate.length + soon.length === 0)
+    return <FirstBill isFirst={false} unread={data.unread} />;
   return <Attention homeId={session.home.id} overview={data.overview} unread={data.unread} />;
 }
 
-function FirstBill({ isFirst }: { isFirst: boolean }) {
+function FirstBill({ isFirst, unread }: { isFirst: boolean; unread: number }) {
   const t = useTranslations("overview");
   return (
     <Page title={t(isFirst ? "first" : "empty")}>
       <p className="mt-3 text-lg text-ink-quiet">{t(isFirst ? "firstText" : "emptyText")}</p>
       <ChooseBill />
+      {/* Somebody who was removed from their only home finds the reason here. */}
+      {unread > 0 && (
+        <p className="mt-6">
+          <ToReminders unread={unread} />
+        </p>
+      )}
     </Page>
+  );
+}
+
+function ToReminders({ unread }: { unread: number }) {
+  const t = useTranslations("overview");
+  return (
+    <Link to="/reminders" className="inline-flex min-h-12 items-center gap-2 font-bold underline">
+      <Icon name="bell" />
+      {t("reminders", { count: unread })}
+    </Link>
   );
 }
 
@@ -76,10 +109,7 @@ function Attention({ homeId, overview, unread }: { homeId: string; overview: Ove
         }
       />
       <p className="-my-3">
-        <Link to="/reminders" className="inline-flex min-h-12 items-center gap-2 font-bold underline">
-          <Icon name="bell" />
-          {t("reminders", { count: unread })}
-        </Link>
+        <ToReminders unread={unread} />
       </p>
       {coming.length > 0 && (
         <section className="grid gap-3">

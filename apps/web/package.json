@@ -15,6 +15,7 @@
     "@tanstack/react-router": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "uqr": "catalog:",
     "use-intl": "catalog:"
   },
   "devDependencies": {

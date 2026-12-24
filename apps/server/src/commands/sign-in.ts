@@ -6,6 +6,7 @@ import {
   id,
   listOf,
   type Locale,
+  proveAgain,
   signIn,
   timeZone as knownZone,
 } from "@app/contract";
@@ -46,6 +47,9 @@ export type SignInNeeds = {
   ipHeader: string;
 };
 
+/** Refuses a session that did not show a code in the last ten minutes. */
+export type MustBeFresh = (person: Person) => Promise<void>;
+
 /** Finds the person by the cookie of their session, and gives the cookie a new end once a day. */
 export const personOf =
   (library: Library): WhoAsks =>
@@ -70,24 +74,57 @@ function sendCookies(c: Context<Env>, headers: Headers) {
 export function signInCommands(
   { forAnyone, forPerson }: ReturnType<typeof commands>,
   { auth, web, library, seal, sendMail, mailPerDay, inBackground, mayJoin, secure, ipHeader }: SignInNeeds,
-) {
+): MustBeFresh {
   const whoAsks = personOf(library);
   const cookie = secure ? "__Host-asked-code" : "asked-code";
   const attributes = { httpOnly: true, secure, sameSite: "Strict", path: "/" } as const;
   const endSession = (person: Person, sessionId: string) =>
     auth.query("delete from auth.session where id = $1 and user_id = $2", [sessionId, person.id]);
 
+  async function giveCode(c: Context<Env>, email: string, locale: Locale) {
+    await limitCodes(auth, seal, email, networkOf(c.req.header(ipHeader)));
+    const before = getCookie(c, cookie);
+    if (before) await forgetCode(auth, seal, before);
+    const browser = newBrowser();
+    const code = await newCode(auth, seal, email, browser);
+    setCookie(c, cookie, browser, { ...attributes, maxAge: 10 * 60 });
+    // Nobody waits for it, because a longer wait would show that we know the address.
+    inBackground("send a code", sendCode(email, code, locale));
+  }
+
   forAnyone(
     { method: "post", path: "/api/v1/sign-in/code", name: "askCode", body: askCode, refuses: ["too_many"] },
-    async ({ body: { email, locale }, c }) => {
-      await limitCodes(auth, seal, email, networkOf(c.req.header(ipHeader)));
-      const before = getCookie(c, cookie);
-      if (before) await forgetCode(auth, seal, before);
-      const browser = newBrowser();
-      const code = await newCode(auth, seal, email, browser);
-      setCookie(c, cookie, browser, { ...attributes, maxAge: 10 * 60 });
-      // Nobody waits for it, because a longer wait would show that we know the address.
-      inBackground("send a code", sendCode(email, code, locale));
+    ({ body: { email, locale }, c }) => giveCode(c, email, locale),
+  );
+
+  // Before a step that cannot be taken back. It goes to the address of the account and to no other.
+  forPerson({ method: "post", path: "/api/v1/me/code", name: "askCodeAgain" }, async (person, { c }) => {
+    const [mine] = await asPerson(web, person.id, (db) =>
+      db
+        .select({ locale: personSettings.locale })
+        .from(personSettings)
+        .where(eq(personSettings.personId, person.id)),
+    );
+    await giveCode(c, person.email, mine!.locale);
+  });
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/me/prove",
+      name: "proveAgain",
+      body: proveAgain,
+      refuses: ["wrong_code", "gone"],
+    },
+    async (person, { body: { code }, c }) => {
+      const browser = getCookie(c, cookie);
+      if (!browser) throw new Refusal("gone");
+      // A code for another address proves nothing about this person.
+      if ((await useCode(auth, seal, browser, code)) !== person.email) throw new Refusal("wrong_code");
+      await auth.query(
+        "update auth.session set fresh_until = now() + interval '10 minutes' where id = $1 and user_id = $2",
+        [person.sessionId, person.id],
+      );
+      deleteCookie(c, cookie, attributes);
     },
   );
 
@@ -196,4 +233,14 @@ export function signInCommands(
   forPerson({ method: "post", path: "/api/v1/devices/all-off", name: "signOutAll" }, async (person) => {
     await auth.query("delete from auth.session where user_id = $1", [person.id]);
   });
+
+  // Somebody who signed in just now has shown a code too.
+  return async (person) => {
+    const { rowCount } = await auth.query(
+      `select from auth.session where id = $1 and user_id = $2
+         and greatest(fresh_until, created_at + interval '10 minutes') > now()`,
+      [person.sessionId, person.id],
+    );
+    if (rowCount === 0) throw new Refusal("fresh_code_needed");
+  };
 }

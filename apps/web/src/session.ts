@@ -1,4 +1,4 @@
-import type { Home, Me } from "@app/contract";
+import type { Home, HomesOfPerson, Me } from "@app/contract";
 import { api, ApiError } from "./api.ts";
 import { homeZone, phoneZone } from "./say.ts";
 
@@ -7,7 +7,32 @@ export type Session = {
   me: Me;
   /** Null before the first bill. The private space is not shown yet, so it does not count. */
   home: Home | null;
+  /** All homes that they can switch between. */
+  homes: Home[];
+  /** Where an owner still has to let them in. */
+  waiting: HomesOfPerson["waiting"];
 };
+
+const place = "home";
+let chosen: string | null = null; // for a browser that forbids storage
+/** The home that somebody chose on this phone. For the next person it is just an id that they do not have. */
+function chosenHome(): string | null {
+  try {
+    return localStorage.getItem(place);
+  } catch {
+    return chosen; // Then the choice lasts until the page closes.
+  }
+}
+/** The pages show another home from now on. The router then asks again. */
+export function chooseHome(id: string) {
+  chosen = id;
+  try {
+    localStorage.setItem(place, id);
+  } catch {
+    // See above.
+  }
+  forgetSession();
+}
 
 let known: Promise<Session | null> | undefined;
 
@@ -21,8 +46,11 @@ async function atPhone(me: Me): Promise<Me> {
 
 async function load(): Promise<Session | null> {
   try {
-    const [me, homes] = await Promise.all([api.me(), api.homes()]);
-    return { me: await atPhone(me), home: homes.items.find(({ personal }) => !personal) ?? null };
+    const [me, { items, waiting }] = await Promise.all([api.me(), api.homes()]);
+    const homes = items.filter(({ personal }) => !personal);
+    const wanted = chosenHome();
+    const home = homes.find(({ id }) => id === wanted) ?? homes[0] ?? null;
+    return { me: await atPhone(me), home, homes, waiting };
   } catch (error) {
     if (error instanceof ApiError && error.code === "sign_in_needed") return null;
     throw error;
@@ -41,12 +69,14 @@ export function session(): Promise<Session | null> {
 /** After a change of the person or the home. The router then asks again. */
 export const forgetSession = () => void (known = undefined);
 
-/** Two answers in a row can both say "no home yet", so it looks once more before it makes one. */
+/**
+ * Two answers in a row can both say "no home yet", so it looks once more before it makes one. A home of others
+ * that opened its door meanwhile is not the place for what this person is typing.
+ */
 export async function homeOfPerson(name: string): Promise<Home> {
   const { items } = await api.homes();
-  const there = items.find(({ personal }) => !personal);
-  if (there) return there;
-  return api.addHome({ name, timeZone: homeZone() });
+  const mine = items.find(({ personal, role }) => !personal && role === "owner");
+  return mine ?? api.addHome({ name, timeZone: homeZone() });
 }
 
 /** Fetches it again. When that fails, or something newer is known by then, everything stays as it is. */

@@ -554,7 +554,7 @@ test("only somebody who lives here now can be in charge, and somebody who left c
   const { home, bill, ok, send } = await newHome();
   const { schedule, thing } = await bill(monthly);
   const here = await join(home.id);
-  const gone = await join(home.id, "approved_at = now(), left_at = now()");
+  const gone = await join(home.id, "approved_at = now(), left_at = now(), was_home_until = now()");
   const waiting = await join(home.id, "muted = false");
   const path = `/schedules/${schedule.id}`;
   expect((await ok("PATCH", path, { version: 1, assigneeId: here.id })).assigneeId).toBe(here.id);
@@ -659,7 +659,7 @@ test("a home has a name that only its owner changes, and a closing home can only
 });
 
 test("for a stranger, somebody who left and somebody who waits, the home does not exist", async () => {
-  const { home, bill, dates, ok } = await newHome();
+  const { sari, home, bill, dates, ok } = await newHome();
   const { thing, schedule } = await bill(monthly);
   const [{ id: dateId }] = await dates();
   const entry = await ok("POST", "/entries", {
@@ -671,10 +671,15 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
   const about = { of, name: "x.pdf", mediaType: "application/pdf", bytes: 5 };
   const file = await ok("POST", "/files", about);
   const other = await newHome();
-  const others = [other.sari, (await join(home.id, "approved_at = now(), left_at = now()")).browser];
+  const others = [
+    other.sari,
+    (await join(home.id, "approved_at = now(), left_at = now(), was_home_until = now()")).browser,
+  ];
   others.push((await join(home.id, "muted = false")).browser);
   const rule = monthly;
   const change = { version: 1 };
+  const member = `/members/${await idOf(sari)}`;
+  const invitation = await ok("POST", "/invitations");
   const requests: Record<string, unknown> = {
     "GET /things": undefined,
     "POST /things": { clientId: uuid(), kind: "other", name: "x" },
@@ -696,6 +701,12 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     [`GET /files/${file.id}/content`]: undefined,
     "GET /overview": undefined,
     "GET /members": undefined,
+    [`PATCH ${member}`]: { role: "member" },
+    [`POST ${member}/approve`]: undefined,
+    [`POST ${member}/leave`]: undefined,
+    "GET /invitations": undefined,
+    "POST /invitations": undefined,
+    [`POST /invitations/${invitation.id}/revoke`]: undefined,
     "PATCH ": { ...change, name: "x" },
   };
   for (const [kind, id] of Object.entries({ things: thing.id, schedules: schedule.id, entries: entry.id }))

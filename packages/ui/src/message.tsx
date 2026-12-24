@@ -16,7 +16,7 @@ type Props = {
 
 /**
  * Wraps the whole app once, and holds the place where `useMessage` shows its line.
- * Give it a `key` made of the person and the household. Otherwise the next person on this phone
+ * Give it a `key` made of the person. Otherwise the next person on this phone
  * still sees the last line, and can undo it.
  */
 export function Messages({ labels, children }: Props) {

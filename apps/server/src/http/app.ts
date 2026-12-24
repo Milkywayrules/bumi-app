@@ -10,6 +10,7 @@ import { filesCommands, isUpload } from "../commands/files.ts";
 import { homesCommands } from "../commands/homes.ts";
 import { meCommands } from "../commands/me.ts";
 import { messagesCommands, stopEmailsPath } from "../commands/messages.ts";
+import { peopleCommands } from "../commands/people.ts";
 import { schedulesCommands } from "../commands/schedules.ts";
 import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.ts";
 import { thingsCommands } from "../commands/things.ts";
@@ -84,13 +85,14 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   });
 
   const ours = commands(app, personOf(library));
-  signInCommands(ours, needs);
+  const mustBeFresh = signInCommands(ours, needs);
   const now = needs.now ?? (() => new Date());
   meCommands(ours, web, now);
   messagesCommands(ours, web);
   const homes = homeCommands(ours, web, needs.seal, now);
   const { atHome } = homes;
   homesCommands(ours, atHome, web);
+  peopleCommands(ours, homes, web, mustBeFresh);
   thingsCommands(atHome);
   schedulesCommands(atHome);
   datesCommands(atHome);

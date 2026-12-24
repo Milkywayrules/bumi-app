@@ -8,7 +8,7 @@ import { Heading, Page } from "../page.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { type BillName, templateOf } from "../parts/choose-bill.tsx";
 import { todayIn, useWords } from "../say.ts";
-import { forgetSession, homeOfPerson } from "../session.ts";
+import { chooseHome, homeOfPerson } from "../session.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
 const often = ["month", "year", "once"] as const;
@@ -31,6 +31,8 @@ function Form({ what }: { what: BillName }) {
   const router = useRouter();
   const navigate = useNavigate();
   const { session } = useRouteContext({ from: "/inside" });
+  // Another home can open its door while somebody types, and this bill is not for the people there.
+  const [startedAt] = useState(session.home);
   const { on } = useSearch({ from: "/inside/add/$what" });
   const today = todayIn(session.home);
   const template = templateOf(what, today);
@@ -61,7 +63,7 @@ function Form({ what }: { what: BillName }) {
     ];
     const everyUnit: EveryUnit = every === "year" ? "year" : "month";
     void run(async () => {
-      const home = session.home ?? (await homeOfPerson(t("homeName")));
+      const home = startedAt ?? (await homeOfPerson(t("homeName")));
       const { name: saved, schedules } = await api.addThing(home.id, {
         clientId: ids.thing,
         kind,
@@ -81,7 +83,7 @@ function Form({ what }: { what: BillName }) {
           },
         ],
       });
-      forgetSession();
+      chooseHome(home.id); // so that they see what they just added
       await navigate({ to: "/" });
       await router.invalidate();
       // After a lost answer this can be what was typed the first time, so the answer counts.

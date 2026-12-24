@@ -49,6 +49,25 @@ export function useWork({ onOld }: { onOld?: () => void } = {}) {
   return { busy, problem, run };
 }
 
+/** Saves something and shows it everywhere at once. */
+export function useSave(how: { onOld?: () => void } = {}) {
+  const router = useRouter();
+  const say = useMessage();
+  const saved = useTranslations("settings")("saved");
+  const work = useWork(how);
+  const show = async (text = saved) => {
+    forgetSession();
+    await router.invalidate({ sync: true });
+    say({ text });
+  };
+  const save = (change: () => Promise<unknown>, text?: string) =>
+    work.run(async () => {
+      await change();
+      await show(text);
+    });
+  return { ...work, save, show };
+}
+
 /** What went wrong, as a sentence. */
 export function useErrorText() {
   const t = useTranslations();
@@ -56,15 +75,15 @@ export function useErrorText() {
     code === "offline" ? t("app.offline") : t(`errors.${code}`, { most: limits.proofs });
 }
 
-/** What went wrong with the whole form. It is read out as soon as it appears. */
-export function Trouble({ problem }: { problem: ApiError | null }) {
+/** What went wrong with the whole form, read out as soon as it appears. `full` says what helps in this place. */
+export function Trouble({ problem, full }: { problem: ApiError | null; full?: string }) {
   const say = useErrorText();
   return (
     <p role="alert" className="flex items-start gap-1.5 font-semibold text-late empty:hidden">
       {problem && (
         <>
           <Icon name="alert" className="mt-0.5 size-[1.1em]" />
-          {say(problem)}
+          {full && problem.code === "full" ? full : say(problem)}
         </>
       )}
     </p>

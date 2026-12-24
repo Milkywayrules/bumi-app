@@ -14,7 +14,10 @@ const submit = (work: () => Promise<void>) => (event: FormEvent) => {
   void work();
 };
 
-export function SignIn() {
+export const SignInPage = () => <SignIn />;
+
+/** Stands on its own page, or on the page of an invitation, which then has another title and text. */
+export function SignIn({ title, text }: { title?: string; text?: string }) {
   const t = useTranslations("signIn");
   const notYet = useTranslations("start")("notYet");
   const { locale } = useLanguage();
@@ -44,7 +47,8 @@ export function SignIn() {
 
   if (!asked)
     return (
-      <Page title={t("title")}>
+      <Page title={title ?? t("title")}>
+        {text && <p className="mt-4 text-lg">{text}</p>}
         <p className="mt-4">{t("text")}</p>
         <form noValidate onSubmit={submit(ask)} className="mt-6 grid max-w-md gap-5">
           <TextField

@@ -1,26 +1,34 @@
-import { BillRow, itemOf } from "@app/ui";
+import type { Message, Notice } from "@app/contract";
+import { BillRow, ButtonLink, itemOf } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
-import { isLate, todayIn, useWords } from "../say.ts";
+import { homeZone, isLate, phoneZone, todayAt, todayIn, useWords } from "../say.ts";
+import { chooseHome } from "../session.ts";
 
 /** The message of each day. To see it here is to have read it. */
 export function Reminders() {
   const t = useTranslations("reminders");
   const words = useWords();
   const { session } = useRouteContext({ from: "/inside" });
-  const { items } = useLoaderData({ from: "/inside/reminders" });
+  const { items, notices } = useLoaderData({ from: "/inside/reminders" });
   const today = todayIn(session.home);
   useEffect(() => {
-    for (const { id, readAt } of items)
+    for (const { id, readAt } of [...items, ...notices])
       // Without an answer it stays new, and the next visit tries again.
       if (readAt === null) void api.readMessage(id).catch(() => undefined);
-  }, [items]);
+  }, [items, notices]);
+  const detailOf = (date: Message["dates"][number]) => {
+    const how = date.status === "open" ? words.when(date.day, today) : t(date.status);
+    const home = session.homes.length > 1 && session.homes.find(({ id }) => id === date.homeId);
+    return home ? t("atHome", { home: home.name, how }) : how;
+  };
   return (
     <Page title={t("title")}>
       <p className="mt-3 text-ink-quiet">{t(items.length > 0 ? "text" : "none")}</p>
+      {notices.length > 0 && <News notices={notices} />}
       <div className="mt-6 grid max-w-2xl gap-8">
         {items.map(({ id, day, readAt, dates }) => (
           <section key={id} className="grid gap-3">
@@ -39,9 +47,16 @@ export function Reminders() {
                   key={date.id}
                   item={itemOf(date.thing)}
                   name={date.thing.name}
-                  detail={date.status === "open" ? words.when(date.day, today) : t(date.status)}
+                  detail={detailOf(date)}
                   state={isLate(date, today) ? "late" : undefined}
-                  link={<Link to="/things/$thingId" params={{ thingId: date.thing.id }} />}
+                  link={
+                    <Link
+                      to="/things/$thingId"
+                      params={{ thingId: date.thing.id }}
+                      // The page of a bill shows only the chosen home.
+                      onClick={() => date.homeId !== session.home?.id && chooseHome(date.homeId)}
+                    />
+                  }
                 />
               ))}
             </ul>
@@ -49,5 +64,43 @@ export function Reminders() {
         ))}
       </div>
     </Page>
+  );
+}
+
+/** News about the people at home. It has no day of its own, because it does not wait for the morning. */
+function News({ notices }: { notices: Notice[] }) {
+  const t = useTranslations("reminders");
+  const words = useWords();
+  return (
+    <section className="mt-6 grid max-w-2xl gap-3">
+      <Heading>{t("news")}</Heading>
+      <ul className="grid list-none gap-2">
+        {notices.map(({ id, code, at, readAt, home, person }) => (
+          <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-raised p-3.5">
+            <span className="grid flex-[1_1_12rem]">
+              <span className={readAt === null ? "font-bold" : ""}>
+                {t(`notices.${code}`, { person: person ?? t("somebody"), home: home?.name ?? t("thatHome") })}
+              </span>
+              <span className="text-ink-quiet">
+                {words.day(todayAt(phoneZone() ?? homeZone(), new Date(at)))}
+              </span>
+            </span>
+            {home && code !== "no_longer_in_home" && (
+              <ButtonLink
+                look="quiet"
+                link={
+                  <Link
+                    to={code === "welcome_home" ? "/" : "/settings/people"}
+                    onClick={() => chooseHome(home.id)}
+                  />
+                }
+              >
+                {t(code === "welcome_home" ? "openHome" : "who")}
+              </ButtonLink>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -15,6 +15,7 @@ const titles = {
     "/add/internet": "Kapan tagihan Internet jatuh tempo?",
     "/add/other?on=2027-01-28": "Tagihan apa, dan kapan?",
     "/settings": "Rumah dan pengaturan",
+    "/settings/people": "Penghuni rumah",
     "/settings/logo": "Logomu",
   },
   en: {
@@ -28,6 +29,7 @@ const titles = {
     "/add/internet": "When is Internet due?",
     "/add/other?on=2027-01-28": "Which bill, and when?",
     "/settings": "House and settings",
+    "/settings/people": "People at home",
     "/settings/logo": "Your logo",
   },
 } satisfies Record<Locale, Record<string, string>>;
