@@ -3,12 +3,13 @@ import { Button, Choice, Dialog, FileField, SwitchRow, TextField, useMessage } f
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
-import { api, ApiError } from "../api.ts";
+import { api, ApiError, lastChange } from "../api.ts";
 import { askedFor, useWords } from "../say.ts";
 import { shrink } from "../shrink.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 import { AmountField, useAmounts } from "./amount-field.tsx";
 import type { Household } from "./household.ts";
+import { useUndo } from "./undo.ts";
 
 const accept = "image/*,application/pdf";
 
@@ -59,6 +60,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
   const wrong = useFieldError(problem);
   const fields = useTranslations("fields");
   const thing = date.thing.name;
+  const undoOf = useUndo(homeId);
   const dayError = day === "" ? fields("required") : day > today ? fields("date_in_future") : undefined;
 
   const save = () =>
@@ -73,6 +75,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
         settledOn: day,
         payment: { amountIdr: read(amount), paidBy, partial },
       });
+      const change = lastChange();
       // The second try after a lost answer gives back what the first one noted, so the form does not decide.
       const isOpen = after.status === "open";
       const noted = entry && "amountIdr" in entry.content ? entry.content.amountIdr : null;
@@ -92,7 +95,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
       // The form closes when the page shows the payment. Before that, another form would start from old values.
       await router.invalidate({ sync: true });
       onOpenChange(false);
-      say({ text });
+      say({ text, ...undoOf([change]) });
     });
 
   return (

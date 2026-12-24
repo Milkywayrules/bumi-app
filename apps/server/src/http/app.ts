@@ -3,6 +3,8 @@ import { errorStatus, health, limits, type Problem } from "@app/contract";
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { binCommands } from "../commands/bin.ts";
+import { historyCommands } from "../commands/history.ts";
 import { homeCommands } from "../commands/at-home.ts";
 import { datesCommands } from "../commands/dates.ts";
 import { entriesCommands } from "../commands/entries.ts";
@@ -98,6 +100,8 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   datesCommands(atHome);
   entriesCommands(atHome);
   filesCommands(ours, homes, files);
+  historyCommands(atHome);
+  binCommands(atHome);
 
   app.notFound((c) => refuse(c, new Refusal("not_found")));
   app.onError((error, c) => {

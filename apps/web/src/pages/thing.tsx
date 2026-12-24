@@ -3,14 +3,16 @@ import {
   daysBetween,
   type DueDate,
   type Entry,
+  type File as Proof,
   type Schedule,
+  type Thing,
   type WholeThing,
 } from "@app/contract";
 import { Button, Choice, Dialog, Icon, ItemPicture, itemOf, Status, TextField, useMessage } from "@app/ui";
 import { useLoaderData, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { addressOfProof, api, ApiError } from "../api.ts";
+import { addressOfProof, api, lastChange } from "../api.ts";
 import { Heading, PageTitle } from "../page.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { Claim } from "../parts/claim.tsx";
@@ -18,8 +20,9 @@ import { type Household, useHousehold } from "../parts/household.ts";
 import { AddProof } from "../parts/pay-dialog.tsx";
 import { usePay } from "../parts/pay.tsx";
 import { ShiftDialog } from "../parts/shift-dialog.tsx";
+import { useUndo } from "../parts/undo.ts";
 import { askedFor, isLate, soonDays, useWords } from "../say.ts";
-import { outdated, Trouble, useErrorText, useFieldError, useWork } from "../work.tsx";
+import { Trouble, useFieldError, useSave, useWork } from "../work.tsx";
 
 export function ThingPage() {
   const t = useTranslations("thing");
@@ -219,7 +222,7 @@ function Line({ homeId, entry, household }: { homeId: string; entry: Entry; hous
   const close = useTranslations("app")("close");
   const words = useWords();
   const [adding, setAdding] = useState(false);
-  const [shown, setShown] = useState<string | null>(null);
+  const [shown, setShown] = useState<Proof | null>(null);
   const [open, setOpen] = useState(false);
   const { content, files } = entry;
   const amount = "amountIdr" in content ? content.amountIdr : undefined;
@@ -244,27 +247,20 @@ function Line({ homeId, entry, household }: { homeId: string; entry: Entry; hous
       </p>
       {content.note && <p className="wrap-anywhere">{content.note}</p>}
       <div className="flex flex-wrap gap-x-5">
-        {files.map(({ id, mediaType }) =>
-          mediaType === "application/pdf" ? (
-            <a key={id} href={addressOfProof(homeId, id)} className={link}>
-              <Icon name="clip" />
-              {t("proofPdf", { day })}
-            </a>
-          ) : (
-            <button
-              key={id}
-              type="button"
-              className={link}
-              onClick={() => {
-                setShown(id);
-                setOpen(true);
-              }}
-            >
-              <Icon name="clip" />
-              {t("proof", { day })}
-            </button>
-          ),
-        )}
+        {files.map((file) => (
+          <button
+            key={file.id}
+            type="button"
+            className={link}
+            onClick={() => {
+              setShown(file);
+              setOpen(true);
+            }}
+          >
+            <Icon name="clip" />
+            {t(file.mediaType === "application/pdf" ? "proofPdf" : "proof", { day })}
+          </button>
+        ))}
         {content.kind === "payment" && (
           <button type="button" className={link} onClick={() => setAdding(true)}>
             <Icon name="plus" />
@@ -280,15 +276,60 @@ function Line({ homeId, entry, household }: { homeId: string; entry: Entry; hous
         onOpenChange={setAdding}
       />
       <Dialog open={open} onOpenChange={setOpen} title={t("proofTitle", { day })} closeLabel={close}>
-        {shown && (
-          <img
-            src={addressOfProof(homeId, shown)}
-            alt={t("proofTitle", { day })}
-            className="min-h-40 w-full rounded-card bg-sunken"
-          />
-        )}
+        {shown && <ProofBody homeId={homeId} proof={shown} day={day} onGone={() => setOpen(false)} />}
       </Dialog>
     </li>
+  );
+}
+
+/** One proof, and the way to throw it away. A PDF never opens inside our page. */
+function ProofBody({
+  homeId,
+  proof,
+  day,
+  onGone,
+}: {
+  homeId: string;
+  proof: Proof;
+  day: string;
+  onGone: () => void;
+}) {
+  const t = useTranslations("thing");
+  const undoOf = useUndo(homeId);
+  const { busy, problem, run, show } = useSave({ onOld: onGone });
+  const address = addressOfProof(homeId, proof.id);
+  return (
+    <div className="grid gap-4">
+      {proof.mediaType === "application/pdf" ? (
+        <a href={address} className="inline-flex min-h-11 items-center gap-1.5 font-semibold underline">
+          <Icon name="clip" />
+          {t("download")}
+        </a>
+      ) : (
+        <img
+          src={address}
+          alt={t("proofTitle", { day })}
+          className="min-h-40 w-full rounded-card bg-sunken"
+        />
+      )}
+      <Trouble problem={problem} />
+      <div>
+        <Button
+          look="quiet"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              await api.deleteFile(homeId, proof.id);
+              const change = lastChange();
+              await show(t("proofDeleted"), undoOf([change], t("proofRestored")));
+              onGone();
+            })
+          }
+        >
+          {t("deleteProof")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -333,13 +374,19 @@ function Edit({
   const wrong = useFieldError(problem);
 
   // Up to three requests. When a later one fails, the next try starts there and not at the beginning.
-  const saved = useRef({ thing: whole, schedule });
+  const saved = useRef<{ thing: Thing; schedule: Schedule | undefined; changes: (string | null)[] }>({
+    thing: whole,
+    schedule,
+    changes: [],
+  });
+  const undoOf = useUndo(homeId);
   const save = () =>
     run(async () => {
       const done = saved.current;
       if (name.trim() !== done.thing.name) {
         const thing = await api.changeThing(homeId, whole.id, { version: done.thing.version, name });
         done.thing = { ...done.thing, ...thing };
+        done.changes.push(lastChange());
       }
       const expectedIdr = read(amount);
       const moved = canMove && due !== nextDay;
@@ -351,7 +398,7 @@ function Edit({
         expectedIdr !== done.schedule?.expectedIdr ||
         assigneeId !== done.schedule?.assigneeId ||
         backupId !== done.schedule?.backupId;
-      if (done.schedule && ("rule" in rule || isNew))
+      if (done.schedule && ("rule" in rule || isNew)) {
         done.schedule = await api.changeSchedule(homeId, done.schedule.id, {
           version: done.schedule.version,
           expectedIdr,
@@ -359,11 +406,16 @@ function Edit({
           backupId,
           ...rule,
         });
-      if (moved && movesAlone) await api.changeDate(homeId, next.id, { version: next.version, movedTo: due });
+        done.changes.push(lastChange());
+      }
+      if (moved && movesAlone) {
+        await api.changeDate(homeId, next.id, { version: next.version, movedTo: due });
+        done.changes.push(lastChange());
+      }
       // The form closes when the page shows the change. Before that, it would open again with old values.
       await router.invalidate({ sync: true });
       onOpenChange(false);
-      say({ text: t("changed") });
+      say({ text: t("changed"), ...undoOf(done.changes) });
     });
 
   return (
@@ -487,29 +539,16 @@ function Delete({ homeId, open, onOpenChange }: Asks) {
   const navigate = useNavigate();
   const { whole } = useLoaderData({ from: "/inside/things/$thingId" });
   const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
-  const errorText = useErrorText();
+  const undoOf = useUndo(homeId);
   const { id, name: thing, version } = whole;
 
-  const undo = { label: app("undo"), onClick: () => void bringBack() };
-  // This page is gone by then, so what goes wrong stands in the message, with the button again.
-  const bringBack = async () => {
-    try {
-      await api.restoreThing(homeId, id, version + 1);
-      await router.invalidate();
-      say({ text: t("restored", { thing }) });
-    } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      const isOld = outdated.includes(error.code);
-      if (isOld) await router.invalidate();
-      say({ text: errorText(error), ...(!isOld && { undo }) });
-    }
-  };
   const remove = () =>
     run(async () => {
       await api.deleteThing(homeId, id, version);
+      const change = lastChange();
       await navigate({ to: "/things" });
       await router.invalidate();
-      say({ text: t("deleted", { thing }), undo });
+      say({ text: t("deleted", { thing }), ...undoOf([change], t("restored", { thing })) });
     });
 
   return (

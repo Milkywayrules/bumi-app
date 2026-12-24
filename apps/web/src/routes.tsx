@@ -219,6 +219,27 @@ const people = createRoute({
   },
   component: lazyRouteComponent(() => import("./pages/people.tsx"), "People"),
 });
+const history = createRoute({
+  getParentRoute: () => inside,
+  path: "/settings/history",
+  loader: async ({ context: { session: known } }) => {
+    if (!known.home) throw redirect({ to: "/settings", replace: true });
+    const { id } = known.home;
+    const [first, members] = await whileAtHome(known, () => Promise.all([api.history(id), api.members(id)]));
+    return { first, members: members.items };
+  },
+  component: lazyRouteComponent(() => import("./pages/history.tsx"), "History"),
+});
+const bin = createRoute({
+  getParentRoute: () => inside,
+  path: "/settings/bin",
+  loader: async ({ context: { session: known } }) => {
+    if (!known.home) throw redirect({ to: "/settings", replace: true });
+    const { id } = known.home;
+    return (await whileAtHome(known, () => api.bin(id))).items;
+  },
+  component: lazyRouteComponent(() => import("./pages/bin.tsx"), "Bin"),
+});
 const logo = createRoute({
   getParentRoute: () => inside,
   path: "/settings/logo",
@@ -240,5 +261,5 @@ export const routeTree = root.addChildren([
   signIn,
   join,
   stopEmail,
-  inside.addChildren([add, addOne, calendar, things, thing, reminders, settings, people, logo]),
+  inside.addChildren([add, addOne, calendar, things, thing, reminders, settings, people, history, bin, logo]),
 ]);

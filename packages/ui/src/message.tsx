@@ -64,7 +64,7 @@ function Lines({ labels }: Pick<Props, "labels">) {
 
 /**
  * Shows one line after an action, such as "Air ditandai lunas". A new line replaces the last one.
- * With `undo` it stays until it is used, closed or replaced, because nobody should have to hurry.
+ * With `undo` it stays longer. Nobody has to hurry, because the history of the home can take back the same.
  */
 export function useMessage() {
   const { add, close } = Toast.useToastManager();
@@ -74,7 +74,7 @@ export function useMessage() {
     close(); // all of them, so that the same line twice is also read twice
     const id = add({
       description: text,
-      timeout: undo ? 0 : 6000,
+      timeout: undo ? 20_000 : 6000,
       onClose: () => {
         isUsed = true; // it can still be pressed while it fades
         if (!document.activeElement?.closest("[data-message]")) return;

@@ -60,7 +60,7 @@ export function schedulesCommands(atHome: HomeCommands) {
       refuses: ["stale"],
     },
     async (at, { params: { scheduleId }, body: { version, nextDate, rule: wanted, ...values } }) => {
-      const { db, today } = at;
+      const { db } = at;
       const row = sameVersion(await lockSchedule(at, scheduleId), version);
       // After the version, because somebody who left took their name off the schedule.
       await mustLiveHere(at, { assigneeId: values.assigneeId, backupId: values.backupId });
@@ -79,37 +79,7 @@ export function schedulesCommands(atHome: HomeCommands) {
       }
       const changes = changesOf(row, values);
       if (newRule) {
-        const { rule, replace, move } = changeRule(
-          row,
-          newRule,
-          await datesOf(db, row),
-          today,
-          // The page shows no date that is replaced, so its money would be out of sight.
-          isPaidInPart,
-        );
-        await db
-          .update(schedules)
-          .set({ ...columnsOf(rule), ...changes })
-          .where(eq(schedules.id, row.id));
-        const ids = replace.map((date) => date.id);
-        if (ids.length > 0)
-          await db.update(occurrences).set({ status: "replaced" }).where(inArray(occurrences.id, ids));
-        if (move) {
-          const { date, to } = move;
-          const elsewhere = to.dueOn === date.dueOn ? {} : { movedTo: null, snoozedUntil: null };
-          await db
-            .update(occurrences)
-            .set({ ...to, ...elsewhere })
-            .where(eq(occurrences.id, date.id));
-        }
-        // A new first day can be late already.
-        const from = rule.anchorDate === row.anchorDate ? null : rule.anchorDate;
-        const planned = plan(rule, await datesOf(db, { ...row, ...rule }), today, from ? { from } : {});
-        await addDates(
-          db,
-          row,
-          planned.map((date) => ({ ...date, ...saidAbout(date, replace) })),
-        );
+        await applyRule(at, row, newRule, { isPaidInPart, changes });
       } else if (changes) {
         await db.update(schedules).set(changes).where(eq(schedules.id, row.id));
       }
@@ -119,8 +89,60 @@ export function schedulesCommands(atHome: HomeCommands) {
   );
 }
 
+/**
+ * Puts another rule into force, with its dates. `said` are older dates that people said something about,
+ * besides the ones that it replaces.
+ */
+export async function applyRule(
+  { db, today }: Pick<AtHome, "db" | "today">,
+  row: ScheduleRow,
+  wanted: RuleColumns,
+  {
+    isPaidInPart,
+    changes,
+    said = [],
+  }: {
+    isPaidInPart: (date: DateRow) => boolean;
+    /** Everything else that changes in the same step, so that the version goes up once. */
+    changes: Partial<ScheduleRow> | null;
+    said?: DateRow[];
+  },
+): Promise<void> {
+  const { rule, replace, move } = changeRule(
+    row,
+    wanted,
+    await datesOf(db, row),
+    today,
+    // The page shows no date that is replaced, so its money would be out of sight.
+    isPaidInPart,
+  );
+  await db
+    .update(schedules)
+    .set({ ...columnsOf(rule), ...changes })
+    .where(eq(schedules.id, row.id));
+  const ids = replace.map((date) => date.id);
+  if (ids.length > 0)
+    await db.update(occurrences).set({ status: "replaced" }).where(inArray(occurrences.id, ids));
+  if (move) {
+    const { date, to } = move;
+    const elsewhere = to.dueOn === date.dueOn ? {} : { movedTo: null, snoozedUntil: null };
+    await db
+      .update(occurrences)
+      .set({ ...to, ...elsewhere })
+      .where(eq(occurrences.id, date.id));
+  }
+  // A new first day can be late already.
+  const from = rule.anchorDate === row.anchorDate ? null : rule.anchorDate;
+  const planned = plan(rule, await datesOf(db, { ...row, ...rule }), today, from ? { from } : {});
+  await addDates(
+    db,
+    row,
+    planned.map((date) => ({ ...date, ...saidAbout(date, [...replace, ...said]) })),
+  );
+}
+
 /** Which dates have a payment that is not in the bin. */
-async function paidInPart(db: Db, scheduleId: string): Promise<(date: DateRow) => boolean> {
+export async function paidInPart(db: Db, scheduleId: string): Promise<(date: DateRow) => boolean> {
   const rows = await db
     .selectDistinct({ id: occurrences.id })
     .from(occurrences)

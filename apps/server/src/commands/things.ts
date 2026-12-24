@@ -7,12 +7,11 @@ import {
   page,
   pageQuery,
   thing,
-  versionOnly,
   wholeThing,
 } from "@app/contract";
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import type { z } from "zod";
-import { entries, schedules, things } from "../db/tables.ts";
+import { things } from "../db/tables.ts";
 import {
   type AtHome,
   changesOf,
@@ -127,40 +126,6 @@ export function thingsCommands(atHome: HomeCommands) {
       return toThing(await save(at, row, same ? null : { archivedAt: archived ? new Date() : null }));
     },
   );
-
-  // The bin. The database writes down when, and the worker empties it after 30 days.
-  for (const [table, path, name] of [
-    [things, "things", "Thing"],
-    [schedules, "schedules", "Schedule"],
-    [entries, "entries", "Entry"],
-  ] as const) {
-    for (const away of [true, false]) {
-      atHome(
-        {
-          method: "post",
-          path: `/${path}/{id}/${away ? "delete" : "restore"}`,
-          name: `${away ? "delete" : "restore"}${name}`,
-          params: inHome.extend({ id }),
-          body: versionOnly,
-          refuses: ["stale"],
-        },
-        async ({ db, home }, { params, body }) => {
-          const here = and(
-            eq(table.id, params.id),
-            eq(table.householdId, home.id),
-            // Somebody who erased it, or left it there for 30 days, was told that it is gone.
-            away ? isNull(table.deletedAt) : sql`${table.deletedAt} > now() - interval '30 days'`,
-          );
-          const [row] = await db.select({ version: table.version }).from(table).where(here).for("update");
-          sameVersion(row, body.version);
-          await db
-            .update(table)
-            .set({ deletedAt: away ? new Date() : null })
-            .where(here);
-        },
-      );
-    }
-  }
 }
 
 async function save({ db }: AtHome, row: ThingRow, changes: Partial<ThingRow> | null): Promise<ThingRow> {
