@@ -38,7 +38,7 @@ The rules are in [the decision](../decisions/2026-12-24-private-items.md). This 
 
 So the wall between households also protects private things. Totals, history, downloads and AI connections of the shared home cannot reveal them, because they are not there. When the person leaves, their private things stay with them.
 
-- **Private to shared:** possible with everything under it. The page asks whether earlier history goes along. If something under it is in the bin, the page first offers to erase that, so that nobody else finds it.
+- **Private to shared:** the page asks what goes along. *Everything* moves the thing with its payments, notes, proofs and history. *A fresh start* makes a shared copy of the thing and its schedules, without any of the past, and archives the private one. The page says before the answer that sharing cannot be undone. If something under it is in the bin, the page first offers to erase that, so that nobody else finds it.
 - **Shared to private:** never, because others may have seen it. The page offers a private copy, and the shared thing stays.
 - A message outside the app about a private thing only says that something is due, without its name.
 - The connection of a shared home never sees private things. A person can make a separate connection for their own personal space, and the page asks for that explicitly.
@@ -71,12 +71,12 @@ What "done" does to the schedule, in the same transaction:
 | `fixed` | Stays | Stays | `seq` + 1. Usually it exists already |
 | `from_completion` | The day it was done, and the kilometres then | + 1 | `seq` 1. With `every_km`, the odometer is required |
 | `from_document` | The new date from the paper | + 1 | `seq` 0. Without the new date: an open one with `needs_date`, which reminds every week |
-| `estimated` | The day of purchase, and the gap worked out again from the last five | + 1 | `seq` 1 |
+| `estimated` | The day of purchase, and the gap worked out again from the last five, at least 1 day and at most 730 | + 1 | `seq` 1 |
 
 Skipping does the same, but counts `from_completion` from the date that was due. **Undo** depends on the mode:
 
 - `once` and `fixed`: the date opens again and the payment goes to the bin. Nothing else changed, so nothing else is touched.
-- The others: the next date becomes `replaced`, the schedule gets its old anchor back and a new rule version, and the date that opens again gets that version with `seq` 0.
+- The others: the next date becomes `replaced`, the schedule gets its old anchor, kilometres and gap back and a new rule version, and the date that opens again gets that version with `seq` 0.
 
 The planner never adds a date on or before the latest open or closed one of the same schedule.
 
@@ -84,7 +84,7 @@ The planner never adds a date on or before the latest open or closed one of the 
 - **Three dates, never mixed:** the official date (`due_on`), the day we remind, and the day it was done (`settled_on`).
 - **Moving one date** sets `moved_to`. The next year returns to the rule.
 - **Changing the rule** raises `rule_version`. Open dates in the future become `replaced`, and new ones are planned. Closed dates and late ones stay.
-- **How far ahead:** open dates exist for the next 60 days, and always the next one. The page computes later ones for the calendar without storing them.
+- **How far ahead:** `fixed` has open dates for the next 60 days, and always the next one. `from_completion`, `from_document` and `estimated` have exactly one open date. Done or skip makes the next one, so work that was done late leaves no old dates behind. The page computes later ones for the calendar without storing them.
 - **Late kilometres:** a new odometer reading can make a date due. We work out the probable day from the last readings, store it in `guess_on`, remind by it and call it an estimate.
 
 ### Templates
@@ -100,6 +100,7 @@ The product team keeps [the list with real Indonesian dates](../research/househo
 | Oil every 2,000 km or 3 months | Whichever comes first |
 | Service done without an odometer reading, on a rule with kilometres | Refused, with a clear reason |
 | Licence renewed, new date not given | Stays on the list as "needs a date" |
+| Every 2 weeks from completion, done two weeks late | One open date, counted from the day it was done |
 | A date moves after its reminders went out | Reminded again for the new day |
 | "Done" is undone, then done again, for each mode | The same next date, once |
 | The rule changes while a date is late | The late one stays, the future ones change |
@@ -122,14 +123,14 @@ stateDiagram-v2
   waiting --> cancelled: all done, or left the home
 ```
 
-1. **Plan.** For each open date, list its reminder days as real dates, from `moved_to`, else `due_on`, else `guess_on`, plus the end of a snooze. Take the days up to today that no `sent` message covered. Several missed days become one line. Because the real day is stored, a date that moves is reminded again.
+1. **Plan.** For each open date, list its reminder days as real dates, from `moved_to`, else `due_on`, else `guess_on`, plus the end of a snooze, and with `then_weekly` every week after that. Take the days up to today that no `sent` message covered. Several missed days become one line. Because the real day is stored, a date that moves is reminded again.
    - Leave out: things in the bin or archived, deleted schedules, homes that are closing, snoozed dates, people who muted the home.
    - First cancel summaries of earlier days that never left. So a server that was down for two days causes one message.
 2. **Take.** `for update skip locked` gives each message to one worker. The unique key (person, channel, day) stops a second one.
 3. **Write the text now** and store it in `payload`. Read again what the person may see. Paid, snoozed or left since then means it is not in the message. Nothing left means nothing is sent.
 4. **Send outside the transaction**, then store the result. A repeat sends the stored text, because the provider refuses the same key with other words. Empty `payload` once it is sent.
 
-Notices, such as "somebody claims this home", and test messages use the same table without waiting for the morning. They hold a code and values, and never a sentence. The same news goes out once a day at most, a test once a minute.
+Notices, such as "somebody claims this home", and test messages use the same table without waiting for the morning. They hold a code and values, and never a sentence. The same news leaves the app once a day at most. Inside the app it becomes unread again each time. A test goes out once a minute at most.
 
 Who gets it: the person in charge. Two days before the date the backup too, if nobody said "Saya urus". Without a person in charge, everybody at home who has not muted it.
 
@@ -160,7 +161,7 @@ Rules for the worker that erases:
 - `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. The worker copies each row to the storage for backups, and it erases only after that copy exists. After a restore it reads the list **from there** and repeats it before the server starts. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
 - Backups end after 35 days, and the privacy text says so.
 
-**Erasing an account**, step by step: `erase_me()` leaves all homes, switches off connections and channels and sets the request. Then the worker writes the journal, erases the files and the household of the personal space, erases that person's rows in `export` (with their files), `delivery`, `consent`, `person_setting` and `telegram_link`, ends any membership that is left, empties the name, sets `erased_at`, and deletes the user in the sign-in tables with sessions and keys. Each step can run twice.
+**Erasing an account**, step by step: `erase_me()` leaves all homes, switches off connections and channels and sets the request. Then the worker writes the journal, erases the files and the household of the personal space, erases that person's rows in `export` (with their files), `channel`, `delivery`, `consent`, `person_setting` and `telegram_link`, ends any membership that is left, empties the name, sets `erased_at`, and deletes the user in the sign-in tables with sessions and keys. Each step can run twice.
 
 ## Tables of the sign-in library
 

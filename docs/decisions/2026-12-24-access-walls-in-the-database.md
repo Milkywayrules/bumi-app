@@ -7,7 +7,7 @@ Every command checks who may do what. PostgreSQL repeats the check for each row,
 
 ## Why
 
-A forgotten check is the most common serious mistake in an app like this. With two walls, one mistake shows nothing. The AI login has no right to delete at all, so no clever text can talk it into that. [126 checks](../plan/schema.test.sql) show that the walls hold on PostgreSQL 18.
+A forgotten check is the most common serious mistake in an app like this. With two walls, one mistake shows nothing. The AI login has no right to delete at all, so no clever text can talk it into that. [130 checks](../plan/schema.test.sql) show that the walls hold on PostgreSQL 18.
 
 A reviewer who tried to break the first version found ways for a hostile member to take over a home or to destroy a proof. So the database now also fills in who did what, and steps with a waiting time are functions that nobody can shorten.
 

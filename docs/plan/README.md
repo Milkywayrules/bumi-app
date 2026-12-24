@@ -7,7 +7,7 @@ How Bumi is built, for the people who build it. The [product proposal](../resear
 | This page | Parts, stack, layout, build order, tests, risks |
 | [contract.md](contract.md) | The agreement between server, web, CLI and AI |
 | [data-model.md](data-model.md) | Tables, dates, reminders, erasing |
-| [schema.sql](schema.sql) and [schema.test.sql](schema.test.sql) | The tables themselves, and 126 checks that pass on PostgreSQL 18 |
+| [schema.sql](schema.sql) and [schema.test.sql](schema.test.sql) | The tables themselves, and 130 checks that pass on PostgreSQL 18 |
 | [security.md](security.md) | Who might attack, sign-in, AI access, privacy |
 | [hosting.md](hosting.md) | Staging, production, backups, alarms |
 

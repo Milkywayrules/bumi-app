@@ -101,7 +101,7 @@ This is our reading, not legal advice. We read [PP 33/2026](../research/stack-se
 | Children | Adults only. No child accounts, profiles or birthdays. "Untuk siapa" is one short word, with the hint to use a nickname |
 | What we never ask for | Identity card numbers and photos, location, bank access |
 | Bills and costs | Treated like financial data, the stricter reading |
-| Agreement | Separate for the privacy text, Telegram and being an adult, with version and time, and as easy to take back as to give |
+| Agreement | Separate for the privacy text, being an adult, Telegram and photos of papers, with version and time, and as easy to take back as to give |
 | Three days | Stopping after a withdrawal, correcting, giving access and reporting a leak each have a limit of 3 × 24 hours. The app does the first three at once, by itself |
 | A leak | One page of steps in the repository before outside families join, with the texts ready in Indonesian |
 
@@ -109,7 +109,7 @@ This is our reading, not legal advice. We read [PP 33/2026](../research/stack-se
 
 Before stage 5. The product team also made this a condition.
 
-- [ ] Agreement for the privacy text, being an adult and Telegram, each kept with its version
+- [ ] Agreement for the privacy text, being an adult, Telegram and photos of papers, each kept with its version
 - [ ] Download and deleting an account work without us
 - [ ] Impact assessment, list of processing and retention times are written
 - [ ] A restore was tried, including the journal

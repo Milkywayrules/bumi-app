@@ -38,7 +38,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 
 | Command | Request | Page | CLI | AI |
 | --- | --- | --- | --- | --- |
-| Who am I, language, time, tour | `GET PATCH /me` | ✓ | read | |
+| Who am I, language, time, tour | `GET PATCH /me` | ✓ | id and name | |
 | Agreements | `GET POST /consents`, `POST /consents/{id}/withdraw` | ✓ | | |
 | Homes | `GET POST /homes`, `PATCH /homes/{homeId}` | ✓ | read | read |
 | Close, reopen | `POST …/close`, `POST …/reopen` | ✓ | | |
@@ -48,7 +48,9 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Claim a home | `POST …/claim`, `…/claim/cancel`, `…/claim/take-back` | ✓ | | |
 | What needs attention | `GET …/overview` | ✓ | ✓ | ✓ |
 | Things | `GET POST …/things`, `GET PATCH …/things/{id}` | ✓ | ✓ | ✓ |
-| Archive, share a private thing | `POST …/things/{id}/archive`, `…/share` | ✓ | | |
+| Archive | `POST …/things/{id}/archive` | ✓ | | |
+| Share a private thing | `POST …/things/{id}/share` with `keep: "everything" \| "fresh_start"` | ✓ | | |
+| Private copy, copy of a home | `POST …/things/{id}/copy`, `POST …/copy` | ✓ | | |
 | Schedules | `POST …/schedules`, `PATCH …/schedules/{id}` | ✓ | ✓ | ✓ |
 | Dates | `GET …/occurrences?from=&to=&status=` | ✓ | ✓ | ✓ |
 | Done, skip, move, snooze, "Saya urus" | `POST …/occurrences/{id}/done` and so on | ✓ | ✓ | ✓ |
@@ -58,7 +60,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | History, undo | `GET …/history`, `POST …/history/{id}/undo` | ✓ | read | read |
 | Bin | `POST …/{type}/{id}/delete`, `…/restore`, `…/erase`, `GET …/bin` | ✓ | | |
 | Ask for a deletion | `POST …/deletion-requests` | | ✓ | ✓ |
-| Decide on it | `POST …/deletion-requests/{id}/confirm`, `…/refuse` | ✓ | | |
+| Decide on it | `GET …/deletion-requests/{id}`, `POST …/{id}/confirm`, `…/refuse` | ✓ | | |
 | Messages in the app | `GET /messages`, `POST /messages/{id}/read` | ✓ | | |
 | Channels, test, Telegram link | `GET POST PATCH DELETE /channels`, `POST /channels/{id}/test`, `POST /channels/telegram-link` | ✓ | | |
 | Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |

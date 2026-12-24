@@ -38,11 +38,11 @@ create table app.person_setting (               -- made by a trigger, only for t
   erase_requested_at timestamptz
 );
 
--- Proof of what somebody agreed to: privacy text, being 18 or older, Telegram.
+-- Proof of what somebody agreed to: privacy text, being 18 or older, Telegram, photos of papers.
 create table app.consent (
   id           uuid primary key default uuidv7(),
   person_id    uuid not null references app.person on delete cascade,
-  topic        text not null check (topic in ('privacy', 'adult', 'telegram')),
+  topic        text not null check (topic in ('privacy', 'adult', 'telegram', 'proof')),
   text_version text not null,
   given_at     timestamptz not null default now(),
   withdrawn_at timestamptz
@@ -73,6 +73,7 @@ create table app.membership (
   joined_at    timestamptz not null default now(),
   approved_at  timestamptz,                     -- until an owner says yes, this person sees nothing
   left_at      timestamptz,
+  owner_since  timestamptz,
   was_home_until timestamptz,                   -- last day at home, kept when somebody comes back
   primary key (household_id, person_id)
 );
@@ -141,7 +142,7 @@ create table app.schedule (
   title         text not null check (char_length(title) between 1 and 80),
   template      text,
   mode          text not null check (mode in ('once', 'fixed', 'from_completion', 'from_document', 'estimated')),
-  every_n       int check (every_n between 1 and 120),
+  every_n       int check (every_n between 1 and case every_unit when 'day' then 730 else 120 end),
   every_unit    text check (every_unit in ('day', 'week', 'month', 'year')),
   anchor_date   date,                           -- every date is counted from here
   every_km      int check (every_km between 1 and 1000000),
@@ -149,6 +150,7 @@ create table app.schedule (
   ends_on       date,
   expected_idr  bigint check (expected_idr >= 0),  -- null means unknown, 0 means free
   remind_days   int[] not null default '{-7,-1,0,1,8,15,22}' check (cardinality(remind_days) <= 12),
+  then_weekly   boolean not null default false, -- after the last of these, every week until done or snoozed
   assignee_id   uuid,                           -- null means "needs someone", so everybody is told
   backup_id     uuid,
   created_by    uuid references app.person,
@@ -243,6 +245,7 @@ create table app.file (
   uploaded_by  uuid not null references app.person,
   created_at   timestamptz not null default now(),
   deleted_at   timestamptz,
+  check (thing_id is null or entry_id is null),  -- one home for each proof
   unique (household_id, id),
   foreign key (household_id, thing_id) references app.thing (household_id, id) on delete restrict on update cascade deferrable,
   foreign key (household_id, entry_id) references app.entry (household_id, id) on delete restrict on update cascade deferrable
@@ -407,19 +410,21 @@ create function app.people_near_me() returns setof uuid language sql stable secu
 $$;
 create function app.must_be_person() returns uuid language plpgsql stable as $$
 begin
-  if app.person_id() is null or app.connection_id() is not null then
+  if app.person_id() is null or app.connection_id() is not null
+    or exists (select from app.person_setting where person_id = app.person_id() and erase_requested_at is not null) then
     raise exception 'only a signed-in person' using errcode = '42501';
   end if;
   return app.person_id();
 end $$;
 
 -- Tells somebody something, in the app and on every channel that is on. The same news about
--- the same home and person goes out once a day at most.
+-- the same home and person leaves the app once a day at most. In the app it becomes new again.
 create function app.notify(who uuid, notice jsonb) returns void language sql security definer set search_path = '' as $$
   insert into app.delivery (person_id, channel_id, kind, slot, notice)
   select who, c.id, 'notice', md5((notify.notice - 'on')::text) || current_date, notify.notice
   from (select null::uuid as id union all select id from app.channel where person_id = who and status = 'on') c
-  on conflict do nothing
+  on conflict (person_id, channel_id, kind, slot) do update set notice = excluded.notice, read_at = null, send_at = now()
+    where app.delivery.channel_id is null
 $$;
 create function app.send_test(which uuid) returns void language sql security definer set search_path = '' as $$
   insert into app.delivery (person_id, channel_id, kind, slot)
@@ -504,7 +509,7 @@ begin
 end $$;
 create function app.can_remove_owner(home uuid, who uuid) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select from app.ownership_claim c
-      join app.membership m on m.household_id = c.household_id and m.person_id = c.claimant_id and m.joined_at <= c.decided_at
+      join app.membership m on m.household_id = c.household_id and m.person_id = c.claimant_id and m.joined_at <= c.decided_at and m.owner_since <= c.decided_at
       where c.household_id = home and c.claimant_id = app.person_id()
       and c.status = 'done' and c.decided_at < now() - interval '30 days')
     and exists (select from app.person_setting s where s.person_id = who and s.last_active_at < now() - interval '60 days')
@@ -527,6 +532,7 @@ $$;
 create function app.keep_last_day() returns trigger language plpgsql as $$
 begin
   if new.left_at is not null and old.left_at is null and old.approved_at is not null then new.was_home_until := now(); end if;
+  if new.role = 'owner' and old.role <> 'owner' then new.owner_since := now(); end if;
   return new;
 end $$;
 create function app.after_membership() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -559,7 +565,7 @@ begin
       insert into app.export (person_id, household_id, snapshot)
         values (new.person_id, new.household_id, app.household_snapshot(new.household_id));
       if app.person_id() is distinct from new.person_id then
-        perform app.notify(new.person_id, jsonb_build_object('code', 'no_longer_in_home'));
+        perform app.notify(new.person_id, jsonb_build_object('code', 'no_longer_in_home', 'home', new.household_id));
       end if;
     end if;
   end if;
@@ -587,7 +593,10 @@ create function app.reopen_household(home uuid) returns boolean language plpgsql
 begin
   perform app.must_be_person();
   update app.household set deleted_at = null, erase_after = null where id = home and app.i_own(home) and erase_after > now();
-  return found;
+  if not found then return false; end if;
+  perform app.notify(m.person_id, jsonb_build_object('code', 'home_stays_open', 'home', home)) from app.membership m
+    where m.household_id = home and m.person_id <> app.person_id() and m.approved_at is not null and m.left_at is null;
+  return true;
 end $$;
 
 -- When an owner is gone ----------------------------------------------------------
@@ -663,8 +672,9 @@ end $$;
 
 -- Private things and the bin -----------------------------------------------------
 -- From the personal space to a shared home, with everything under it. Never the other way,
--- because others may have seen it. The person chooses whether earlier history goes along.
-create function app.share_thing(moving uuid, home uuid, with_history boolean) returns void language plpgsql security definer set search_path = '' as $$
+-- because others may have seen it. Payments, notes, proofs and history all go along. Somebody
+-- who wants to keep the past private shares a fresh copy instead.
+create function app.share_thing(moving uuid, home uuid) returns void language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.must_be_person(); source uuid;
 begin
   select t.household_id into source from app.thing t join app.household h on h.id = t.household_id
@@ -684,13 +694,11 @@ begin
   update app.entry e set paid_by = null where e.thing_id = moving;
   update app.thing set household_id = home where id = moving;
   set constraints all immediate;
-  if with_history then
-    update app.event set household_id = home where household_id = source and object_id in (
+  update app.event set household_id = home where household_id = source and object_id in (
       select moving union all select s.id from app.schedule s where s.thing_id = moving
       union all select o.id from app.occurrence o join app.schedule s on s.id = o.schedule_id where s.thing_id = moving
       union all select e.id from app.entry e where e.thing_id = moving
       union all select f.id from app.file f left join app.entry e on e.id = f.entry_id where f.thing_id = moving or e.thing_id = moving);
-  end if;
   insert into app.event (household_id, person_id, action, object_type, object_id, after)
     values (source, me, 'update', 'thing', moving, '{"moved": "away"}'), (home, me, 'update', 'thing', moving, '{"moved": "here"}');
 end $$;
@@ -698,13 +706,13 @@ end $$;
 create function app.empty_bin(what uuid) returns boolean language plpgsql security definer set search_path = '' as $$
 begin
   perform app.must_be_person();
-  update app.thing set deleted_at = '-infinity' where id = what and deleted_at is not null and app.i_own(household_id) and not app.took_over_recently(household_id);
+  update app.thing set deleted_at = '-infinity' where id = what and deleted_at is not null and household_id in (select app.my_open_households()) and app.i_own(household_id) and not app.took_over_recently(household_id);
   if found then return true; end if;
-  update app.schedule set deleted_at = '-infinity' where id = what and deleted_at is not null and app.i_own(household_id) and not app.took_over_recently(household_id);
+  update app.schedule set deleted_at = '-infinity' where id = what and deleted_at is not null and household_id in (select app.my_open_households()) and app.i_own(household_id) and not app.took_over_recently(household_id);
   if found then return true; end if;
-  update app.entry set deleted_at = '-infinity' where id = what and deleted_at is not null and app.i_own(household_id) and not app.took_over_recently(household_id);
+  update app.entry set deleted_at = '-infinity' where id = what and deleted_at is not null and household_id in (select app.my_open_households()) and app.i_own(household_id) and not app.took_over_recently(household_id);
   if found then return true; end if;
-  update app.file set deleted_at = '-infinity' where id = what and deleted_at is not null and app.i_own(household_id) and not app.took_over_recently(household_id);
+  update app.file set deleted_at = '-infinity' where id = what and deleted_at is not null and household_id in (select app.my_open_households()) and app.i_own(household_id) and not app.took_over_recently(household_id);
   return found;
 end $$;
 create function app.file_is_ready(what uuid, real_type text, real_bytes int) returns boolean language plpgsql security definer set search_path = '' as $$
@@ -723,20 +731,24 @@ begin
 end $$;
 -- Stops everything at once. The worker erases, see data-model.md.
 create function app.erase_me() returns void language plpgsql security definer set search_path = '' as $$
-declare me uuid := app.must_be_person();
+declare me uuid := app.person_id();
 begin
+  if me is null or app.connection_id() is not null then raise exception 'only a signed-in person' using errcode = '42501'; end if;
   update app.person_setting set erase_requested_at = now() where person_id = me;
   -- Fails with household_needs_owner when others would be left without an owner.
   update app.membership m set left_at = now() from app.household h
     where h.id = m.household_id and h.personal_of is null and m.person_id = me and m.left_at is null;
   update app.ai_connection set revoked_at = now() where person_id = me and revoked_at is null;
+  delete from app.telegram_link where person_id = me;  -- first, because a link in use holds this row
   delete from app.channel where person_id = me;
-  delete from app.telegram_link where person_id = me;
 end $$;
 -- A browser belongs to whoever is signed in there now.
 create function app.turn_on_push(address_hash text, push_address jsonb, name text) returns uuid language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.must_be_person(); made uuid;
 begin
+  update app.channel set address = push_address, label = name, status = 'on'
+    where kind = 'push' and external_id = address_hash and person_id = me returning id into made;
+  if found then return made; end if;
   delete from app.channel where kind = 'push' and external_id = address_hash;
   insert into app.channel (person_id, kind, external_id, address, label) values (me, 'push', address_hash, push_address, name) returning id into made;
   return made;
@@ -750,7 +762,7 @@ create function app.use_telegram_link(hash bytea, telegram_user text, chat jsonb
 declare who uuid;
 begin
   select person_id into who from app.telegram_link where token_hash = hash and expires_at > now() for update;
-  if who is null then return null; end if;
+  if who is null or exists (select from app.person_setting where person_id = who and erase_requested_at is not null) then return null; end if;
   if exists (select from app.channel where kind = 'telegram' and external_id = telegram_user and person_id <> who) then return false; end if;
   delete from app.telegram_link where person_id = who;
   delete from app.channel where kind = 'telegram' and person_id = who;
@@ -839,7 +851,7 @@ end $$;
 -- What is erased also leaves the history, in every household it was in.
 create function app.forget_events() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  delete from app.event where object_id = old.id;
+  delete from app.event where object_id = old.id and object_type = tg_table_name;
   return null;
 end $$;
 
@@ -869,9 +881,10 @@ end $$;
 grant usage on schema app to app_definer, app_web, app_ai, app_auth, app_worker, app_backup;
 grant select, insert, update on app.household, app.membership, app.invitation, app.thing, app.schedule, app.occurrence, app.entry, app.file,
   app.ai_connection, app.ownership_claim, app.person_setting to app_definer;
-grant select, insert, delete on app.channel to app_definer;
+grant select, insert, update, delete on app.channel to app_definer;
 grant select, update, delete on app.telegram_link to app_definer;
 grant select, insert on app.event, app.delivery to app_definer;
+grant update (notice, read_at, send_at) on app.delivery to app_definer;
 grant delete, update (household_id) on app.event to app_definer;
 grant select on app.person to app_definer;
 grant insert on app.export, app.journal to app_definer;
@@ -884,7 +897,7 @@ end $$;
 grant execute on function app.my_households(), app.my_open_households(), app.i_own(uuid), app.people_near_me(), app.send_test(uuid),
   app.personal_space(), app.create_household(text, text), app.accept_invitation(bytea), app.approve_member(uuid, uuid),
   app.can_remove_owner(uuid, uuid), app.took_over_recently(uuid), app.turn_on_push(text, jsonb, text), app.telegram_link_name(bytea), app.close_household(uuid, boolean), app.reopen_household(uuid), app.i_am_here(),
-  app.claim_ownership(uuid), app.cancel_claim(uuid), app.take_back(uuid), app.share_thing(uuid, uuid, boolean), app.empty_bin(uuid),
+  app.claim_ownership(uuid), app.cancel_claim(uuid), app.take_back(uuid), app.share_thing(uuid, uuid), app.empty_bin(uuid),
   app.file_is_ready(uuid, text, int), app.erase_me(), app.use_telegram_link(bytea, text, jsonb), app.person_for_telegram(text) to app_web;
 grant execute on function app.ai_household(boolean), app.disconnect_me(), app.i_am_here() to app_ai;
 grant execute on function app.finish_claims(), app.notify(uuid, jsonb), app.household_snapshot(uuid) to app_worker;
