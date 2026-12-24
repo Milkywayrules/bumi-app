@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# verasic-github-governance — block direct push to default branch (soft layer).
+#
+# wiring (pick one):
+#   lefthook: a pre-push *script* named verasic-governance with use_stdin: true.
+#     do not use a lefthook command — those are skipped when no files changed.
+#   raw git: call from .git/hooks/pre-push or core.hooksPath directory
+set -euo pipefail
+
+if [[ "${VERASIC_GOVERNANCE_BYPASS:-}" == "1" ]]; then
+  echo "verasic-github-governance: pre-push bypass active (VERASIC_GOVERNANCE_BYPASS=1)" >&2
+  exit 0
+fi
+
+remote="${1:-origin}"
+
+# origin/HEAD is missing in repos that were not cloned and goes stale when the
+# default branch is renamed, so `main` and `master` are always protected as well.
+protected=" main master "
+for r in "$remote" origin; do
+  head_ref="$(git symbolic-ref --quiet "refs/remotes/$r/HEAD" 2>/dev/null || true)"
+  if [[ -n "$head_ref" ]]; then
+    protected+="${head_ref#refs/remotes/"$r"/} "
+    break
+  fi
+done
+
+# stdin: <local ref> <local sha> <remote ref> <remote sha>
+# only the remote ref decides where a push lands. parse it from the right: the
+# local side can contain spaces (`HEAD@{1 day ago}:main`), the remote side cannot.
+while read -r line || [[ -n "$line" ]]; do
+  [[ -z "$line" ]] && continue
+  line="${line% *}"
+  remote_ref="${line##* }"
+  branch="${remote_ref#refs/heads/}"
+  if [[ "$branch" != "$remote_ref" && "$protected" == *" $branch "* ]]; then
+    echo "verasic-github-governance: direct push to '$branch' blocked — open a PR instead" >&2
+    echo "verasic-github-governance: break-glass: VERASIC_GOVERNANCE_BYPASS=1 git push ..." >&2
+    exit 1
+  fi
+done
+
+exit 0

@@ -1,0 +1,63 @@
+# Contributing
+
+Bumi is in planning. Ideas and bug reports are welcome as [issues](https://github.com/Milkywayrules/bumi-app/issues). We do not accept outside code yet, because the contributor terms are [still open](docs/topic-tree.md#8-legal-and-trust).
+
+The rest of this page is for the crew.
+
+## From branch to main
+
+```mermaid
+flowchart LR
+  A[Branch from main] --> B[Commit and push]
+  B --> C[Pull request]
+  C --> D[Fresh review<br/>risky: also security]
+  D -- blocking finding --> B
+  D --> E{ci and review<br/>are green?}
+  E -- no --> B
+  E -- yes --> F[Squash and merge]
+```
+
+1. Branch from `main` as `<type>/<short-topic>`, such as `feat/add-vehicle`. One topic per branch.
+2. Run `bash scripts/check.sh`, push, and open a pull request with the template.
+3. Get a review from someone who did not write the change and has not seen your reasoning.
+4. Write one `Reviewed:` line for each review into the description, with the last commit it covers. The check `review` fails until the lines match the newest commit. After a fix, the reviewer reads the fix and the line gets the new commit.
+5. When `ci` and `review` are green, squash and merge. The title becomes the commit on `main`, with a short body that says why.
+
+The captain owns pull requests, and the crew merges its own reviewed work. The owner sees one only when it is escalated.
+
+## Risky changes
+
+[scripts/risky.txt](scripts/risky.txt) lists the paths that need a code review and a security review: sign-in, permissions, migrations, uploads, deployment, dependencies, checks and our own rules. A change outside those paths can be risky too. Then ask for both anyway.
+
+The two reviewers work separately. When they disagree, the more cautious finding holds until the captain decides and writes down why.
+
+All crew members share one GitHub account, so a `Reviewed:` line records that a review happened. It does not prove who did it, and a pull request can change the check itself. This stops accidents, not intent. Tests are the stronger gate.
+
+## Commits
+
+We follow the [Verasic commit convention](.claude/rules/verasic-git-commits-convention.md): `type(scope): summary`, lowercase and imperative, with a body that explains why. No attribution trailers and no tool names. A breaking change gets a `!`, such as `feat(api)!: rename the bill status`.
+
+Commit with a no-reply address, because authors are public. If the check finds a personal address:
+
+1. Set yours: `git config user.email "<your no-reply address>"`. GitHub shows it on the email page of its settings.
+2. Fix the last commit: `git commit --amend --reset-author --no-edit`. For older commits on your own branch: `git rebase <base> --exec "git commit --amend --reset-author --no-edit"`.
+
+You may rewrite your own branch until it is merged, with `git push --force-with-lease`. That is how a bad message, address or secret leaves a pushed branch, because the check reads every commit in it. Never rewrite `main` or someone else's branch. A secret that was pushed counts as leaked, so replace the secret itself as well.
+
+## Hooks and checks
+
+| What | Does |
+| --- | --- |
+| `commit-msg` hook | Rejects a message that breaks the convention |
+| `pre-commit` hook | Warns when you commit on `main` |
+| `pre-push` hook | Blocks a push straight to `main` |
+| `ci` check | Runs `scripts/check.sh`: links, JSON, skills, decision and lesson headers, email addresses, common key formats, commit messages and authors. Then [gitleaks](https://github.com/gitleaks/gitleaks) looks for secrets |
+| `review` check | Runs `scripts/check-review.sh`: the title and the `Reviewed:` lines |
+
+The hooks are copies from [verasic-skills](https://github.com/Milkywayrules/verasic-skills). Fix a problem there first, then copy the new version. A hook is easy to skip, so anything that must hold belongs in a check.
+
+GitHub enforces the checks through [the ruleset](.github/rulesets/main.json). Sessions cannot turn it on, so the owner imports it under Settings, Rules, Rulesets when the repository becomes public. Until then the crew keeps to it by hand.
+
+## Versions
+
+See [docs/versioning.md](docs/versioning.md).
