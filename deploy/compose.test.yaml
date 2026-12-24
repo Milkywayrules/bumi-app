@@ -36,7 +36,10 @@ services:
       - --eval
       - |
         const heard = {};
+        // Starts an answer and breaks off.
+        const breakOff = (answer) => answer.writeHead(200, { "Content-Length": 9 }).write("a", () => answer.destroy());
         require("node:http").createServer((request, answer) => {
+          if (request.url.startsWith("/api/broken")) return breakOff(answer);
           const sign = /^\/key\/(\w+)\?create=1$$/.exec(request.url)?.[1];
           if (request.method === "POST" && sign) heard[sign] = Date.now();
           const ago = Object.entries(heard).map(([name, at]) => [name, (Date.now() - at) / 1000]);

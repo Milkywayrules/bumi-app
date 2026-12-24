@@ -29,7 +29,7 @@ compose() { docker compose --progress quiet --file deploy/compose.yaml --file de
 # No line of a log may hold a password, or what a stranger sent.
 no_secrets() {
   local name logs
-  logs="$(compose logs --no-color)"
+  logs="$(compose logs --no-color && docker logs "$STACK_NAME-broken" 2>&1)"
   for name in DATABASE_PASSWORD "${!SERVICE_PASSWORD_@}" SERVICE_HEX_64_BACKUP BACKUP_S3_SECRET_ACCESS_KEY; do
     [[ "$logs" != *"${!name}"* ]] || fail "$name stands in a log"
   done
@@ -43,6 +43,7 @@ fail() {
   exit 1
 }
 clean() {
+  docker rm --force "$STACK_NAME-broken" >/dev/null 2>&1 || true
   compose down --volumes --timeout 2 >/dev/null 2>&1 || true
   docker network rm "$DATABASE_NETWORK" "$PROXY_NETWORK" >/dev/null 2>&1 || true
 }
@@ -131,8 +132,10 @@ for time in 2099-01-01T000000Z "$(date -u +%Y-%m-%dT%H%M%SZ)"; do
 done
 compose exec -T bumi-ops sh -c "mkdir -p /tmp/backups && touch /tmp/backups/left"
 compose restart --timeout 5 bumi-ops
+restarted=$SECONDS
 until_ok "planted files do not stop the backups" 30 copies 2
-until_ok "and that is no reason for an alarm" 30 heard backup
+heard_again() { [[ "$SECONDS" -gt $((restarted + 9)) ]] && heard backup; }
+until_ok "and that is no reason for an alarm" 40 heard_again
 ! compose exec -T bumi-ops test -e /tmp/backups/left || fail "a killed round leaves its files"
 
 # The restore test itself has to notice a copy that misses something.
@@ -158,6 +161,15 @@ gives / 200 || fail "the page needs the database"
 compose stop --timeout 5 bumi-server
 [[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Secret: typed-by-a-person' "$site/api/x?q=typed-by-a-person")" == 502 ]] ||
   fail "the page does not say that the server is away"
+# A server that breaks off in the middle of an answer
+docker run --detach --name "$STACK_NAME-broken" --network "${STACK_NAME}_default" --env SERVER_ADDRESS=alarm:3000 \
+  "local/web:$IMAGE_TAG" >/dev/null
+broken() {
+  docker exec "$STACK_NAME-broken" wget -q -O /dev/null --header 'X-Secret: typed-by-a-person' \
+    "http://127.0.0.1:8080$1" 2>&1 || true
+}
+until_ok "another page starts" 20 docker exec "$STACK_NAME-broken" wget -q -O /dev/null http://127.0.0.1:8080/
+[[ -n "$(broken "/api/broken?q=typed-by-a-person")" ]] || fail "the answer did not break off"
 
 no_secrets
 ok "no log holds a password or what a person sent"

@@ -10,9 +10,9 @@ export type Kind = "hourly" | "weekly";
 export class StorageError extends Error {
   override name = "StorageError";
   readonly code: string;
-  constructor(status: number) {
-    super("The storage refused");
-    this.code = String(status);
+  constructor(why: string) {
+    super("The storage did not give what we need");
+    this.code = why;
   }
 }
 
@@ -41,7 +41,7 @@ export function openStorage(settings: Settings<"ops">) {
     });
     if (!answer.ok) {
       await answer.body?.cancel();
-      throw new StorageError(answer.status);
+      throw new StorageError(String(answer.status));
     }
     return answer;
   }
@@ -51,9 +51,20 @@ export function openStorage(settings: Settings<"ops">) {
       const answer = await ask("PUT", `${bucket}/${key}`, await openAsBlob(file));
       await answer.body?.cancel();
     },
-    async get(key: string, file: string): Promise<void> {
+    async get(key: string, file: string, biggest: number): Promise<void> {
       const answer = await ask("GET", `${bucket}/${key}`);
-      await pipeline(Readable.from(answer.body ?? []), createWriteStream(file, { mode: 0o600 }));
+      let size = 0;
+      await pipeline(
+        Readable.from(answer.body ?? []),
+        async function* (parts: AsyncIterable<Uint8Array>) {
+          for await (const part of parts) {
+            size += part.length;
+            if (size > biggest) throw new StorageError("too big");
+            yield part;
+          }
+        },
+        createWriteStream(file, { mode: 0o600 }),
+      );
     },
     /**
      * The time of the newest copy between two moments. A name in the future is a trick or a wrong
@@ -69,7 +80,7 @@ export function openStorage(settings: Settings<"ops">) {
       const times = Array.from(text.matchAll(/<Key>([^<]+)<\/Key>/g), ([, key]) => timeOf(key!));
       return times
         .filter((time) => time !== undefined)
-        .filter((time) => time.getTime() <= now.getTime() + 5 * 60_000)
+        .filter((time) => time.getTime() <= now.getTime())
         .toSorted((a, b) => b.getTime() - a.getTime())[0];
     },
   };
@@ -77,11 +88,13 @@ export function openStorage(settings: Settings<"ops">) {
 export type Storage = ReturnType<typeof openStorage>;
 
 /** The name of a copy is its time, such as `2027-01-20T080000Z`, so the names sort by age. */
-export const nameOf = (time: Date): string => time.toISOString().replace(/:|\.\d+/g, "");
+const nameOf = (time: Date): string => time.toISOString().replace(/:|\.\d+/g, "");
 export const keyOf = (kind: Kind, time: Date): string => `${kind}/${nameOf(time)}`;
 
 export function timeOf(key: string): Date | undefined {
   const found = /^(?:hourly|weekly)\/(\d{4}-\d\d-\d\dT\d\d)(\d\d)(\d\d)Z$/.exec(key);
   const time = new Date(found ? `${found[1]}:${found[2]}:${found[3]}Z` : Number.NaN);
-  return Number.isNaN(time.getTime()) ? undefined : time;
+  // Hour 24 is the next day for JavaScript, and that file does not exist.
+  if (Number.isNaN(time.getTime()) || !key.endsWith(`/${nameOf(time)}`)) return undefined;
+  return time;
 }

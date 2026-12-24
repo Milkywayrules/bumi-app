@@ -1,7 +1,7 @@
 // Brings a backup back for a real restore: node src/fetch-backup.ts <newest | hourly/… | weekly/…> <file>
 // deploy/README.md has the steps around it.
 import { rm } from "node:fs/promises";
-import { keyOf, nameOf, openStorage, timeOf } from "./backup/storage.ts";
+import { keyOf, openStorage, timeOf } from "./backup/storage.ts";
 import { unseal } from "./backup/seal.ts";
 import { log } from "./log.ts";
 import { start, StartError } from "./process.ts";
@@ -17,8 +17,8 @@ await start("fetch-backup", async () => {
   const key = wanted === "newest" ? keyOf("hourly", time) : wanted;
   const sealed = `${file}.sealed`;
   try {
-    await storage.get(key, sealed);
-    await unseal(sealed, file, Buffer.from(settings.BACKUP_KEY, "hex"), nameOf(time));
+    await storage.get(key, sealed, Number.POSITIVE_INFINITY);
+    await unseal(sealed, file, Buffer.from(settings.BACKUP_KEY, "hex"), key);
   } finally {
     await rm(sealed, { force: true });
   }

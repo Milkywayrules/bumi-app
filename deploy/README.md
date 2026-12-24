@@ -16,7 +16,7 @@ It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database alr
 
 1. After the very first merge, make the three packages of the repository public in GitHub, or the server may not download them.
 2. Make a resource of the type Docker Compose from this repository, branch `main`, file `deploy/compose.yaml`.
-3. **Turn on raw Compose deployment.** Without it, Coolify gives every part the settings of all, and our parts refuse to start.
+3. **Turn on raw Compose deployment.** Without it, Coolify gives every part the settings of all. `bumi-server`, `bumi-worker` and `bumi-ops` then refuse to start, but `bumi-web` does not notice. If that ever happened, replace all passwords and keys.
 4. Turn off automatic deployment, because the images are not ready at the moment of a push. Keep preview deployments off, because a stranger could bring another compose file.
 5. Fill in the settings below. Set no domain in Coolify, because the compose file already names it for the proxy.
 6. Copy `SERVICE_HEX_64_BACKUP` into the password manager of the owner. **Without it no backup can be read.** It must never change while old backups matter. When this environment replaces a lost one, enter its old key here before the first deployment.
@@ -74,8 +74,9 @@ Try this on staging first. Stored copies are named after their time, such as `ho
 
    ```bash
    pg_restore --exit-on-error --host <host> --username <administrator> --password --dbname <new name> /tmp/backup
-   rm /tmp/backup
    ```
+
+   Then remove the readable copy, also when the restore failed: `rm /tmp/backup`
 
 5. Change `DATABASE_NAME` and `DATABASE_ADMIN_URL` to the new name, and deploy the whole resource. A restart is not enough: it keeps the old settings, and `bumi-ops` would go on copying the old database.
 

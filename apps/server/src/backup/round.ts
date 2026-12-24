@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,11 +6,14 @@ import { errorKind, log } from "../log.ts";
 import type { Settings } from "../settings.ts";
 import { copyDatabase } from "./copy.ts";
 import { restoreWorks } from "./restore.ts";
-import { unseal } from "./seal.ts";
-import { type Kind, keyOf, nameOf, type Storage } from "./storage.ts";
+import { seal, unseal } from "./seal.ts";
+import { type Kind, keyOf, type Storage } from "./storage.ts";
 
 const hour = 60 * 60_000;
 const week = 7 * 24 * hour;
+// The weekly test waits for the next hourly copy, and may fail once or twice.
+const goodFor = { hourly: hour, weekly: week + 3 * hour };
+const biggest = 2 * 1024 ** 3; // far more than our database, and little enough for the disk of the server
 
 /**
  * Makes a copy when the newest is an hour old, and tests one when the last good test is a week old.
@@ -26,16 +30,16 @@ export function startBackups(settings: Settings<"ops">, storage: Storage, work =
    */
   async function newest(kind: Kind, now: Date): Promise<number> {
     if (!last.has(kind)) {
-      const time = await storage.newest(kind, new Date(now.getTime() - week), now);
+      const time = await storage.newest(kind, new Date(now.getTime() - goodFor.weekly), now);
       last.set(kind, time && (await opens(kind, time)) ? time.getTime() : 0);
     }
     return last.get(kind)!;
   }
 
   async function opens(kind: Kind, time: Date): Promise<boolean> {
-    await storage.get(keyOf(kind, time), sealed);
     try {
-      await unseal(sealed, dump, key, nameOf(time));
+      await storage.get(keyOf(kind, time), sealed, biggest);
+      await unseal(sealed, dump, key, keyOf(kind, time));
       return true;
     } catch (error) {
       log("a backup does not open", { kind, ...errorKind(error) });
@@ -44,14 +48,17 @@ export function startBackups(settings: Settings<"ops">, storage: Storage, work =
   }
 
   async function round(now: Date): Promise<boolean> {
-    const age = async (kind: Kind) => now.getTime() - (await newest(kind, now));
-    if ((await age("hourly")) < hour) return (await age("weekly")) < week + 3 * hour;
+    const younger = async (kind: Kind, than: number) => {
+      const age = now.getTime() - (await newest(kind, now));
+      return age >= 0 && age < than; // below zero, the clock was wrong when we made it
+    };
+    if (await younger("hourly", goodFor.hourly)) return younger("weekly", goodFor.weekly);
 
-    const copied = await copyDatabase(settings.DATABASE_BACKUP_URL, sealed, key, nameOf(now));
+    const copied = await copyDatabase(settings.DATABASE_BACKUP_URL, sealed, key, keyOf("hourly", now));
     await storage.put(keyOf("hourly", now), sealed);
     last.set("hourly", now.getTime());
     log("backup stored", { tables: copied.counts.length });
-    if ((await age("weekly")) < week) return true;
+    if (await younger("weekly", week)) return true;
 
     // Downloaded again, because the test is about what the storage holds.
     if (!(await opens("hourly", now))) return false;
@@ -59,6 +66,8 @@ export function startBackups(settings: Settings<"ops">, storage: Storage, work =
       log("the restored backup has other rows");
       return false;
     }
+    // Sealed again under its new name, so that nobody can pass off an untested copy as a tested one.
+    await seal(createReadStream(dump), sealed, key, keyOf("weekly", now));
     await storage.put(keyOf("weekly", now), sealed);
     last.set("weekly", now.getTime());
     log("backup restored in a test");
