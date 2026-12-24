@@ -49,8 +49,8 @@ mindmap
 
 | Label | Meaning |
 | --- | --- |
-| `product` `tech` `design` `growth` | A research track covers it now. `growth` results are [private](../AGENTS.md#this-repository-is-public) |
-| `settled` | Decided, mostly in the [founding decisions](decisions/2026-12-24-founding-decisions.md) |
+| `product` `design` `growth` | A research track covers it now. `growth` results are [private](../AGENTS.md#this-repository-is-public) |
+| `settled` | Decided, mostly in the [founding decisions](decisions/2026-12-24-founding-decisions.md), and in the [technical plan](plan/README.md) |
 | `open` | Nobody covers it yet, see [open topics](#open-topics-and-when-they-matter) |
 | `later` | On purpose not in version one |
 
@@ -58,7 +58,7 @@ A label covers everything below it until another label replaces it. Update the l
 
 ## 1. Product
 
-- **1.1 Household and people** `tech` for the model, `product` for the behavior
+- **1.1 Household and people** `settled` for the model, `product` for the behavior
   - 1.1.1 One person in several households, and two roles `settled`
   - 1.1.2 Invitations by link or QR code ➕
   - 1.1.3 People without an account: a child, a grandparent, a helper ➕
@@ -66,7 +66,7 @@ A label covers everything below it until another label replaces it. Update the l
   - 1.1.5 Private things inside a shared household, such as one person's bill ➕ `settled`, see [the decision](decisions/2026-12-24-private-items.md)
   - 1.1.6 Who did what: a history that everyone can read ➕
   - 1.1.7 Several homes: a rented room, a second house, a parent's house ➕
-- **1.2 The shared engine** ➕ `tech`
+- **1.2 The shared engine** ➕ `settled`
   - 1.2.1 Bills, vehicles and appliances are all "a thing with a next date, a cost and a proof"
   - 1.2.2 Repeating dates: the 31st, leap years, moving one month only, skipping, ending
   - 1.2.3 Repeating by use: every 2,000 km or three months, whichever comes first
@@ -112,7 +112,7 @@ A label covers everything below it until another label replaces it. Update the l
   - 1.7.3 Who paid, and who owes whom ➕ `open`
   - 1.7.4 Reading a bill from a photo ➕ `later`
   - 1.7.5 Never moving money `settled`
-- **1.8 Reminders** `tech`, with timing and tone from `product`
+- **1.8 Reminders** `settled`, with timing and tone from `product`
   - 1.8.1 Four channels: in the app, email, browser, Telegram `settled`
   - 1.8.2 When, how often, to whom, quiet hours, one daily summary instead of ten messages ➕
   - 1.8.3 Acting from the reminder: paid, later, not me ➕
@@ -128,13 +128,13 @@ A label covers everything below it until another label replaces it. Update the l
 - **1.10 Measures** ➕ `product`
   - 1.10.1 One number that says Bumi helps, such as things marked done in week four
   - 1.10.2 Measuring without watching people
-- **1.11 Mobile app** `settled`: not planned, not ruled out. An installable web app is not a mobile app, and browser reminders on an iPhone need it ➕ `tech`
+- **1.11 Mobile app** `settled`: not planned, not ruled out. An installable web app is not a mobile app, and browser reminders on an iPhone need it ➕ `settled`
 
 ## 2. AI access
 
-- **2.1 CLI** `tech`: commands, output that a program can read, sign-in, distribution
-- **2.2 MCP server** `tech`: remote, for chat apps, with OAuth sign-in ➕
-- **2.3 Limits** `settled`, with details from `tech`
+- **2.1 CLI** `settled`: commands, output that a program can read, sign-in, distribution
+- **2.2 MCP server** `settled`: remote, for chat apps, with OAuth sign-in ➕
+- **2.3 Limits** `settled`
   - 2.3.1 One household per connection, a switch to turn it off, a history
   - 2.3.2 A person confirms every deletion, in the app and not in the chat
   - 2.3.3 Hostile text inside a bill or a note that tries to instruct the AI ➕
@@ -142,44 +142,44 @@ A label covers everything below it until another label replaces it. Update the l
 
 ## 3. Engineering
 
-- **3.1 Architecture** `tech`: stack, repository layout, one API contract for web, CLI and MCP
-- **3.2 Data** `tech`
+- **3.1 Architecture** `settled`: stack, repository layout, one API contract for web, CLI and MCP
+- **3.2 Data** `settled`
   - 3.2.1 Schema, indexes, migrations that also work with the previous version
   - 3.2.2 Keeping households apart, in the API and again in the database
   - 3.2.3 Rupiah as whole numbers, dates without a time zone where a date is meant ➕
   - 3.2.4 Files: storage, size, type, private links ➕
   - 3.2.5 Export, and deleting for real, backups included ➕
-- **3.3 Jobs** ➕ `tech`: a queue, retries, sending exactly once in effect
+- **3.3 Jobs** ➕ `settled`: a queue, retries, sending exactly once in effect
 - **3.4 Offline and weak connections** ➕ `open`
-- **3.5 Languages** `settled` for Indonesian and English; text files, plurals, dates and rupiah formats `tech`
-- **3.6 Quality** `tech`
+- **3.5 Languages** `settled`: Indonesian and English, text files, plurals, dates and rupiah formats
+- **3.6 Quality** `settled`
   - 3.6.1 Tests, above all for dates and permissions
   - 3.6.2 Checks in CI, speed budgets for a mid-range phone ➕
 - **3.7 Release tool** ➕ `open`: release-please or Changesets, once there is something to release
 
 ## 4. Infrastructure
 
-- **4.1 Deployment** `tech`: Coolify, staging and production by `APP_ENV`, containers, health checks, rollback, memory and processor limits
-- **4.2 Services** `tech`: email sender with its records (SPF, DKIM, DMARC), Telegram bot, browser push, file storage, domain ➕
-- **4.3 Watching** ➕ `tech`: logs, errors, uptime, and an alarm from outside when reminders stop
-- **4.4 Continuity** ➕ `tech`: backups away from the server, a restore that we have tried, a lost server
+- **4.1 Deployment** `settled`: Coolify, staging and production by `APP_ENV`, containers, health checks, rollback, memory and processor limits
+- **4.2 Services** `settled`: email sender with its records (SPF, DKIM, DMARC), Telegram bot, browser push, file storage, domain ➕
+- **4.3 Watching** ➕ `settled`: logs, errors, uptime, and an alarm from outside when reminders stop
+- **4.4 Continuity** ➕ `settled`: backups away from the server, a restore that we have tried, a lost server
 - **4.5 Cost and abuse** ➕ `open`: limits for free accounts, bots, a warning before a service costs money
 - **4.6 Hosting Bumi yourself** ➕ `open`: one guide, upgrades, without our providers
 
 ## 5. Security and privacy
 
-- **5.1 Accounts** `tech`: codes by email, long sessions, signing out everywhere, lost email, Google `later`, passkeys ➕ `later`
-- **5.2 Application** `tech`
+- **5.1 Accounts** `settled`: codes by email, long sessions, signing out everywhere, lost email, Google `later`, passkeys ➕ `later`
+- **5.2 Application** `settled`
   - 5.2.1 OWASP Top 10 and ASVS as the checklist
   - 5.2.2 Access checked for every record
   - 5.2.3 Browser defenses: content security policy, cookies, cross-origin rules
   - 5.2.4 Database roles, encryption, secrets
   - 5.2.5 A written threat model, with someone inside the household as one of the attackers ➕
-- **5.3 Household data** `tech`
+- **5.3 Household data** `settled`
   - 5.3.1 Proof files and papers hold addresses, plates and identity numbers ➕
   - 5.3.2 What a reminder may show on a locked phone ➕
   - 5.3.3 Someone who left stops getting messages at once ➕
-- **5.4 Supply chain** ➕ `tech`: lockfiles, pinned actions, who can publish the CLI
+- **5.4 Supply chain** ➕ `settled`: lockfiles, pinned actions, who can publish the CLI
 - **5.5 Incidents** ➕ `open`: response plan, and telling people in time
 
 ## 6. Design
