@@ -91,7 +91,7 @@ export function signInCommands(
     if (!(await mayEnter(email))) {
       return log("code not sent", { why: "this address has no account and may not make one" });
     }
-    if (!(await takeEmail(auth, mailPerDay))) {
+    if (!(await takeEmail(auth, "code", mailPerDay))) {
       return log("code not sent", { why: "no emails left for today" });
     }
     const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.code" });

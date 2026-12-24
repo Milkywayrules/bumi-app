@@ -8,10 +8,15 @@ import { dayIn } from "../time.ts";
 
 const atOnce = 500;
 
-/** Gives every schedule the dates that it needs now. One that is broken never stops the others. */
-export async function planEverySchedule(pool: Pool, now: Date, stopped?: AbortSignal): Promise<void> {
+/**
+ * Gives every schedule the dates that it needs now. One that is broken never stops the others. The answer is
+ * whether nearly all of them worked, because without new dates the reminders end weeks later.
+ */
+export async function planEverySchedule(pool: Pool, now: Date, stopped?: AbortSignal): Promise<boolean> {
   const db = drizzle(pool);
   let after: string | undefined;
+  let all = 0;
+  let failed = 0;
   for (;;) {
     const rows = await db
       .select({ id: schedules.id, timeZone: households.timeZone })
@@ -30,7 +35,8 @@ export async function planEverySchedule(pool: Pool, now: Date, stopped?: AbortSi
       .orderBy(asc(schedules.id))
       .limit(atOnce);
     for (const { id, timeZone } of rows) {
-      if (stopped?.aborted) return;
+      if (stopped?.aborted) return true;
+      all++;
       try {
         await db.transaction(async (tx) => {
           // Somebody who changes it now plans its dates too, so we do not wait for them.
@@ -42,10 +48,11 @@ export async function planEverySchedule(pool: Pool, now: Date, stopped?: AbortSi
           if (schedule) await planDates(tx, schedule, dayIn(timeZone, now));
         });
       } catch (error) {
+        failed++;
         log("a schedule cannot be planned", { schedule: id, ...errorKind(error) });
       }
     }
-    if (rows.length < atOnce) return;
+    if (rows.length < atOnce) return failed * 10 <= all;
     after = rows.at(-1)!.id;
   }
 }

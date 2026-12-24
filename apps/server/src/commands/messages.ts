@@ -16,7 +16,8 @@ import { asPerson, type Db } from "../db/as-person.ts";
 import { channels, deliveries, deliveryItems, occurrences, schedules, things } from "../db/tables.ts";
 import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
-import { readToken } from "../reminders/stop-link.ts";
+import { inTurn } from "../http/turns.ts";
+import { openReader } from "../reminders/stop-link.ts";
 
 const one = z.strictObject({ id });
 export const stopEmailsPath = "/api/v1/mail/unsubscribe";
@@ -119,13 +120,21 @@ export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof com
       }),
   );
 
+  const readToken = openReader(web);
   // For mail programs and for the page behind the link. The token alone decides, so no session is needed.
   forAnyone(
-    { method: "post", path: stopEmailsPath, name: "stopEmails", search: stopEmails, refuses: ["gone"] },
+    {
+      method: "post",
+      path: stopEmailsPath,
+      name: "stopEmails",
+      search: stopEmails,
+      refuses: ["gone", "too_many"],
+    },
     async ({ search: { token } }) => {
-      const whose = await readToken(web, token);
+      const whose = await readToken(token);
       if (!whose) throw new Refusal("gone");
-      await asPerson(web, whose.personId, (db) => turn(db, whose.personId, whose.channelId, false));
+      const { personId, channelId } = whose;
+      await inTurn(personId, () => asPerson(web, personId, (db) => turn(db, personId, channelId, false)));
     },
   );
 }

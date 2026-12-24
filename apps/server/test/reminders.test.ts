@@ -280,7 +280,6 @@ test("a refused email is tried again later, and an address that is wrong is not"
   await sql("update app.delivery set send_at = now()");
   await sendSummaries(worker, how);
   expect(tries).toBe(2);
-  expect(await messagesLeft(worker)).toBe(true);
 
   await sql("update app.delivery set status = 'retry', attempts = 4 where channel_id is not null");
   await sendSummaries(worker, refuses(500));
@@ -300,18 +299,137 @@ test("a message that cannot be written does not hold back the others", async () 
   expect(sent.map(({ to }) => to)).toEqual(["bagas@example.com"]);
 });
 
-test("reminders leave a part of the emails of a day for sign-in codes", async () => {
-  const { person, how, worker, sent, world, web, newBrowser } = await newWorld(10);
+test("codes and reminders each keep a part of the emails of a day", async () => {
+  const { person, how, worker, sent, world, web, newBrowser, sql } = await newWorld(10);
   const { browser } = await person("sari");
   await bill(browser, await home(browser), "Listrik");
   await planSummaries(worker, new Date(world.clock));
   // One code left already.
-  for (let i = 1; i < 7; i++) expect(await takeEmail(web, 10)).toBe(true);
+  for (let i = 1; i < 8; i++) expect(await takeEmail(web, "code", 10)).toBe(true);
+  expect(await takeEmail(web, "code", 10)).toBe(false);
+  await sendSummaries(worker, how);
+  expect(sent).toHaveLength(1);
+
+  await sql("delete from app.rate_limit where key like 'mail%'");
+  for (let i = 0; i < 7; i++) expect(await takeEmail(worker, "reminder", 10)).toBe(true);
+  expect(await takeEmail(worker, "reminder", 10)).toBe(false);
+  await newBrowser().signIn("bagas@example.com");
+});
+
+test("an email company that is away does not use up the emails of the day", async () => {
+  const { person, how, worker, sent, world, sql } = await newWorld(2);
+  const { browser } = await person("sari");
+  await sql("delete from app.rate_limit where key like 'mail%'");
+  await bill(browser, await home(browser), "Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  for (let i = 0; i < 3; i++) {
+    await sendSummaries(worker, { ...how, sendMail: () => Promise.reject(new MailError(500)) });
+    await sql("update app.delivery set send_at = now()");
+  }
+  await sendSummaries(worker, how);
+  expect(sent).toHaveLength(1);
+});
+
+test("nothing leaves after somebody left the home, or on another day", async () => {
+  const { person, how, worker, sent, world, sql, join } = await newWorld();
+  const [sari, bagas] = [await person("sari"), await person("bagas")];
+  const path = await home(sari.browser);
+  await join(path, bagas.id);
+  await bill(sari.browser, path, "Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  await sendSummaries(worker, { ...how, sendMail: () => Promise.reject(new MailError(500)) });
+  await sql(`update app.membership set left_at = now() where person_id = '${bagas.id}';
+    update app.delivery set send_at = now()`);
+  world.clock = "2027-01-14T00:30:00Z";
   await sendSummaries(worker, how);
   expect(sent).toEqual([]);
-  await newBrowser().signIn("bagas@example.com");
-  for (let i = 8; i < 10; i++) expect(await takeEmail(web, 10)).toBe(true);
-  expect(await takeEmail(web, 10)).toBe(false);
+});
+
+test("somebody who left before the second try gets nothing, and the others do", async () => {
+  const { person, how, worker, sent, world, sql, join } = await newWorld();
+  const [sari, bagas] = [await person("sari"), await person("bagas")];
+  const path = await home(sari.browser);
+  await join(path, bagas.id);
+  await bill(sari.browser, path, "Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  await sendSummaries(worker, { ...how, sendMail: () => Promise.reject(new MailError(500)) });
+  await sql(`update app.membership set left_at = now() where person_id = '${bagas.id}';
+    update app.delivery set send_at = now()`);
+  await sendSummaries(worker, how);
+  expect(sent.map(({ to }) => to)).toEqual(["sari@example.com"]);
+});
+
+test("what is paid, sold or closed between the plan and the email is not in it", async () => {
+  const { person, how, worker, sent, world, sql } = await newWorld();
+  const { browser } = await person("sari");
+  const [path, closing] = [await home(browser), await home(browser)];
+  const things = [];
+  for (const name of ["Listrik", "Air", "Motor"]) things.push(await bill(browser, path, name));
+  await bill(browser, closing, "Kontrakan");
+  await planSummaries(worker, new Date(world.clock));
+  const { items } = await ok(browser, "GET", `${path}/occurrences?from=2027-01-01&to=2027-01-31`);
+  const done = { clientId: uuid(), version: 1, settledOn: "2027-01-12" };
+  await ok(browser, "POST", `${path}/occurrences/${items[0].id}/done`, done);
+  await ok(browser, "POST", `${path}/things/${things[2].id}/archive`, { version: 1, archived: true });
+  await sql(`update app.household set deleted_at = now(), erase_after = now() + interval '30 days'
+    where id = '${closing.split("/")[2]}'`);
+  await sendSummaries(worker, how);
+  expect(sent.map(({ text }) => text.split("\n\n")[0])).toEqual([
+    "- Air: Tagihan, jatuh tempo Rabu, 20 Januari",
+  ]);
+});
+
+test("the message of a new day waits for the one that is in the air", async () => {
+  const { person, how, worker, sent, world } = await newWorld();
+  const { browser } = await person("sari");
+  await bill(browser, await home(browser), "Listrik", { remindDays: [-7, -6] });
+  await planSummaries(worker, new Date(world.clock));
+  const inTheAir = Promise.withResolvers<void>();
+  const arrives = Promise.withResolvers<void>();
+  let first = 0;
+  const sendMail = () => (first++, inTheAir.resolve(), arrives.promise);
+  const slow = sendSummaries(worker, { ...how, sendMail });
+  await inTheAir.promise;
+  world.clock = "2027-01-14T00:30:00Z";
+  await planSummaries(worker, new Date(world.clock));
+  await sendSummaries(worker, how);
+  expect(sent).toEqual([]);
+  arrives.resolve();
+  await slow;
+  await sendSummaries(worker, how);
+  // One for each day, whoever of the two sends the second.
+  expect(first + sent.length).toBe(2);
+});
+
+test("somebody who waits to be let in is told nothing", async () => {
+  const { at, person, sql } = await newWorld();
+  const [sari, bagas] = [await person("sari"), await person("bagas")];
+  const path = await home(sari.browser);
+  await sql(`insert into app.membership (household_id, person_id, role)
+    values ('${path.split("/")[2]}', '${bagas.id}', 'member')`);
+  await bill(sari.browser, path, "Listrik");
+  expect((await at("2027-01-13T01:00:00Z")).map(({ to }) => to)).toEqual(["sari@example.com"]);
+  expect(await messages(bagas.browser)).toEqual([]);
+});
+
+test("when every email is refused, the alarm rings", async () => {
+  const { person, how, worker, world, sql } = await newWorld();
+  const { browser } = await person("sari");
+  await bill(browser, await home(browser), "Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  await sendSummaries(worker, { ...how, sendMail: () => Promise.reject(new MailError(422)) });
+  expect(await messagesLeft(worker)).toBe(false);
+  await sql(`insert into app.delivery (person_id, channel_id, kind, slot, status)
+    select person_id, id, 'day', '2027-01-12', 'sent' from app.channel`);
+  expect(await messagesLeft(worker)).toBe(true);
+});
+
+test("a name cannot bring a link or a line of its own into our email", async () => {
+  const { at, person } = await newWorld();
+  const { browser } = await person("sari");
+  await bill(browser, await home(browser), "Buka https://evil.example/a\n\nSalam \u202eibu");
+  const [mail] = await at("2027-01-13T01:00:00Z");
+  expect(mail!.text).toBe("- Buka https evil. example/a Salam ibu: Tagihan, jatuh tempo Rabu, 20 Januari");
 });
 
 test("the link in the email ends the emails without a sign-in, and does nothing else", async () => {
@@ -373,8 +491,10 @@ test("every schedule gets its dates, and a broken one does not stop the others",
       if new.schedule_id = '${broken.schedules[0].id}' then raise exception 'broken'; end if; return new; end $$;
     create trigger break_it before insert on app.occurrence for each row execute function app.break_it()`);
   lines.length = 0;
-  await planEverySchedule(worker, new Date("2027-04-10T00:00:00Z"));
-  await planEverySchedule(worker, new Date("2027-04-10T00:00:00Z"));
+  const now = new Date("2027-04-10T00:00:00Z");
+  expect(await planEverySchedule(worker, now)).toBe(false);
+  for (let i = 0; i < 9; i++) await bill(browser, path, `Lain ${i}`);
+  expect(await planEverySchedule(worker, now)).toBe(true);
   const { items } = await ok(browser, "GET", `${path}/occurrences?from=2027-01-01&to=2027-12-31`);
   const daysOf = (name: string) =>
     items
@@ -392,7 +512,10 @@ test("a home with very many late dates still gets a message", async () => {
   const path = await home(browser);
   const daily = { mode: "fixed", anchorDate: "2026-06-01", everyN: 1, everyUnit: "day" };
   for (let i = 0; i < 4; i++) await bill(browser, path, `Harian ${i}`, {}, daily);
+  await bill(browser, path, "Listrik");
   const [mail] = await at("2027-01-13T01:00:00Z");
+  // What is new or still to do comes first.
+  expect(mail!.text).toMatch(/^- Listrik: Tagihan, jatuh tempo Rabu, 20 Januari\n/);
   expect(mail!.text!.split("\n")).toHaveLength(21);
   expect(mail!.text).toMatch(/\n- dan \d+ lagi$/);
   expect((await messages(browser))[0].dates).toHaveLength(limits.pageSizeMax);

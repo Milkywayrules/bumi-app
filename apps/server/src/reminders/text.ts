@@ -5,8 +5,16 @@ import type { Due } from "./due.ts";
 
 const mostLines = 20;
 
-/** A name can hold a line break, and then it would look like a sentence of ours. */
-const oneLine = (text: string) => text.replaceAll(/\s+/g, " ");
+/**
+ * A name comes from somebody at home, and the email comes from us. So a name never brings a line of its own,
+ * hidden characters, or anything that a mail program turns into a link.
+ */
+const harmless = (text: string) =>
+  text
+    .replaceAll(/\s+/g, " ")
+    .replaceAll(/[\p{Cc}\p{Cf}]/gu, "")
+    .replaceAll("://", " ")
+    .replaceAll(/(?<=[\p{L}\p{N}])\.(?=\p{L})/gu, ". ");
 
 /** The email of a day. It has names and days, and no amount, because a locked phone may show it. */
 export async function textOf(
@@ -31,8 +39,8 @@ export async function textOf(
   const hidden = due.length - shared.length;
   const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;
   const lines = shared.slice(0, mostLines).map(({ thing, title, home, day }) => {
-    const values = { thing: oneLine(thing), title: oneLine(title), when: when(day) };
-    return manyHomes ? t("lineAtHome", { ...values, home: oneLine(home) }) : t("line", values);
+    const values = { thing: harmless(thing), title: harmless(title), when: when(day) };
+    return manyHomes ? t("lineAtHome", { ...values, home: harmless(home) }) : t("line", values);
   });
   if (shared.length > mostLines) lines.push(t("more", { count: shared.length - mostLines }));
   if (hidden > 0) lines.push(t("personal", { count: hidden }));

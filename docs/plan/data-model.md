@@ -127,12 +127,12 @@ stateDiagram-v2
   waiting --> cancelled: all done, or left the home
 ```
 
-1. **Plan.** For each open date, list its reminder days as real dates, from `moved_to`, else the earlier of `due_on` and `guess_on`, plus the end of a snooze, and with `then_weekly` every week after that. Take the days up to today that no `sent` message covered. Several missed days become one line. Because the real day is stored, a date that moves is reminded again.
+1. **Plan.** For each open date, list its reminder days as real dates, from `moved_to`, else the earlier of `due_on` and `guess_on`, plus the end of a snooze, and with `then_weekly` every week after that. Take the days up to today that no `sent` message covered. Several missed days become one line. Because the real day is stored, a date that moves is reminded again. So is one that a changed rule has replaced, once.
    - Leave out: things in the bin or archived, deleted schedules, homes that are closing, snoozed dates, people who muted the home.
    - First cancel summaries of earlier days that never left. So a server that was down for two days causes one message.
 2. **Take.** `for update skip locked` gives each message to one worker. The unique key (person, channel, day) stops a second one.
 3. **Write the text now** and store it in `payload`. Read again what the person may see. Paid, snoozed or left since then means it is not in the message. Nothing left means nothing is sent.
-4. **Send outside the transaction**, then store the result. A repeat sends the stored text, because the provider refuses the same key with other words. Empty `payload` once it is sent.
+4. **Send outside the transaction**, then store the result. A repeat sends the stored text, because the provider refuses the same key with other words. On another day, or when the person has left one of the homes in it, it is cancelled instead. Empty `payload` once it is sent.
 
 The email company refuses nothing twice: an address or a text that it does not accept is not tried again. A message that cannot be written waits 5 minutes, so that it does not hold back the others. A day without news gets a row that is `cancelled`, so the worker looks only once.
 
@@ -143,13 +143,13 @@ Who gets it: the person in charge. Two days before the date the backup too, if n
 | Channel | Repeating is safe because | Details |
 | --- | --- | --- |
 | In the app | It is a row in the database | The source of truth. Works when all others fail |
-| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. At most 70% of `MAIL_PER_DAY`, because the rest is for sign-in codes. The provider reports bounces, and they switch the channel to `broken` |
+| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Reminders use 70% of `MAIL_PER_DAY` at most and codes 80%, so neither can take all of it. The provider reports bounces, and they switch the channel to `broken` |
 | Telegram | It has no such key, so we repeat once at most | Private chats only. `403` means `broken`, `429` means wait as long as it says |
 | Browser push | The same `Topic` replaces the message | `404` and `410` mean `broken`. Only known push services are called, see [security](security.md#browser-push) |
 
 A message names the thing, what is due and the day. It shows no amount, address, plate or proof, because it can appear on a locked phone.
 
-A broken channel shows a notice in the app, and the message goes to the next working channel. The worker reports to the alarm service only after it has checked that today's messages have left, so a worker that runs but sends nothing also raises an alarm.
+A broken channel shows a notice in the app, and the message goes to the next working channel. The worker reports to the alarm service only after it has checked that today's messages have left and that nearly all schedules got their dates, so a worker that runs but sends nothing also raises an alarm.
 
 ## Going away
 

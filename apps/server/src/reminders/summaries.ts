@@ -6,9 +6,9 @@ import type { Db } from "../db/as-person.ts";
 import { channels, deliveries } from "../db/tables.ts";
 import { errorKind, log } from "../log.ts";
 import { type Mail, MailError, type SendMail } from "../mail.ts";
-import { partForReminders, takeEmail } from "../mail-of-today.ts";
+import { takeEmail } from "../mail-of-today.ts";
 import { dayIn, timeIn } from "../time.ts";
-import { cover, dueFor } from "./due.ts";
+import { cover, dueFor, stillAtHome } from "./due.ts";
 import { textOf } from "./text.ts";
 
 type Reader = { personId: string; locale: Locale; timeZone: string };
@@ -17,16 +17,18 @@ type Reader = { personId: string; locale: Locale; timeZone: string };
  * Makes the message of the day for everybody whose hour has come: in the app at once, and one that waits
  * for each channel. It says how many people it failed for, because nobody else would notice.
  */
-export async function planSummaries(pool: Pool, now: Date): Promise<number> {
+export async function planSummaries(pool: Pool, now: Date, stopped?: AbortSignal): Promise<number> {
   const { rows } = await pool.query<Reader & { remindAt: string; last: Day | null }>(`
     select p.id as "personId", s.locale, s.time_zone as "timeZone", s.remind_at::text as "remindAt",
       (select max(slot) from app.delivery d
-        where d.person_id = p.id and d.channel_id is null and d.kind = 'day') as last
+        where d.person_id = p.id and d.channel_id is null and d.kind = 'day'
+          and d.send_at > now() - interval '3 days') as last
     from app.person p join app.person_setting s on s.person_id = p.id
     where p.erased_at is null and s.erase_requested_at is null
   `);
   let failed = 0;
   for (const { remindAt, last, ...reader } of rows) {
+    if (stopped?.aborted) break;
     try {
       const today = dayIn(reader.timeZone, now);
       // Not twice for one day, also when the phone travels west over midnight.
@@ -42,7 +44,7 @@ export async function planSummaries(pool: Pool, now: Date): Promise<number> {
 
 async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
   const { personId } = reader;
-  const inApp = await dueFor(db, reader, null, today);
+  const inApp = await dueFor(db, reader.personId, null, today);
   const [message] = await db
     .insert(deliveries)
     // A day without news gets a row too, so that we look only once.
@@ -78,7 +80,7 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
           ),
         ),
       );
-    if ((await dueFor(db, reader, channelId, today)).length > 0)
+    if ((await dueFor(db, reader.personId, channelId, today)).length > 0)
       await db.insert(deliveries).values({ personId, channelId, kind: "day", slot: today });
   }
 }
@@ -175,6 +177,9 @@ async function takeInside(
           and(inArray(deliveries.status, ["waiting", "retry"]), lte(deliveries.sendAt, sql`now()`)),
           and(eq(deliveries.status, "sending"), lt(deliveries.leaseUntil, sql`now()`)),
         ),
+        // The one of yesterday can still be in the air, and only after it we know what is new.
+        sql`not exists (select from app.delivery other where other.channel_id = ${deliveries.channelId}
+          and other.id <> ${deliveries.id} and other.status = 'sending' and other.lease_until >= now())`,
       ),
     )
     .orderBy(deliveries.sendAt)
@@ -200,10 +205,14 @@ async function takeInside(
   const reader = readers[0];
   if (!reader) return end("cancelled");
 
+  const today = dayIn(reader.timeZone, how.now());
   let payload = row.payload as Payload | null;
-  if (!payload) {
-    const today = dayIn(reader.timeZone, how.now());
-    const due = await dueFor(db, reader, channelId, today);
+  if (payload) {
+    // These words are from an earlier try and cannot change any more. On another day they would be wrong, and
+    // somebody who left a home since then must not read about it.
+    if (row.slot < today || !(await stillAtHome(db, row.id, reader.personId))) return end("cancelled");
+  } else {
+    const due = await dueFor(db, reader.personId, channelId, today);
     // Paid, snoozed or left since then.
     if (due.length === 0) return end("cancelled");
     await cover(db, row.id, due);
@@ -219,7 +228,8 @@ async function takeInside(
     const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
     payload = { to: reader.email, ...words, stopUrl };
   }
-  if (!(await takeEmail(client, Math.floor(how.mailPerDay * partForReminders)))) {
+  // The email company does not count what it refused, so only the first try takes one.
+  if (row.attempts === 0 && !(await takeEmail(client, "reminder", how.mailPerDay))) {
     log("no emails left for reminders today");
     return "nothing";
   }

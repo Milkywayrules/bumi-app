@@ -1,9 +1,17 @@
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
+import {
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  type KeyObject,
+  sign,
+  verify,
+} from "node:crypto";
 import type { Pool } from "pg";
 
 // The worker signs and the server checks, and neither has a secret of the other. So the worker keeps the
 // private key in the database, where the server can only read the public one.
 const name = "stop-emails";
+const shape = /^([0-9a-f-]{36})\.([0-9a-f-]{36})\.([\w-]{86})$/;
 
 /** Makes the key at the first start. */
 async function privateKey(pool: Pool): Promise<string> {
@@ -31,17 +39,24 @@ export async function openSigner(pool: Pool): Promise<(personId: string, channel
   };
 }
 
-/** Whose emails this token ends, or null when it is not from us. */
-export async function readToken(
-  web: Pool,
-  token: string,
-): Promise<{ personId: string; channelId: string } | null> {
-  const [personId = "", channelId = "", signature = "", ...more] = token.split(".");
-  const { rows } = await web.query<{ public: string }>("select public from app.server_key where name = $1", [
-    name,
-  ]);
-  if (!rows[0] || more.length > 0) return null;
-  const what = Buffer.from(`${personId}.${channelId}`);
-  const ours = verify(null, what, createPublicKey(rows[0].public), Buffer.from(signature, "base64url"));
-  return ours ? { personId, channelId } : null;
+export type ReadToken = (token: string) => Promise<{ personId: string; channelId: string } | null>;
+
+/** Says whose emails a token ends, or null when it is not from us. */
+export function openReader(web: Pool): ReadToken {
+  // Kept once it is found, because anybody may call this as often as they like.
+  let key: KeyObject | undefined;
+  return async (token) => {
+    const [, personId, channelId, signature] = shape.exec(token) ?? [];
+    if (!personId || !channelId || !signature) return null;
+    if (!key) {
+      const { rows } = await web.query<{ public: string }>(
+        "select public from app.server_key where name = $1",
+        [name],
+      );
+      if (!rows[0]) return null;
+      key = createPublicKey(rows[0].public);
+    }
+    const what = Buffer.from(`${personId}.${channelId}`);
+    return verify(null, what, key, Buffer.from(signature, "base64url")) ? { personId, channelId } : null;
+  };
 }

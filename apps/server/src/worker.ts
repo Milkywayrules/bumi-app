@@ -40,18 +40,21 @@ await start("worker", async () => {
   };
   const signEvery = settings.SIGN_EVERY_SECONDS * 1000;
   let lastSign = -Infinity;
+  let datesWork = true;
   const stops = [
     // Every hour, so that a new day is planned soon in every time zone.
-    repeat("dates", hour, (stopped) => planEverySchedule(pool, new Date(), stopped)),
+    repeat("dates", hour, async (stopped) => {
+      datesWork = await planEverySchedule(pool, new Date(), stopped);
+    }),
     repeat("reminders", Math.min(30_000, signEvery), async (stopped) => {
-      const failed = await planSummaries(pool, new Date());
+      const failed = await planSummaries(pool, new Date(), stopped);
       await sendSummaries(pool, sending, stopped);
       if (performance.now() - lastSign < signEvery) return;
-      if (failed === 0 && (await messagesLeft(pool))) {
+      if (datesWork && failed === 0 && (await messagesLeft(pool))) {
         await signOfLife(settings, "reminders");
         lastSign = performance.now();
       } else {
-        log("messages are late");
+        log("messages are late or dates are missing");
       }
     }),
     repeat("mail", Math.min(hour, signEvery * 12), async () => {
