@@ -13,10 +13,11 @@ import type { commands, Env, Person, WhoAsks } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import type { InBackground } from "../background.ts";
 import { log } from "../log.ts";
+import { takeEmail } from "../mail-of-today.ts";
 import type { SendMail } from "../mail.ts";
 import { forgetCode, newBrowser, newCode, useCode } from "../sign-in/codes.ts";
 import type { Library } from "../sign-in/library.ts";
-import { limitCodes, mailLeft, networkOf } from "../sign-in/limit.ts";
+import { limitCodes, networkOf } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 
 export type SignInNeeds = {
@@ -90,7 +91,7 @@ export function signInCommands(
     if (!(await mayEnter(email))) {
       return log("code not sent", { why: "this address has no account and may not make one" });
     }
-    if (!(await mailLeft(auth, seal, mailPerDay))) {
+    if (!(await takeEmail(auth, mailPerDay))) {
       return log("code not sent", { why: "no emails left for today" });
     }
     const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.code" });

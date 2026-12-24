@@ -41,11 +41,6 @@ export async function limitCodes(pool: Pool, seal: Seal, email: string, network:
   }
 }
 
-/** All emails of a day, because the plan of the email company has a limit. */
-export async function mailLeft(pool: Pool, seal: Seal, perDay: number): Promise<boolean> {
-  return (await secondsToWait(pool, seal("mail"), perDay, day)) === 0;
-}
-
 /** One customer can get 65,536 IPv6 networks, a /48, so all of them count as one. */
 export function networkOf(address: string | undefined): string {
   if (!address) return "unknown";

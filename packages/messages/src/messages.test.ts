@@ -9,8 +9,9 @@ const sentences = (part: object, path = ""): [string, string][] =>
       ? [[`${path}${key}`, value] as [string, string]]
       : sentences(value as object, `${path}${key}.`),
   );
-// Knows only simple values. The first plural needs a real parser here.
-const values = (sentence: string) => [...sentence.matchAll(/\{(\w+)/g)].map(([, name]) => name).toSorted();
+// A value has a comma or the end behind it, and the words of a plural do not.
+const values = (sentence: string) =>
+  [...sentence.matchAll(/\{(\w+)[,}]/g)].map(([, name]) => name).toSorted();
 
 test("both languages have the same sentences, with the same values in them", async () => {
   const [id, en] = await Promise.all(locales.map(async (locale) => sentences(await loadMessages[locale]())));

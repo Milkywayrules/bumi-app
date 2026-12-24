@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { Client } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { openPool } from "../src/db/pool.ts";
-import { messagesLeft } from "../src/reminders.ts";
+import { messagesLeft } from "../src/reminders/late.ts";
 import { repeat } from "../src/repeat.ts";
 import { siteOpens } from "../src/site.ts";
 import { newDatabase } from "./database.ts";
@@ -118,8 +118,8 @@ test("a message that is stuck holds back the sign of life", async () => {
   expect(await messagesLeft(pool)).toBe(true);
   await db.query(`
     insert into app.person (id, name) values ('00000000-0000-0000-0000-000000000001', 'Sari');
-    insert into app.delivery (person_id, channel_id, kind, slot, send_at)
-      select person_id, id, 'day', '2027-01-20', now() - interval '16 minutes' from app.channel;
+    insert into app.delivery (id, person_id, channel_id, kind, slot, status, send_at)
+      select uuidv7(interval '-16 minutes'), person_id, id, 'day', '2027-01-20', 'retry', now() + interval '1 hour' from app.channel;
   `);
   expect(await messagesLeft(pool)).toBe(false);
   await db.end();

@@ -6,4 +6,11 @@ export async function tidy(pool: Pool): Promise<void> {
   await pool.query("delete from auth.session where expires_at < now()");
   // The longest limit counts one day.
   await pool.query("delete from app.rate_limit where since < now() - interval '2 days'");
+  // Not a message about a date that is still open, or we would remind of the same day again.
+  await pool.query(`
+    delete from app.delivery d
+    where uuid_extract_timestamp(d.id) < now() - case d.status when 'cancelled' then interval '30 days' else interval '1 year' end
+      and not exists (select from app.delivery_item i join app.occurrence o on o.id = i.occurrence_id
+        where i.delivery_id = d.id and o.status = 'open')
+  `);
 }

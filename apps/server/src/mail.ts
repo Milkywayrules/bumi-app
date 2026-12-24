@@ -7,6 +7,8 @@ export type Mail = {
   text: string;
   /** The provider sends two emails with the same key only once. */
   key: string;
+  /** Where a mail program sends a person who wants no more of these. */
+  stopUrl?: string;
 };
 export type SendMail = (mail: Mail) => Promise<void>;
 
@@ -21,7 +23,7 @@ export class MailError extends Error {
 
 /** Sends through Resend. A computer of the crew without a key shows the email instead. */
 export function openMail(
-  settings: Pick<Settings<"server">, "APP_ENV" | "MAIL_FROM" | "RESEND_API_KEY">,
+  settings: Pick<Settings<"server" | "worker">, "APP_ENV" | "MAIL_FROM" | "RESEND_API_KEY">,
 ): SendMail {
   const { APP_ENV, MAIL_FROM, RESEND_API_KEY } = settings;
   if (!RESEND_API_KEY) {
@@ -31,7 +33,7 @@ export function openMail(
       process.stdout.write(`\nEmail to ${to}\n${subject}\n\n${text}\n\n`);
     };
   }
-  return async ({ to, subject, text, key }) => {
+  return async ({ to, subject, text, key, stopUrl }) => {
     const answer = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -39,7 +41,19 @@ export function openMail(
         "Content-Type": "application/json",
         "Idempotency-Key": key,
       },
-      body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, text }),
+      body: JSON.stringify({
+        from: MAIL_FROM,
+        to: [to],
+        subject,
+        text,
+        ...(stopUrl && {
+          // RFC 8058: the mail program shows its own button.
+          headers: {
+            "List-Unsubscribe": `<${stopUrl}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        }),
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     await answer.body?.cancel();

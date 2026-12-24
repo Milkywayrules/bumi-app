@@ -1,0 +1,173 @@
+import {
+  changeChannel,
+  channel,
+  type Day,
+  id,
+  listOf,
+  message,
+  page,
+  pageQuery,
+  stopEmails,
+} from "@app/contract";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import type { Pool } from "pg";
+import { z } from "zod";
+import { asPerson, type Db } from "../db/as-person.ts";
+import { channels, deliveries, deliveryItems, occurrences, schedules, things } from "../db/tables.ts";
+import type { commands } from "../http/command.ts";
+import { Refusal } from "../http/refusal.ts";
+import { readToken } from "../reminders/stop-link.ts";
+
+const one = z.strictObject({ id });
+export const stopEmailsPath = "/api/v1/mail/unsubscribe";
+
+export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof commands>, web: Pool) {
+  forPerson(
+    {
+      method: "get",
+      path: "/api/v1/messages",
+      name: "listMessages",
+      search: pageQuery.extend({ after: id.optional() }),
+      answer: page(message),
+    },
+    (person, { search: { after, limit } }) =>
+      asPerson(web, person.id, async (db) => {
+        const rows = await db
+          .select()
+          .from(deliveries)
+          .where(
+            and(
+              eq(deliveries.personId, person.id),
+              eq(deliveries.kind, "day"),
+              isNull(deliveries.channelId),
+              eq(deliveries.status, "sent"),
+              after ? lt(deliveries.id, after) : undefined,
+            ),
+          )
+          .orderBy(desc(deliveries.id))
+          .limit(limit + 1);
+        const shown = rows.slice(0, limit);
+        const dates = await datesIn(
+          db,
+          shown.map((row) => row.id),
+        );
+        return {
+          items: shown.map((row) => ({
+            id: row.id,
+            day: row.slot,
+            sentAt: row.sentAt!.toISOString(),
+            readAt: row.readAt?.toISOString() ?? null,
+            dates: dates.filter(({ messageId }) => messageId === row.id).map(({ date }) => date),
+          })),
+          next: rows.length > limit ? shown.at(-1)!.id : null,
+        };
+      }),
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/messages/{id}/read",
+      name: "readMessage",
+      params: one,
+      refuses: ["not_found"],
+    },
+    (person, { params }) =>
+      asPerson(web, person.id, async (db) => {
+        const { rowCount } = await db
+          .update(deliveries)
+          .set({ readAt: sql`coalesce(${deliveries.readAt}, now())` })
+          .where(
+            and(
+              eq(deliveries.id, params.id),
+              eq(deliveries.personId, person.id),
+              isNull(deliveries.channelId),
+              eq(deliveries.status, "sent"),
+            ),
+          );
+        if (rowCount === 0) throw new Refusal("not_found");
+      }),
+  );
+
+  forPerson(
+    { method: "get", path: "/api/v1/channels", name: "listChannels", answer: listOf(channel) },
+    (person) =>
+      asPerson(web, person.id, async (db) => ({
+        items: await db
+          .select()
+          .from(channels)
+          .where(eq(channels.personId, person.id))
+          .orderBy(asc(channels.id)),
+      })),
+  );
+
+  forPerson(
+    {
+      method: "patch",
+      path: "/api/v1/channels/{id}",
+      name: "changeChannel",
+      params: one,
+      body: changeChannel,
+      answer: channel,
+      refuses: ["not_found"],
+    },
+    (person, { params, body: { on } }) =>
+      asPerson(web, person.id, async (db) => {
+        const row = await turn(db, person.id, params.id, on);
+        if (!row) throw new Refusal("not_found");
+        return row;
+      }),
+  );
+
+  // For mail programs and for the page behind the link. The token alone decides, so no session is needed.
+  forAnyone(
+    { method: "post", path: stopEmailsPath, name: "stopEmails", search: stopEmails, refuses: ["gone"] },
+    async ({ search: { token } }) => {
+      const whose = await readToken(web, token);
+      if (!whose) throw new Refusal("gone");
+      await asPerson(web, whose.personId, (db) => turn(db, whose.personId, whose.channelId, false));
+    },
+  );
+}
+
+async function turn(db: Db, personId: string, channelId: string, on: boolean) {
+  const [row] = await db
+    .update(channels)
+    .set({ status: on ? "on" : "off" })
+    .where(and(eq(channels.id, channelId), eq(channels.personId, personId)))
+    .returning();
+  return row;
+}
+
+/** The walls of the database hide the dates of a home where the person lives no more. */
+async function datesIn(db: Db, messageIds: string[]) {
+  if (messageIds.length === 0) return [];
+  const theDay = sql<Day | null>`coalesce(${occurrences.movedTo}, least(${occurrences.dueOn}, ${occurrences.guessOn}))`;
+  const rows = await db
+    .selectDistinct({
+      messageId: deliveryItems.deliveryId,
+      id: occurrences.id,
+      homeId: occurrences.householdId,
+      thing: { id: things.id, name: things.name, kind: things.kind, template: things.template },
+      title: schedules.title,
+      day: theDay,
+      status: occurrences.status,
+    })
+    .from(deliveryItems)
+    .innerJoin(occurrences, eq(occurrences.id, deliveryItems.occurrenceId))
+    .innerJoin(schedules, eq(schedules.id, occurrences.scheduleId))
+    .innerJoin(things, eq(things.id, schedules.thingId))
+    .where(
+      and(
+        inArray(deliveryItems.deliveryId, messageIds),
+        ne(occurrences.status, "replaced"),
+        isNull(schedules.deletedAt),
+        isNull(things.deletedAt),
+      ),
+    )
+    .orderBy(sql`${theDay} asc nulls last`, asc(occurrences.id));
+  return rows.map(({ messageId, status, ...date }) => ({
+    messageId,
+    date: { ...date, status: status as "open" | "done" | "skipped" },
+  }));
+}

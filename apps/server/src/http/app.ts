@@ -8,6 +8,7 @@ import { datesCommands } from "../commands/dates.ts";
 import { entriesCommands } from "../commands/entries.ts";
 import { homesCommands } from "../commands/homes.ts";
 import { meCommands } from "../commands/me.ts";
+import { messagesCommands, stopEmailsPath } from "../commands/messages.ts";
 import { schedulesCommands } from "../commands/schedules.ts";
 import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.ts";
 import { thingsCommands } from "../commands/things.ts";
@@ -63,6 +64,8 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   app.use(async (c, next) => {
     const changes = c.req.method !== "GET" && c.req.method !== "HEAD";
     // A browser names the page that asks, and no other page can write our name there.
+    // A mail program has no page. It sends a signed token and no cookie, so there is nothing to steal.
+    if (c.req.path === stopEmailsPath) return next();
     if (changes && c.req.header("Origin") !== publicUrl) return refuse(c, new Refusal("wrong_origin"));
     await next();
   });
@@ -75,6 +78,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   const ours = commands(app, personOf(library));
   signInCommands(ours, needs);
   meCommands(ours, web);
+  messagesCommands(ours, web);
   const atHome = homeCommands(ours, web, needs.seal, needs.now ?? (() => new Date()));
   homesCommands(ours, atHome, web);
   thingsCommands(atHome);

@@ -134,6 +134,8 @@ stateDiagram-v2
 3. **Write the text now** and store it in `payload`. Read again what the person may see. Paid, snoozed or left since then means it is not in the message. Nothing left means nothing is sent.
 4. **Send outside the transaction**, then store the result. A repeat sends the stored text, because the provider refuses the same key with other words. Empty `payload` once it is sent.
 
+The email company refuses nothing twice: an address or a text that it does not accept is not tried again. A message that cannot be written waits 5 minutes, so that it does not hold back the others. A day without news gets a row that is `cancelled`, so the worker looks only once.
+
 Notices, such as "somebody claims this home", and test messages use the same table without waiting for the morning. They hold a code and values, and never a sentence. The same news leaves the app once a day at most. Inside the app it becomes unread again each time. A test goes out once a minute at most.
 
 Who gets it: the person in charge. Two days before the date the backup too, if nobody said "Saya urus". Without a person in charge, everybody at home who has not muted it.
@@ -141,11 +143,11 @@ Who gets it: the person in charge. Two days before the date the backup too, if n
 | Channel | Repeating is safe because | Details |
 | --- | --- | --- |
 | In the app | It is a row in the database | The source of truth. Works when all others fail |
-| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. The provider reports bounces, and they switch the channel to `broken` |
+| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. At most 70% of `MAIL_PER_DAY`, because the rest is for sign-in codes. The provider reports bounces, and they switch the channel to `broken` |
 | Telegram | It has no such key, so we repeat once at most | Private chats only. `403` means `broken`, `429` means wait as long as it says |
 | Browser push | The same `Topic` replaces the message | `404` and `410` mean `broken`. Only known push services are called, see [security](security.md#browser-push) |
 
-A message names the thing and the day. It shows no amount, address, plate or proof, because it can appear on a locked phone.
+A message names the thing, what is due and the day. It shows no amount, address, plate or proof, because it can appear on a locked phone.
 
 A broken channel shows a notice in the app, and the message goes to the next working channel. The worker reports to the alarm service only after it has checked that today's messages have left, so a worker that runs but sends nothing also raises an alarm.
 

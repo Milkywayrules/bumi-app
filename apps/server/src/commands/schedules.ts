@@ -147,7 +147,7 @@ export async function saveSchedule(
   path = "",
 ): Promise<ScheduleRow> {
   const { db, home, today } = at;
-  await mustLiveHere(at, { assigneeId: values.assigneeId, backupId: values.backupId });
+  await mustLiveHere(at, { [`${path}assigneeId`]: values.assigneeId, [`${path}backupId`]: values.backupId });
   const [added] = await db
     .insert(schedules)
     .values({ ...values, ...columnsOf(rule), mode: rule.mode, householdId: home.id, thingId })

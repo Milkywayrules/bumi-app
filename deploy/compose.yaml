@@ -84,6 +84,10 @@ services:
       DATABASE_AI_URL: postgres://app_ai:${SERVICE_PASSWORD_AI:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
       DATABASE_AUTH_URL: postgres://app_auth:${SERVICE_PASSWORD_AUTH:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
       DATABASE_BACKUP_URL: postgres://app_backup:${SERVICE_PASSWORD_BACKUP:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
+      MAIL_FROM: ${MAIL_FROM:?}
+      MAIL_PER_DAY: ${MAIL_PER_DAY:-100}
+      RESEND_API_KEY: ${RESEND_API_KEY-}
+    stop_grace_period: 25s
     mem_limit: ${WORKER_MEMORY:?}
     cpus: ${WORKER_CPUS:?}
     networks: [default, database]

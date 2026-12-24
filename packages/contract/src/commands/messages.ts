@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { id, localDate, moment, shortText, templateId } from "../values.ts";
+import { thingKinds } from "./things.ts";
+
+/** The one message of a day, with everything that asked for attention on that day in all homes. */
+export const message = z.object({
+  id,
+  day: localDate,
+  sentAt: moment,
+  readAt: moment.nullable(),
+  /** As they are now. Without those that are gone or that the person may not see any more. */
+  dates: z.array(
+    z.object({
+      id,
+      homeId: id,
+      thing: z.object({ id, name: shortText, kind: z.enum(thingKinds), template: templateId.nullable() }),
+      title: shortText,
+      day: localDate.nullable(),
+      status: z.enum(["open", "done", "skipped"]),
+    }),
+  ),
+});
+export type Message = z.infer<typeof message>;
+
+/** A way in which messages leave the app. `broken` means that the last ones did not arrive. */
+export const channel = z.object({
+  id,
+  kind: z.enum(["email", "push", "telegram"]),
+  label: z.string().nullable(),
+  status: z.enum(["on", "off", "broken"]),
+});
+export type Channel = z.infer<typeof channel>;
+
+export const changeChannel = z.strictObject({ on: z.boolean() });
+
+/** The link in an email that ends the emails. Whoever has it can do nothing else. */
+export const stopEmails = z.strictObject({ token: z.string().max(300) });
