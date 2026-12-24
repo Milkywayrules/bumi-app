@@ -27,12 +27,13 @@ declare module "@tanstack/react-router" {
 
 // A phone keeps a page open for days, and somebody else at home can have paid meanwhile.
 let looked = Date.now();
+const formIsOpen = () => document.querySelector("[role=dialog]:not([data-message])") !== null;
 async function lookAgain() {
   if (document.visibilityState !== "visible" || Date.now() - looked < 60_000) return;
   // A form keeps what somebody typed and the values that it started from. When it closes, the next look counts.
-  if (document.querySelector("[role=dialog]:not([data-message])")) return;
-  // Without a connection the old page stays.
-  if (!(await refreshSession())) return;
+  if (formIsOpen()) return;
+  // Without a connection the old page stays. A slow answer can also find a form that was opened meanwhile.
+  if (!(await refreshSession()) || formIsOpen()) return;
   looked = Date.now();
   await router.invalidate();
 }

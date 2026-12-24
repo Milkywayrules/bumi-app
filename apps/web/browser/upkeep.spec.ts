@@ -113,6 +113,47 @@ test("a change in two steps goes on where it failed", async ({ page, mistakes })
   expect(mistakes.splice(0)).toHaveLength(1);
 });
 
+for (const slow of ["**/homes", "**/things/*"])
+  test(`a form that was opened during a slow look for news keeps what was typed (${slow})`, async ({
+    page,
+    mistakes,
+  }) => {
+    const { ask } = await signedIn(page);
+    const { things } = await newHome(ask, january);
+    await page.goto(`/things/${things[1]!.id}`);
+    await expect(title(page)).toHaveText("Listrik");
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    // The answer comes from after the first half of the change, which is when it does harm.
+    // Without `times`, because the browser lets go of a held request when its last route is used up.
+    await page.route(slow, async (route) => {
+      if (route.request().method() === "GET") await held;
+      await route.continue();
+    });
+    await later(page, 5);
+    const asked = page.waitForRequest(slow);
+    await comeBack(page);
+    const request = await asked;
+
+    await button(page, "Ubah").click();
+    await page.getByLabel("Nama").fill("Listrik toko");
+    await page.getByLabel("Biasanya berapa?").fill("450.000");
+    await page.route("**/schedules/*", (route) => route.abort(), { times: 1 });
+    await button(page, "Simpan").click();
+    const problem = page.getByText("Tidak tersambung ke internet.");
+    await expect(problem).toBeVisible();
+    release();
+    await request.response();
+    await page.waitForTimeout(500);
+    // Checked once, because the harm would be done by now.
+    expect(await page.getByLabel("Biasanya berapa?").inputValue()).toBe("450.000");
+    expect(await problem.isVisible()).toBe(true);
+    await button(page, "Simpan").click();
+    await expect(page.getByText("Perubahan tersimpan.")).toBeVisible();
+    await expect(title(page)).toHaveText("Listrik toko");
+    await expect(page.getByText("Rp 450.000", { exact: true })).toBeVisible();
+    expect(mistakes.splice(0)).toHaveLength(1);
+  });
+
 test("a late bill that moves stays one bill", async ({ page }) => {
   const { ask } = await signedIn(page);
   const { home, things } = await newHome(ask, january);

@@ -1,4 +1,11 @@
-import { daysBetween, type Entry, type Schedule } from "@app/contract";
+import {
+  type Day,
+  daysBetween,
+  type DueDate,
+  type Entry,
+  type Schedule,
+  type WholeThing,
+} from "@app/contract";
 import { Button, Dialog, Icon, ItemPicture, itemOf, Status, TextField, useMessage } from "@app/ui";
 import { useLoaderData, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -17,9 +24,13 @@ export function ThingPage() {
   const things = useTranslations("things");
   const words = useWords();
   const homeId = useRouteContext({ from: "/inside" }).session.home!.id;
-  const { today, whole, dates, history } = useLoaderData({ from: "/inside/things/$thingId" });
+  const shown = useLoaderData({ from: "/inside/things/$thingId" });
+  const { today, whole, dates, history } = shown;
   const pay = usePay({ homeId, today });
   const [asking, setAsking] = useState<"edit" | "delete" | null>(null);
+  // News can arrive while somebody types. The form goes on from what it showed when it was opened.
+  const [opened, setOpened] = useState(shown);
+  const edited = asking === "edit" ? opened : shown;
   const item = itemOf(whole);
   const next = dates[0];
   const amount = next ? askedFor(next) : null;
@@ -66,7 +77,13 @@ export function ThingPage() {
           ))}
         </ul>
         <div>
-          <Button look="quiet" onClick={() => setAsking("edit")}>
+          <Button
+            look="quiet"
+            onClick={() => {
+              setOpened(shown);
+              setAsking("edit");
+            }}
+          >
             {t("edit")}
           </Button>
         </div>
@@ -80,8 +97,9 @@ export function ThingPage() {
       {pay.dialog}
       <Edit
         // New values after every change, also one from somebody else.
-        key={`${whole.version} ${whole.schedules[0]?.version} ${next?.version} ${next?.day}`}
+        key={`${edited.whole.version} ${edited.whole.schedules[0]?.version} ${edited.dates[0]?.version} ${edited.dates[0]?.day}`}
         homeId={homeId}
+        from={edited}
         open={asking === "edit"}
         onOpenChange={(open) => setAsking(open ? "edit" : null)}
       />
@@ -230,7 +248,9 @@ function Line({ homeId, entry }: { homeId: string; entry: Entry }) {
 
 type Asks = { homeId: string; open: boolean; onOpenChange: (open: boolean) => void };
 
-function Edit({ homeId, open, onOpenChange }: Asks) {
+type Shown = { today: Day; whole: WholeThing; dates: DueDate[] };
+
+function Edit({ homeId, from: { today, whole, dates }, open, onOpenChange }: Asks & { from: Shown }) {
   const t = useTranslations("thing");
   const add = useTranslations("add");
   const app = useTranslations("app");
@@ -238,7 +258,6 @@ function Edit({ homeId, open, onOpenChange }: Asks) {
   const { read, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
-  const { today, whole, dates } = useLoaderData({ from: "/inside/things/$thingId" });
   const schedule = whole.schedules[0];
   const next = dates[0];
   const nextDay = next?.day ?? "";
