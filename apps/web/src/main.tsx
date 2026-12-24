@@ -34,7 +34,8 @@ async function lookAgain() {
   // Without a connection the old page stays.
   if (!(await refreshSession())) return;
   looked = Date.now();
-  await router.invalidate();
+  // A form can wait for the page after saving. Without `sync` this would take over, and not wait.
+  await router.invalidate({ sync: true });
 }
 addEventListener("visibilitychange", () => void lookAgain());
 addEventListener("online", () => void lookAgain());

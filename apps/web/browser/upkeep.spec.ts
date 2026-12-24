@@ -183,6 +183,53 @@ test("a day that is corrected right after it was saved counts, also on a slow co
   }
 });
 
+test("news that arrives while the page fetches a change does not close the form early", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  const { things } = await newHome(ask, january);
+  await page.goto(`/things/${things[1]!.id}`);
+  await expect(title(page)).toHaveText("Listrik");
+  const releaseNews = await hold(page, "**/homes");
+  await later(page, 5);
+  const news = page.waitForRequest("**/homes");
+  await comeBack(page);
+  const request = await news;
+  await button(page, "Ubah").click();
+  await page.getByLabel("Jatuh tempo berikutnya").fill("2027-01-18");
+  const release = await hold(page, "**/things/*");
+  const isBill = (one: { url: () => string; method: () => string }) =>
+    one.method() === "GET" && /things\/[^/]+$/.test(one.url());
+  const first = page.waitForRequest(isBill);
+  await button(page, "Simpan").click();
+  await first;
+  const second = page.waitForRequest(isBill);
+  releaseNews();
+  await request.response();
+  await second;
+  await page.waitForTimeout(500);
+  // Checked once, because the form would be gone by now.
+  expect(await button(page, "Simpan").isDisabled({ timeout: 1000 })).toBe(true);
+  release();
+  await expect(page.getByRole("dialog", { name: "Ubah Listrik" })).toBeHidden();
+  await expect(page.getByText("Senin, 18 Januari")).toBeVisible();
+});
+
+test("a payment stays on the screen until the page shows it", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  await page.goto("/");
+  await button(page, "Tandai lunas").click();
+  const release = await hold(page, "**/overview");
+  const asked = page.waitForRequest("**/overview");
+  const pay = page.getByRole("dialog", { name: "Air sudah dibayar?" });
+  await pay.getByRole("button", { name: "Tandai lunas" }).click();
+  await asked;
+  await page.waitForTimeout(500);
+  expect(await pay.isVisible()).toBe(true);
+  release();
+  await expect(pay).toBeHidden();
+  await expect(page.getByText("Air ditandai lunas.")).toBeVisible();
+});
+
 test("a new day for a bill that somebody else just paid is not saved", async ({ page, mistakes }) => {
   const { ask } = await signedIn(page);
   const { home, things } = await newHome(ask, january);
@@ -195,7 +242,12 @@ test("a new day for a bill that somebody else just paid is not saved", async ({ 
   const payment = { amountIdr: 486_000, paidBy: null };
   const paid = { clientId: crypto.randomUUID(), version, settledOn: "2027-01-13", payment };
   await ask("POST", `${dates}/${id}/done`, paid);
+  const release = await hold(page, "**/things/*");
+  const asked = page.waitForRequest("**/things/*");
   await button(page, "Simpan").click();
+  await asked;
+  await expect(button(page, "Simpan")).toBeDisabled();
+  release();
   await expect(page.getByText("Baru saja ada yang mengubah ini")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Ubah Listrik" })).toBeHidden();
   expect((await ask("GET", open)).items.map(({ day }: { day: string }) => day)).toEqual(["2027-02-20"]);
