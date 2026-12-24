@@ -13,7 +13,7 @@ export async function takeEmail(
   perDay: number,
 ): Promise<boolean> {
   return (
-    (await countUp(db, `mail ${kind}`, Math.floor(perDay * parts[kind]))) &&
+    (await countUp(db, `mail ${kind}`, Math.ceil(perDay * parts[kind]))) &&
     (await countUp(db, "mail", perDay))
   );
 }
