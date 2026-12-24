@@ -301,6 +301,12 @@ test("a home that is too large stops neither the worker nor somebody who leaves"
   await make();
   expect(await listOf(sari)).toMatchObject([{ status: "failed" }]);
   await ok(bagas, "POST", `${path}/members/${bagasId}/leave`);
+  // What is in the bin does not count, because it is not in the copy.
+  await admin.query("update app.thing set deleted_at = now() where id = $1", [thing.id]);
+  await ok(sari, "POST", `${path}/downloads`);
+  await make();
+  expect(await listOf(sari)).toMatchObject([{ status: "ready" }]);
+  await admin.query("update app.thing set deleted_at = null where id = $1", [thing.id]);
   // Whoever left is told too, and does not wait for something that never comes.
   await make();
   expect(await listOf(bagas)).toMatchObject([{ status: "failed" }]);

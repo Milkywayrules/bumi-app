@@ -23,7 +23,8 @@ create trigger name_export before insert on app.export for each row execute func
 -- long, and nobody may stay at home for that reason.
 create or replace function app.household_snapshot(home uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
-  if (select coalesce(sum(octet_length(x.note)), 0) from app.entry x where x.household_id = home and x.deleted_at is null) > 20 * 1024 * 1024 then
+  if (select coalesce(sum(octet_length(x.note)), 0) from app.entry x join app.thing t on t.id = x.thing_id
+      where x.household_id = home and x.deleted_at is null and t.deleted_at is null) > 20 * 1024 * 1024 then
     return jsonb_build_object('too_large', true);
   end if;
   return jsonb_build_object(
