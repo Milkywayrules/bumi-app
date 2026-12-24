@@ -1,0 +1,21 @@
+{
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "eslint/no-console": "error",
+    "typescript/no-explicit-any": "error",
+    "import/no-cycle": "error"
+  },
+  "overrides": [
+    {
+      "files": ["scripts/**"],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["**/*.gen.*", ".claude/**", ".github/**", "scripts/build-crew*"]
+}

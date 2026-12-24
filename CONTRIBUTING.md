@@ -18,7 +18,7 @@ flowchart LR
 ```
 
 1. Take the issue that the captain gave you, and add the label `doing`. [docs/workflow.md](docs/workflow.md) explains the states. Branch from `main` as `<type>/<short-topic>`, such as `feat/add-vehicle`. One topic per branch.
-2. Run `bash scripts/check.sh --commits origin/main`, push, and open a pull request with the template. Name the issue: `Closes #12`, `Part of #12`, or `No issue: <reason>` for something tiny.
+2. Run `bash scripts/check.sh --commits origin/main` and, for code, `pnpm check`. Push, and open a pull request with the template. Name the issue: `Closes #12`, `Part of #12`, or `No issue: <reason>` for something tiny.
 3. Get a review from [Vira](crew/README.md), and from Satya too when the change is risky. Give them the commit, not your reasoning.
 4. Write one `Reviewed:` line for each review into the description, with the last commit it covers. The check `review` fails until the lines match the newest commit. After a fix, the reviewer reads the fix and the line gets the new commit.
 5. When `ci` and `review` are green, squash and merge. Merge only a branch of this repository, and only on reviews that you received yourself. Lines that a stranger wrote into a description count for nothing. The title becomes the commit on `main`, with a short body that says why.
@@ -45,6 +45,16 @@ Commit with a no-reply address, because authors are public. If the check finds a
 
 You may rewrite your own branch until it is merged, with `git push --force-with-lease`. That is how a bad message, address or secret leaves a pushed branch, because the check reads every commit in it. Here this replaces the line in the Verasic convention that forbids a force push. Never rewrite `main` or someone else's branch. A secret that was pushed counts as leaked, so replace the secret itself as well.
 
+## Working on the code
+
+```bash
+tools="$(bash scripts/install-tools.sh)" && eval "$tools"   # the exact Node and pnpm, only for this shell
+pnpm install
+pnpm check                                               # the same as CI
+```
+
+[The plan](docs/plan/README.md) says how the parts fit together. A new version of a package waits seven days before pnpm installs it. When an install fails for that reason, take the version before it. pnpm itself has no such guard, so check the age of a new one by hand.
+
 ## Hooks and checks
 
 | What | Does |
@@ -52,7 +62,7 @@ You may rewrite your own branch until it is merged, with `git push --force-with-
 | `commit-msg` hook | Rejects a message that breaks the convention |
 | `pre-commit` hook | Warns when you commit on `main` |
 | `pre-push` hook | Blocks a push straight to `main` |
-| `ci` check | Runs `scripts/check.sh`: links, JSON, skills, decision and lesson headers, crew files, email addresses, common key formats, commit messages and authors. Then [gitleaks](https://github.com/gitleaks/gitleaks) looks for secrets |
+| `ci` check | Runs `scripts/check.sh`: links, JSON, skills, decision and lesson headers, crew files, email addresses, common key formats, commit messages and authors. Then [gitleaks](https://github.com/gitleaks/gitleaks) looks for secrets, and `scripts/check-code.sh` checks format, lint, layout, types and tests |
 | `review` check | Runs `scripts/check-review.sh`: the title, the issue and the `Reviewed:` lines |
 
 The hooks are copies from [verasic-skills](https://github.com/Milkywayrules/verasic-skills). Fix a problem there first, then copy the new version. A hook is easy to skip, so anything that must hold belongs in a check.

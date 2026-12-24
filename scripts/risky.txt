@@ -12,9 +12,10 @@
 (^|/)(AGENTS|CLAUDE|CONTRIBUTING|SECURITY)\.md$
 (^|/)\.mcp\.json$
 (^|/)\.(gitleaks[^/]*|gitattributes)$
+(^|/)(vite(st)?\.config\.[^/]*|tsconfig[^/]*\.json|\.ox(lint|fmt)rc\.jsonc?|ox(lint|fmt)\.config\.[^/]*)$
 
 # dependencies and deployment
-(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|npm-shrinkwrap\.json|\.npmrc|\.yarnrc[^/]*|\.pnpmfile\.cjs|bunfig\.toml)$
+(^|/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|npm-shrinkwrap\.json|\.npmrc|\.yarnrc[^/]*|\.pnpmfile\.[cm]?js|bunfig\.toml|\.node-version)$
 (^|/)(deploy|patches)/
 (^|/)(Dockerfile[^/]*|[^/]*\.Dockerfile|(docker-)?compose[^/]*\.ya?ml|Caddyfile|nginx[^/]*)$
 (^|/)\.env[^/]*$
@@ -22,6 +23,10 @@
 # sign-in, access and household data, in a folder or a file name
 (auth|login|sign-?(in|up|out)|session|permission|polic(y|ies)|access|middleware|invit|member|household|token|secret|crypt|password|otp|role|cors|csrf|cookie)[^/]*(/|$)
 (migration|schema|drizzle|\.sql$|storage|upload|attachment|backup|export|delet|(^|/)(db|database|rls)[/.])
+
+# the server, and what every part agrees on
+^apps/server/
+^packages/contract/src/(brand|errors|limits|values)\.ts$
 
 # ways in and out
 (webhook|telegram|email|push|reminder|(^|[/_-])jobs?([/._-]|$)|(^|[/_-])mcp([/._-]|$)|(^|[/_-])cli([/._-]|$))
