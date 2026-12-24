@@ -47,6 +47,8 @@ insert into app.person (id, name) values (app.person_id(), 'Sari');
 select test.refused('nobody creates a person for somebody else', $$insert into app.person (id, name) values (gen_random_uuid(), 'x')$$, '42501');
 select test.equal('a new person gets settings and email', (select count(*) from app.person_setting) + (select count(*) from app.channel), 2::bigint);
 select test.touched('she chooses her icons', $$update app.person_setting set icon_pack = 'sticker'$$, 1);
+select test.touched('and her logo, only she sees it', $$update app.person_setting set logo = '{"roof": "bolon"}', logo_extra = 'tree', logo_extra_until = '2026-12-26'$$, 1);
+select test.refused('an extra always ends', $$update app.person_setting set logo_extra_until = null$$, '23514');
 select test.refused('from the packs that we have', $$update app.person_setting set icon_pack = 'flat'$$, '23514');
 insert into ids values ('home', app.create_household('Rumah Sari', 'Asia/Jakarta'));
 insert into app.invitation (household_id, token_hash, created_by, expires_at) select test.id('home'), t::bytea, app.person_id(), 'infinity' from unnest(array['token-1', 'token-2', 'token-3', 'token-4']) t;

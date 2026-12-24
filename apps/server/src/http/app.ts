@@ -85,9 +85,10 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
 
   const ours = commands(app, personOf(library));
   signInCommands(ours, needs);
-  meCommands(ours, web);
+  const now = needs.now ?? (() => new Date());
+  meCommands(ours, web, now);
   messagesCommands(ours, web);
-  const homes = homeCommands(ours, web, needs.seal, needs.now ?? (() => new Date()));
+  const homes = homeCommands(ours, web, needs.seal, now);
   const { atHome } = homes;
   homesCommands(ours, atHome, web);
   thingsCommands(atHome);

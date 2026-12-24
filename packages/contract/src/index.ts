@@ -5,5 +5,6 @@ export * from "./errors.ts";
 export * from "./health.ts";
 export * from "./languages.ts";
 export * from "./limits.ts";
+export * from "./logo.ts";
 export * from "./templates/index.ts";
 export * from "./values.ts";

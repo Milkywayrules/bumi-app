@@ -16,13 +16,4 @@ export { SoftCard } from "./soft-card.tsx";
 export { type State, Status } from "./status.tsx";
 export { SwitchRow } from "./switch-row.tsx";
 export { Tour, type TourStep } from "./tour.tsx";
-export {
-  Logo,
-  logoColorNames,
-  logoExtraNames,
-  logoFaceNames,
-  type LogoLook,
-  logoRoofNames,
-  officialLogo,
-} from "./logo.tsx";
-export type { LogoExtra } from "./logo/extras.tsx";
+export { Logo } from "./logo.tsx";

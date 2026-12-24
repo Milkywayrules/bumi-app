@@ -1,3 +1,4 @@
+import type { LogoExtra } from "@app/contract";
 import type { ReactNode } from "react";
 import { Area, Line, Oval } from "./shapes.tsx";
 
@@ -75,5 +76,4 @@ export const extras = {
       <circle r={7} fill="#ffb629" />
     </g>
   ),
-} satisfies Record<string, ReactNode>;
-export type LogoExtra = keyof typeof extras;
+} satisfies Record<LogoExtra, ReactNode>;

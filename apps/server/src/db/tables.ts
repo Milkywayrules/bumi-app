@@ -55,6 +55,10 @@ export const personSettings = app.table("person_setting", {
   lastActiveAt: moment("last_active_at").notNull().default(ours),
   eraseRequestedAt: moment("erase_requested_at"),
   iconPack: text("icon_pack", { enum: iconPacks }).notNull().default("3d"),
+  /** Null is the official logo. */
+  logo: jsonb("logo"),
+  logoExtra: text("logo_extra"),
+  logoExtraUntil: day("logo_extra_until"),
 });
 
 export const consents = app.table("consent", {
