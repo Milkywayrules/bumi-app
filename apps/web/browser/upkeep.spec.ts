@@ -29,6 +29,8 @@ async function hold(page: Page, address: string) {
   });
   return release;
 }
+const isBill = (one: { url: () => string; method: () => string }) =>
+  one.method() === "GET" && /things\/[^/]+$/.test(one.url());
 const photo = { name: "struk.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") };
 
 test("a bill that has no template, and a form that asks again before it believes a strange date", async ({
@@ -196,8 +198,6 @@ test("news that arrives while the page fetches a change does not close the form 
   await button(page, "Ubah").click();
   await page.getByLabel("Jatuh tempo berikutnya").fill("2027-01-18");
   const release = await hold(page, "**/things/*");
-  const isBill = (one: { url: () => string; method: () => string }) =>
-    one.method() === "GET" && /things\/[^/]+$/.test(one.url());
   const first = page.waitForRequest(isBill);
   await button(page, "Simpan").click();
   await first;
@@ -519,6 +519,8 @@ test("the next person on this phone never sees the bills of the one before", asy
   await page.getByRole("link", { name: "Semua" }).click();
   await expect(page.getByRole("link", { name: "Sampah" })).toBeVisible();
   await page.getByRole("link", { name: "Beranda" }).click();
+  // The page before has a button with the same name.
+  await expect(title(page)).toHaveText("Air telat 3 hari");
   await ask("POST", "/devices/all-off");
   // The page hears of it only when somebody does something.
   await button(page, "Tandai lunas").click();
