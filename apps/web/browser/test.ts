@@ -70,8 +70,10 @@ export async function mailsTo(email: string): Promise<{ subject: string; text: s
   return (await fetch(`${api}/test/mails?to=${encodeURIComponent(email)}`)).json();
 }
 
-export async function codeFor(email: string): Promise<string> {
+/** The newest code. `nth` is for a person who had one before, so that the old one does not count. */
+export async function codeFor(email: string, nth = 1): Promise<string> {
   let code = "";
+  await expect.poll(async () => (await mailsTo(email)).length).toBeGreaterThanOrEqual(nth);
   await expect
     .poll(async () => (code = /\d{6}/.exec((await mailsTo(email)).at(-1)?.text ?? "")?.[0] ?? ""))
     .toMatch(/^\d{6}$/);

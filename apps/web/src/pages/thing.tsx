@@ -1,19 +1,20 @@
 import { daysBetween, type Entry, type Schedule } from "@app/contract";
 import { Button, Dialog, Icon, ItemPicture, itemOf, Status, TextField, useMessage } from "@app/ui";
 import { useLoaderData, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { addressOfProof, api } from "../api.ts";
+import { addressOfProof, api, ApiError } from "../api.ts";
 import { Heading, PageTitle } from "../page.tsx";
-import { AmountField, useWriteAmount } from "../parts/amount-field.tsx";
+import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { AddProof } from "../parts/pay-dialog.tsx";
 import { usePay } from "../parts/pay.tsx";
-import { askedFor, isLate, readAmount, soonDays, useWords } from "../say.ts";
-import { Trouble, useFieldError, useWork } from "../work.tsx";
+import { askedFor, isLate, soonDays, useWords } from "../say.ts";
+import { outdated, Trouble, useErrorText, useFieldError, useWork } from "../work.tsx";
 
 export function ThingPage() {
   const t = useTranslations("thing");
   const paid = useTranslations("overview")("paid");
+  const things = useTranslations("things");
   const words = useWords();
   const homeId = useRouteContext({ from: "/inside" }).session.home!.id;
   const { today, whole, dates, history } = useLoaderData({ from: "/inside/things/$thingId" });
@@ -32,7 +33,7 @@ export function ThingPage() {
           <ItemPicture item={item} />
         </span>
         <div className="grid min-w-0 gap-1.5">
-          <PageTitle title={whole.name} />
+          <PageTitle title={whole.name} tab={things("title")} />
           {next && (
             <Status state={isLate(next, today) ? "late" : "soon"}>{words.when(next.day, today)}</Status>
           )}
@@ -48,7 +49,7 @@ export function ThingPage() {
             </p>
             {next.day && <p>{words.day(next.day)}</p>}
             <div>
-              <Button look={isFar ? "quiet" : "main"} icon="check" onClick={() => pay.ask(next)}>
+              <Button look={isFar ? "quiet" : "main"} onClick={() => pay.ask(next)}>
                 {paid}
               </Button>
             </div>
@@ -64,20 +65,22 @@ export function ThingPage() {
             <Rule key={schedule.id} schedule={schedule} />
           ))}
         </ul>
-        <div className="flex flex-wrap gap-2">
+        <div>
           <Button look="quiet" onClick={() => setAsking("edit")}>
             {t("edit")}
-          </Button>
-          <Button look="quiet" onClick={() => setAsking("delete")}>
-            {t("delete")}
           </Button>
         </div>
       </section>
       <History key={whole.id} homeId={homeId} thingId={whole.id} first={history} />
+      <div className="md:col-span-2">
+        <Button look="quiet" onClick={() => setAsking("delete")}>
+          {t("deleteThing", { thing: whole.name })}
+        </Button>
+      </div>
       {pay.dialog}
       <Edit
         // New values after every change, also one from somebody else.
-        key={`${whole.version} ${whole.schedules[0]?.version} ${next?.day}`}
+        key={`${whole.version} ${whole.schedules[0]?.version} ${next?.version} ${next?.day}`}
         homeId={homeId}
         open={asking === "edit"}
         onOpenChange={(open) => setAsking(open ? "edit" : null)}
@@ -232,12 +235,16 @@ function Edit({ homeId, open, onOpenChange }: Asks) {
   const add = useTranslations("add");
   const app = useTranslations("app");
   const required = useTranslations("fields")("required");
-  const write = useWriteAmount();
+  const { read, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
-  const { whole, dates } = useLoaderData({ from: "/inside/things/$thingId" });
+  const { today, whole, dates } = useLoaderData({ from: "/inside/things/$thingId" });
   const schedule = whole.schedules[0];
-  const nextDay = dates[0]?.dueOn ?? "";
+  const next = dates[0];
+  const nextDay = next?.day ?? "";
+  // A date that is here already belongs to the past of the rule, so it moves alone. Moving the rule would
+  // leave it where it is and add a second bill.
+  const movesAlone = next !== undefined && (nextDay <= today || next.movedTo !== null);
   // The other ways to repeat get their own page, together with vehicles and appliances.
   const canMove = schedule?.rule.mode === "fixed" || schedule?.rule.mode === "once";
   const [name, setName] = useState(whole.name);
@@ -246,18 +253,25 @@ function Edit({ homeId, open, onOpenChange }: Asks) {
   const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
   const wrong = useFieldError(problem);
 
+  // Up to three requests. When a later one fails, the next try starts there and not at the beginning.
+  const saved = useRef({ thing: whole, schedule });
   const save = () =>
     run(async () => {
-      if (name.trim() !== whole.name)
-        await api.changeThing(homeId, whole.id, { version: whole.version, name });
-      const expectedIdr = readAmount(amount);
+      const done = saved.current;
+      if (name.trim() !== done.thing.name) {
+        const thing = await api.changeThing(homeId, whole.id, { version: done.thing.version, name });
+        done.thing = { ...done.thing, ...thing };
+      }
+      const expectedIdr = read(amount);
       const moved = canMove && due !== nextDay;
-      if (schedule && (moved || expectedIdr !== schedule.expectedIdr))
-        await api.changeSchedule(homeId, schedule.id, {
-          version: schedule.version,
+      const rule = moved && !movesAlone ? { rule: { anchorDate: due } } : {};
+      if (done.schedule && ("rule" in rule || expectedIdr !== done.schedule.expectedIdr))
+        done.schedule = await api.changeSchedule(homeId, done.schedule.id, {
+          version: done.schedule.version,
           expectedIdr,
-          ...(moved && { rule: { anchorDate: due } }),
+          ...rule,
         });
+      if (moved && movesAlone) await api.changeDate(homeId, next.id, { version: next.version, movedTo: due });
       onOpenChange(false);
       await router.invalidate();
       say({ text: t("changed") });
@@ -266,7 +280,7 @@ function Edit({ homeId, open, onOpenChange }: Asks) {
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => !busy && onOpenChange(next)}
+      onOpenChange={(wanted) => !busy && onOpenChange(wanted)}
       title={t("editTitle", { thing: whole.name })}
       closeLabel={app("close")}
     >
@@ -298,11 +312,12 @@ function Edit({ homeId, open, onOpenChange }: Asks) {
         {canMove && nextDay && (
           <TextField
             label={t("due")}
+            {...(movesAlone && schedule?.rule.mode === "fixed" && { help: t("dueAlone") })}
             name="due"
             type="date"
             value={due}
             onValueChange={setDue}
-            error={due ? wrong("anchorDate") : required}
+            error={due ? (wrong("anchorDate") ?? wrong("movedTo")) : required}
           />
         )}
         <Trouble problem={problem} />
@@ -322,21 +337,29 @@ function Delete({ homeId, open, onOpenChange }: Asks) {
   const navigate = useNavigate();
   const { whole } = useLoaderData({ from: "/inside/things/$thingId" });
   const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
-  const undo = useWork();
+  const errorText = useErrorText();
   const { id, name: thing, version } = whole;
 
-  const bringBack = () =>
-    undo.run(async () => {
+  const undo = { label: app("undo"), onClick: () => void bringBack() };
+  // This page is gone by then, so what goes wrong stands in the message, with the button again.
+  const bringBack = async () => {
+    try {
       await api.restoreThing(homeId, id, version + 1);
       await router.invalidate();
       say({ text: t("restored", { thing }) });
-    });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      const isOld = outdated.includes(error.code);
+      if (isOld) await router.invalidate();
+      say({ text: errorText(error), ...(!isOld && { undo }) });
+    }
+  };
   const remove = () =>
     run(async () => {
       await api.deleteThing(homeId, id, version);
       await navigate({ to: "/things" });
       await router.invalidate();
-      say({ text: t("deleted", { thing }), undo: { label: app("undo"), onClick: () => void bringBack() } });
+      say({ text: t("deleted", { thing }), undo });
     });
 
   return (

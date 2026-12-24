@@ -1,5 +1,6 @@
 import { TextField } from "@app/ui";
-import { useFormatter } from "use-intl";
+import type { Locale } from "@app/contract";
+import { useFormatter, useLocale } from "use-intl";
 import { readAmount } from "../say.ts";
 
 type Props = {
@@ -13,7 +14,7 @@ type Props = {
 
 /** Money. It gets its dots when the person leaves it, so that nothing jumps while they type. */
 export function AmountField({ value, onChange, ...words }: Props) {
-  const write = useWriteAmount();
+  const { read, write } = useAmounts();
   return (
     <TextField
       {...words}
@@ -22,12 +23,17 @@ export function AmountField({ value, onChange, ...words }: Props) {
       autoComplete="off"
       value={value}
       onValueChange={onChange}
-      onBlur={() => onChange(write(readAmount(value)))}
+      onBlur={() => onChange(write(read(value)))}
     />
   );
 }
 
-export function useWriteAmount() {
+/** Reads and writes an amount as people do in the language that the page shows. */
+export function useAmounts() {
   const format = useFormatter();
-  return (amount: number | null) => (amount === null ? "" : format.number(amount));
+  const locale = useLocale() as Locale;
+  return {
+    read: (typed: string) => readAmount(typed, locale),
+    write: (amount: number | null) => (amount === null ? "" : format.number(amount)),
+  };
 }

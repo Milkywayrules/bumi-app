@@ -92,6 +92,10 @@ const calendar = createRoute({
   },
   component: lazyRouteComponent(() => import("./pages/calendar.tsx"), "Calendar"),
 });
+// Longer than anybody plans or forgets. The form asks again from eleven years on.
+const farAway = 20 * 366;
+const isId = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
+
 const things = createRoute({
   getParentRoute: () => inside,
   path: "/things",
@@ -104,7 +108,15 @@ const things = createRoute({
       api.overview(id),
       api.dates(id, { from: today, to: addDays(today, 399), status: "open" }),
     ]);
-    return { all, overview, dates };
+    // A tax of next year or a date years ahead. There are few of them, so each is asked for by itself.
+    const isThere = new Set([...overview.late, ...overview.needsDate, ...dates].map((date) => date.thing.id));
+    const far = all.filter((one) => one.archivedAt === null && !isThere.has(one.id));
+    const later = await Promise.all(
+      far.map((one) =>
+        api.dates(id, { from: today, to: addDays(today, farAway), status: "open", thingId: one.id }),
+      ),
+    );
+    return { all, overview, dates: [...dates, ...later.flat()] };
   },
   component: lazyRouteComponent(() => import("./pages/things.tsx"), "Things"),
 });
@@ -112,21 +124,20 @@ const thing = createRoute({
   getParentRoute: () => inside,
   path: "/things/$thingId",
   loader: async ({ context: { session: known }, params: { thingId } }) => {
-    if (!known.home) throw notFound();
+    if (!known.home || !isId.test(thingId)) throw notFound();
     const { id } = known.home;
     const today = todayIn(known.home);
     const open = (from: Day, to: Day) => api.dates(id, { from, to, status: "open", thingId });
     try {
       const [whole, late, coming, history] = await Promise.all([
         api.thing(id, thingId),
-        open(addDays(today, -400), addDays(today, -1)),
-        open(today, addDays(today, 399)),
+        open(addDays(today, -farAway), addDays(today, -1)),
+        open(today, addDays(today, farAway)),
         api.entries(id, thingId),
       ]);
       return { today, whole, dates: [...late, ...coming], history };
     } catch (error) {
-      // An address that somebody typed by hand is no id at all, and the server says "invalid" then.
-      if (error instanceof ApiError && ["not_found", "invalid"].includes(error.code)) throw notFound();
+      if (error instanceof ApiError && error.code === "not_found") throw notFound();
       throw error;
     }
   },

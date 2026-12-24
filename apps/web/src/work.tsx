@@ -7,7 +7,7 @@ import { ApiError } from "./api.ts";
 import { forgetSession } from "./session.ts";
 
 // Somebody else at home was faster, so what this page shows is old.
-const outdated = ["stale", "already_closed", "not_found"];
+export const outdated = ["stale", "already_closed", "not_found"];
 
 /**
  * Runs one thing at a time, and keeps what went wrong until the next try. When the page turns out to be old,
@@ -49,17 +49,22 @@ export function useWork({ onOld }: { onOld?: () => void } = {}) {
   return { busy, problem, run };
 }
 
+/** What went wrong, as a sentence. */
+export function useErrorText() {
+  const t = useTranslations();
+  return ({ code }: ApiError) =>
+    code === "offline" ? t("app.offline") : t(`errors.${code}`, { most: limits.proofs });
+}
+
 /** What went wrong with the whole form. It is read out as soon as it appears. */
 export function Trouble({ problem }: { problem: ApiError | null }) {
-  const t = useTranslations();
+  const say = useErrorText();
   return (
     <p role="alert" className="flex items-start gap-1.5 font-semibold text-late empty:hidden">
       {problem && (
         <>
           <Icon name="alert" className="mt-0.5 size-[1.1em]" />
-          {problem.code === "offline"
-            ? t("app.offline")
-            : t(`errors.${problem.code}`, { most: limits.proofs })}
+          {say(problem)}
         </>
       )}
     </p>

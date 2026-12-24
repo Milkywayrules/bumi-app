@@ -1,7 +1,7 @@
 import type { DueDate, Overview, Thing } from "@app/contract";
 import { BillRow, Button, ButtonLink, itemOf, MoneyPanel } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
-import { useTranslations } from "use-intl";
+import { useFormatter, useTranslations } from "use-intl";
 import { Page } from "../page.tsx";
 import { usePay } from "../parts/pay.tsx";
 import { askedFor, isLate, useWords } from "../say.ts";
@@ -56,12 +56,13 @@ function List({ homeId, all, overview, dates }: Data) {
               item={itemOf(thing)}
               name={thing.name}
               detail={date ? words.when(date.day, today) : t("noDate")}
+              state={date && isLate(date, today) ? "late" : undefined}
               {...(amount !== null && { amount: words.money(amount) })}
               link={<Link to="/things/$thingId" params={{ thingId: thing.id }} />}
               action={
                 date &&
                 isLate(date, today) && (
-                  <Button look="quiet" icon="check" wide onClick={() => pay.ask(date)}>
+                  <Button look="quiet" wide onClick={() => pay.ask(date)}>
                     <Paid />
                   </Button>
                 )
@@ -77,38 +78,50 @@ function List({ homeId, all, overview, dates }: Data) {
 
 const Paid = () => useTranslations("overview")("paid");
 const mostParts = 6;
+const mostNames = 3;
 const sum = (parts: { share: number }[]) => parts.reduce((total, { share }) => total + share, 0);
 
 /** What to set aside, and what for. A part of the sum that nobody knows is said, and never guessed. */
 function Money({ dates }: { dates: DueDate[] }) {
   const t = useTranslations("things");
   const words = useWords();
+  const format = useFormatter();
   const known = new Map<
     string,
-    { key: string; name: string; share: number; item: ReturnType<typeof itemOf> }
+    { key: string; name: string; times: number; share: number; item: ReturnType<typeof itemOf> }
   >();
-  let unknown = 0;
+  const unknown = new Map<string, string>();
   for (const date of dates) {
     const amount = askedFor(date);
-    if (amount === null) unknown++;
+    if (amount === null) unknown.set(date.thing.id, date.thing.name);
     if (!amount) continue;
     const { id, name } = date.thing;
-    const before = known.get(id)?.share ?? 0;
-    known.set(id, { key: id, name, share: before + amount, item: itemOf(date.thing) });
+    const before = known.get(id) ?? { share: 0, times: 0 };
+    const [share, times] = [before.share + amount, before.times + 1];
+    known.set(id, { key: id, name, times, share, item: itemOf(date.thing) });
   }
-  const sorted = [...known.values()].toSorted((a, b) => b.share - a.share);
+  // A late month and the next one are both in the sum, so the names say so.
+  const sorted = [...known.values()]
+    .map(({ name, times, ...rest }) => ({ ...rest, name: times > 1 ? `${name} (${times}×)` : name }))
+    .toSorted((a, b) => b.share - a.share);
   const rest = sorted.slice(mostParts);
   const parts = [
     ...sorted.slice(0, mostParts),
     ...(rest.length > 0 ? [{ key: "rest", name: t("rest"), share: sum(rest) }] : []),
   ];
-  if (sorted.length + unknown === 0) return null;
+  if (sorted.length + unknown.size === 0) return null;
   return (
     <div className="grid gap-2 md:sticky md:top-5">
       {sorted.length > 0 && (
         <MoneyPanel title={t("toSetAside")} total={words.money(sum(sorted))} parts={parts} />
       )}
-      {unknown > 0 && <p className="text-ink-quiet">{t("unknown", { count: unknown })}</p>}
+      {unknown.size > 0 && (
+        <p className="text-ink-quiet">
+          {unknown.size <= mostNames
+            ? t("unknownNames", { names: format.list(unknown.values(), { type: "conjunction" }) })
+            : t("unknown", { count: unknown.size })}
+        </p>
+      )}
     </div>
   );
 }

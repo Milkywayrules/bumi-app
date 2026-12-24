@@ -30,6 +30,7 @@ function FirstBill({ isFirst }: { isFirst: boolean }) {
 
 function Attention({ homeId, overview, unread }: { homeId: string; overview: Overview; unread: number }) {
   const t = useTranslations("overview");
+  const menu = useTranslations("menu");
   const words = useWords();
   const { today, late, needsDate, soon, next } = overview;
   const pay = usePay({ homeId, today });
@@ -49,7 +50,7 @@ function Attention({ homeId, overview, unread }: { homeId: string; overview: Ove
     <div className="grid gap-8">
       <Scene
         item={itemOf(nearest.thing)}
-        title={<PageTitle title={lead} />}
+        title={<PageTitle title={lead} tab={menu("home")} />}
         detail={
           !isNear && nearest.day !== null
             ? t("clearText", { thing, day: words.day(nearest.day) })
@@ -60,7 +61,7 @@ function Attention({ homeId, overview, unread }: { homeId: string; overview: Ove
         actions={
           isNear ? (
             <>
-              <Button look="scene" icon="check" onClick={() => pay.ask(nearest)}>
+              <Button look="scene" onClick={() => pay.ask(nearest)}>
                 {t("paid")}
               </Button>
               <ButtonLink look="scene-quiet" link={toThing}>

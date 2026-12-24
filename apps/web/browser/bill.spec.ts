@@ -39,7 +39,7 @@ test("an electricity bill is added, reminded and paid with its photo", async ({ 
   await page.getByLabel("Kode 6 angka").fill(await codeFor(email));
   await page.keyboard.press("Enter");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Apa yang mau kamu ingat dulu?");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mau diingatkan soal apa dulu?");
   await looksRight(page);
   await page.getByRole("link", { name: "Listrik" }).click();
   await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("2027-01-20");
@@ -48,7 +48,7 @@ test("an electricity bill is added, reminded and paid with its photo", async ({ 
   await page.getByRole("button", { name: "Simpan pengingat" }).click();
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Listrik 7 hari lagi");
-  await expect(page.getByText("Pengingat berikutnya Selasa, 19 Januari.")).toBeVisible();
+  await expect(page.getByText("Listrik sudah dicatat.")).toBeVisible();
   await expect(page.getByText("Tagihan bulanan, Rp 450.000")).toBeVisible();
   await looksRight(page);
 
@@ -63,7 +63,7 @@ test("an electricity bill is added, reminded and paid with its photo", async ({ 
   await page.getByRole("link", { name: "Beranda" }).click();
   await expect(page.getByRole("link", { name: "Pengingat", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sudah dibayar" }).click();
+  await page.getByRole("button", { name: "Tandai lunas" }).click();
   await expect(page.getByRole("dialog", { name: "Listrik sudah dibayar?" })).toBeVisible();
   await page.getByLabel("Dibayar berapa?").fill("Rp 486.200");
   await page.getByLabel("Foto bukti bayar").setInputFiles(await receipt(page));

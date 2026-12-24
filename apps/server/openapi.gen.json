@@ -762,6 +762,17 @@
                 "properties": {
                   "code": {
                     "type": "string"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "id",
+                      "en"
+                    ]
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
                   }
                 },
                 "required": [

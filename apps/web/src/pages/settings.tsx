@@ -7,8 +7,8 @@ import { api } from "../api.ts";
 import { useLanguage } from "../language.tsx";
 import { Heading, Page } from "../page.tsx";
 import { browserName } from "../parts/browser-name.ts";
-import { useWords } from "../say.ts";
-import { forgetSession } from "../session.ts";
+import { phoneZone, todayAt, useWords } from "../say.ts";
+import { accountChanged, forgetSession } from "../session.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
 const packs = ["3d", "sticker"] as const satisfies Me["iconPack"][];
@@ -23,7 +23,8 @@ export function Settings() {
       <div className="mt-6 grid gap-x-10 gap-y-9 md:grid-cols-2">
         <Part title={t("home")}>
           {home ? (
-            <HomeForm key={home.version} home={home} />
+            // The rest of the home can change while somebody types its name.
+            <HomeForm key={`${home.id} ${home.name}`} home={home} />
           ) : (
             <p className="text-ink-quiet">{t("noHome")}</p>
           )}
@@ -269,7 +270,9 @@ function Devices() {
                 </span>
                 <br />
                 <span className="text-ink-quiet">
-                  {isThis ? t("thisDevice") : t("seen", { day: words.day(seenAt.slice(0, 10)) })}
+                  {isThis
+                    ? t("thisDevice")
+                    : t("seen", { day: words.day(todayAt(phoneZone(), new Date(seenAt))) })}
                 </span>
               </span>
               {!isThis && (
@@ -299,9 +302,7 @@ function SignOut({ many }: { many: boolean }) {
   const leave = (work: () => Promise<void>) =>
     void run(async () => {
       await work();
-      forgetSession();
-      // Nothing that this person saw stays in the memory of the page.
-      router.clearCache();
+      accountChanged();
       await router.navigate({ to: "/" });
       await router.invalidate();
     });

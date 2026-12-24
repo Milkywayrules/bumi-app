@@ -31,5 +31,5 @@ test("a sentence never holds the name of the product, because it can change", as
 
 test("a value reaches its sentence", async () => {
   const t = createTranslator({ locale: "en", messages: await loadMessages.en() });
-  expect(t("start.intro", { name: "Rumahku" })).toMatch(/^Rumahku remembers/);
+  expect(t("start.intro", { name: "Rumahku" })).toMatch(/^Rumahku keeps track/);
 });

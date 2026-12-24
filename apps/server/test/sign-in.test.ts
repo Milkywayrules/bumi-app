@@ -56,6 +56,25 @@ test("the email is in the language of the page, and names the code twice", async
   expect(mail.text).toContain(`Your code: ${code}`);
 });
 
+const enter = async (email: string, about: object) => {
+  const browser = newBrowser();
+  await browser.askCode(email);
+  const code = await browser.codeFor(email);
+  expect((await browser.send("POST", "/api/v1/sign-in", { code, ...about })).status).toBe(204);
+  return (await browser.send("GET", "/api/v1/me")).body;
+};
+
+test("a new account starts with the language and the zone of the phone, and later ones change nothing", async () => {
+  const there = { locale: "en", timeZone: "Asia/Jayapura" };
+  expect(await enter("papua@example.com", there)).toMatchObject(there);
+  expect(await enter("papua@example.com", { locale: "id", timeZone: "Asia/Jakarta" })).toMatchObject(there);
+  // Some phones report a zone that nobody knows.
+  expect(await enter("mana@example.com", { timeZone: "Etc/Unknown" })).toMatchObject({
+    locale: "id",
+    timeZone: "Asia/Jakarta",
+  });
+});
+
 test("asking again ends the code before", async () => {
   const browser = newBrowser();
   await browser.askCode("lagi@example.com");

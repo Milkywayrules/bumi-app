@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
-import { todayIn, useWords } from "../say.ts";
+import { isLate, todayIn, useWords } from "../say.ts";
 
 /** The message of each day. To see it here is to have read it. */
 export function Reminders() {
@@ -22,9 +22,16 @@ export function Reminders() {
     <Page title={t("title")}>
       <p className="mt-3 text-ink-quiet">{t(items.length > 0 ? "text" : "none")}</p>
       <div className="mt-6 grid max-w-2xl gap-8">
-        {items.map(({ id, day, dates }) => (
+        {items.map(({ id, day, readAt, dates }) => (
           <section key={id} className="grid gap-3">
-            <Heading>{words.day(day)}</Heading>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <Heading>{words.day(day)}</Heading>
+              {readAt === null && (
+                <span className="rounded-control bg-action px-2 py-0.5 font-bold text-on-action">
+                  {t("new")}
+                </span>
+              )}
+            </div>
             {dates.length === 0 && <p className="text-ink-quiet">{t("gone")}</p>}
             <ul className="grid list-none gap-2">
               {dates.map((date) => (
@@ -33,6 +40,7 @@ export function Reminders() {
                   item={itemOf(date.thing)}
                   name={date.thing.name}
                   detail={date.status === "open" ? words.when(date.day, today) : t(date.status)}
+                  state={isLate(date, today) ? "late" : undefined}
                   link={<Link to="/things/$thingId" params={{ thingId: date.thing.id }} />}
                 />
               ))}

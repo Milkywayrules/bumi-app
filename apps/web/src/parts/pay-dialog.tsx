@@ -1,39 +1,51 @@
-import type { DueDate, Entry } from "@app/contract";
+import type { Day, DueDate, Entry } from "@app/contract";
 import { Button, Dialog, FileField, TextField, useMessage } from "@app/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
-import { api } from "../api.ts";
-import { askedFor, readAmount, useWords } from "../say.ts";
+import { api, ApiError } from "../api.ts";
+import { askedFor, useWords } from "../say.ts";
 import { shrink } from "../shrink.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
-import { AmountField, useWriteAmount } from "./amount-field.tsx";
+import { AmountField, useAmounts } from "./amount-field.tsx";
 
 const accept = "image/*,application/pdf";
-export type Way = { homeId: string; today: string };
+
+// What the server gave a file, so that a second try after a lost answer does not send it twice.
+const announced = new WeakMap<File, { entryId: string; id: string }>();
 
 /** The photo first becomes small, and only then the server hears of it. */
 async function sendProof(homeId: string, entry: Entry, file: File) {
   const { blob, name, mediaType } = await shrink(file);
-  const { id } = await api.addFile(homeId, {
-    of: { type: "entry", id: entry.id },
-    name,
-    mediaType,
-    bytes: blob.size,
+  const before = announced.get(file);
+  const { id } =
+    before?.entryId === entry.id
+      ? before
+      : await api.addFile(homeId, {
+          of: { type: "entry", id: entry.id },
+          name,
+          mediaType,
+          bytes: blob.size,
+        });
+  announced.set(file, { entryId: entry.id, id });
+  await api.sendFile(homeId, id, blob).catch((error: unknown) => {
+    // It refused this one for good, and the next try needs a new place.
+    if (error instanceof ApiError && error.code !== "offline") announced.delete(file);
+    throw error;
   });
-  await api.sendFile(homeId, id, blob);
 }
 
-type Props = Way & { open: boolean; onOpenChange: (open: boolean) => void };
+type Props = { homeId: string; open: boolean; onOpenChange: (open: boolean) => void };
 
-export function PayDialog({ homeId, today, date, open, onOpenChange }: Props & { date: DueDate }) {
+type Asked = { date: DueDate; today: Day; clientId: string };
+
+export function PayDialog({ homeId, today, date, clientId, open, onOpenChange }: Props & Asked) {
   const t = useTranslations("pay");
   const app = useTranslations("app");
   const words = useWords();
-  const write = useWriteAmount();
+  const { read, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
-  const [clientId] = useState(() => crypto.randomUUID());
   const [amount, setAmount] = useState(() => write(askedFor(date)));
   const [day, setDay] = useState(today);
   const [file, setFile] = useState<File | null>(null);
@@ -50,7 +62,7 @@ export function PayDialog({ homeId, today, date, open, onOpenChange }: Props & {
         clientId,
         version: date.version,
         settledOn: day,
-        payment: { amountIdr: readAmount(amount), paidBy: null },
+        payment: { amountIdr: read(amount), paidBy: null },
       });
       let text = next?.day ? t("doneNext", { thing, day: words.day(next.day) }) : t("done", { thing });
       if (file && entry) {
@@ -115,7 +127,7 @@ export function PayDialog({ homeId, today, date, open, onOpenChange }: Props & {
 }
 
 /** A receipt that comes later, or whose first try failed. */
-export function AddProof({ homeId, entry, open, onOpenChange }: Omit<Props, "today"> & { entry: Entry }) {
+export function AddProof({ homeId, entry, open, onOpenChange }: Props & { entry: Entry }) {
   const t = useTranslations("pay");
   const app = useTranslations("app");
   const say = useMessage();

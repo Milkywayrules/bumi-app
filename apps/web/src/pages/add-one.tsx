@@ -5,9 +5,9 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
-import { AmountField } from "../parts/amount-field.tsx";
+import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { type BillName, templateOf } from "../parts/choose-bill.tsx";
-import { readAmount, todayIn, useWords } from "../say.ts";
+import { todayIn, useWords } from "../say.ts";
 import { forgetSession, homeOfPerson } from "../session.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
@@ -26,6 +26,7 @@ function Form({ what }: { what: BillName }) {
   const t = useTranslations("add");
   const back = useTranslations("app");
   const words = useWords();
+  const { read } = useAmounts();
   const say = useMessage();
   const router = useRouter();
   const navigate = useNavigate();
@@ -61,7 +62,7 @@ function Form({ what }: { what: BillName }) {
     const everyUnit: EveryUnit = every === "year" ? "year" : "month";
     void run(async () => {
       const home = session.home ?? (await homeOfPerson(t("homeName")));
-      await api.addThing(home.id, {
+      const { name: saved, schedules } = await api.addThing(home.id, {
         clientId: ids.thing,
         kind,
         template: template?.id ?? null,
@@ -75,7 +76,7 @@ function Form({ what }: { what: BillName }) {
               every === "once"
                 ? { mode: "once", anchorDate: due }
                 : { mode: "fixed", anchorDate: due, everyN: 1, everyUnit },
-            expectedIdr: readAmount(amount),
+            expectedIdr: read(amount),
             remindDays,
           },
         ],
@@ -83,8 +84,14 @@ function Form({ what }: { what: BillName }) {
       forgetSession();
       await navigate({ to: "/" });
       await router.invalidate();
-      const next = remindDays.map((days) => addDays(due, days)).find((day) => day > today);
-      say({ text: next ? t("saved", { name, day: words.day(next) }) : t("savedOnly", { name }) });
+      // After a lost answer this can be what was typed the first time, so the answer counts.
+      const first = schedules[0]?.rule.anchorDate ?? due;
+      const next = addDays(first, remindDays[0]!);
+      // One whose day is here or gone comes with the next message.
+      say({
+        text:
+          next > today ? t("saved", { name: saved, day: words.day(next) }) : t("savedOnly", { name: saved }),
+      });
     });
   };
 

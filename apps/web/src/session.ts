@@ -1,5 +1,6 @@
 import type { Home, Me } from "@app/contract";
 import { api, ApiError } from "./api.ts";
+import { homeZone, phoneZone } from "./say.ts";
 
 /** Who is signed in, and the home that the pages show. */
 export type Session = {
@@ -10,10 +11,18 @@ export type Session = {
 
 let known: Promise<Session | null> | undefined;
 
+/** The hour of the reminder is an hour where the person is, so the account follows the phone. */
+async function atPhone(me: Me): Promise<Me> {
+  const timeZone = phoneZone();
+  if (me.timeZone === timeZone) return me;
+  // Without it the reminder still comes, only at the hour of the place before.
+  return api.changeMe({ timeZone }).catch(() => me);
+}
+
 async function load(): Promise<Session | null> {
   try {
     const [me, homes] = await Promise.all([api.me(), api.homes()]);
-    return { me, home: homes.items.find(({ personal }) => !personal) ?? null };
+    return { me: await atPhone(me), home: homes.items.find(({ personal }) => !personal) ?? null };
   } catch (error) {
     if (error instanceof ApiError && error.code === "sign_in_needed") return null;
     throw error;
@@ -40,9 +49,19 @@ export async function homeOfPerson(name: string): Promise<Home> {
   return api.addHome({ name, timeZone: homeZone() });
 }
 
-/** Where the phone is. Outside Indonesia most homes are still in the west of it. */
-function homeZone(): Home["timeZone"] {
-  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (["Asia/Makassar", "Asia/Ujung_Pandang"].includes(zone)) return "Asia/Makassar";
-  return zone === "Asia/Jayapura" ? "Asia/Jayapura" : "Asia/Jakarta";
+/** Fetches it again. When that fails, everything stays as it is. */
+export async function refreshSession(): Promise<boolean> {
+  const fresh = await load().catch(() => undefined);
+  if (fresh === undefined) return false;
+  known = Promise.resolve(fresh);
+  return true;
 }
+
+const tabs = new BroadcastChannel("account");
+/** Somebody signed in or out here, so another tab must not go on as the person before. */
+export function accountChanged() {
+  forgetSession();
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- only a window has one
+  tabs.postMessage(null);
+}
+export const onAccountChange = (work: () => void) => tabs.addEventListener("message", work);

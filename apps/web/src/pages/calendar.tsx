@@ -66,6 +66,7 @@ export function Calendar() {
                     item={itemOf(date.thing)}
                     name={date.thing.name}
                     detail={chosen ? say(date) : `${words.day(date.day!)}, ${say(date)}`}
+                    state={isLate(date, today) ? "late" : undefined}
                     {...(date.status === "open" && amount !== null && { amount: words.money(amount) })}
                     link={<Link to="/things/$thingId" params={{ thingId: date.thing.id }} />}
                   />

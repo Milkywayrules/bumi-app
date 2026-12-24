@@ -15,12 +15,14 @@ import type {
   WholeThing,
   addHome,
   addThing,
+  changeDate,
   changeHome,
   changeMe,
   changeSchedule,
   changeThing,
   markDone,
   settled,
+  signIn,
 } from "@app/contract";
 
 // The only place that knows the addresses of the server. The types come from the schemas of the contract,
@@ -72,7 +74,7 @@ type Output<Schema extends { _zod: { output: unknown } }> = Schema["_zod"]["outp
 
 export const api = {
   askCode: (email: string, locale: string) => send<void>("POST", "/sign-in/code", { email, locale }),
-  signIn: (code: string) => send<void>("POST", "/sign-in", { code }),
+  signIn: (body: Input<typeof signIn>) => send<void>("POST", "/sign-in", body),
   signOut: () => send<void>("POST", "/sign-out"),
   devices: () => ask<List<Device>>("/devices"),
   signOutDevice: (id: string) => send<void>("POST", `/devices/${id}/off`),
@@ -104,9 +106,11 @@ export const api = {
   changeSchedule: (home: string, id: string, body: Input<typeof changeSchedule>) =>
     send<Schedule>("PATCH", `/homes/${home}/schedules/${id}`, body),
 
-  /** At most 400 days, both ends included. */
+  /** At most 400 days, both ends included. For one thing it can be longer. */
   dates: (home: string, period: { from: string; to: string; status?: string; thingId?: string }) =>
     everything<DueDate>(`/homes/${home}/occurrences`, period),
+  changeDate: (home: string, id: string, body: Input<typeof changeDate>) =>
+    send<DueDate>("PATCH", `/homes/${home}/occurrences/${id}`, body),
   markDone: (home: string, id: string, body: Input<typeof markDone>) =>
     send<Output<typeof settled>>("POST", `/homes/${home}/occurrences/${id}/done`, body),
   entries: (home: string, thingId: string, after?: string) =>

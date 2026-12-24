@@ -1,14 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { askCode, brand, device, id, listOf, type Locale, signIn } from "@app/contract";
+import {
+  askCode,
+  brand,
+  device,
+  id,
+  listOf,
+  type Locale,
+  signIn,
+  timeZone as knownZone,
+} from "@app/contract";
 import { loadMessages } from "@app/messages";
 import { isAPIError } from "better-auth/api";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { eq } from "drizzle-orm";
 import type { Context } from "hono";
 import type { Pool } from "pg";
 import { createTranslator } from "use-intl/core";
 import { z } from "zod";
 import { asPerson } from "../db/as-person.ts";
-import { people } from "../db/tables.ts";
+import { people, personSettings } from "../db/tables.ts";
 import type { commands, Env, Person, WhoAsks } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import type { InBackground } from "../background.ts";
@@ -107,7 +117,7 @@ export function signInCommands(
       body: signIn,
       refuses: ["wrong_code", "gone"],
     },
-    async ({ body: { code }, c }) => {
+    async ({ body: { code, locale, timeZone }, c }) => {
       const browser = getCookie(c, cookie);
       if (!browser) throw new Refusal("gone");
       const email = await useCode(auth, seal, browser, code);
@@ -121,7 +131,18 @@ export function signInCommands(
       });
       // Every time, so that a first sign-in that broke here is whole after the second.
       const { personId } = response;
-      await asPerson(web, personId, (db) => db.insert(people).values({ id: personId }).onConflictDoNothing());
+      await asPerson(web, personId, async (db) => {
+        const added = await db
+          .insert(people)
+          .values({ id: personId })
+          .onConflictDoNothing()
+          .returning({ id: people.id });
+        if (added.length === 0) return;
+        const zone = knownZone.safeParse(timeZone).data;
+        const mine = eq(personSettings.personId, personId);
+        if (locale) await db.update(personSettings).set({ locale }).where(mine);
+        if (zone) await db.update(personSettings).set({ timeZone: zone }).where(mine);
+      });
       if (before) await endSession(before, before.sessionId);
       deleteCookie(c, cookie, attributes);
       sendCookies(c, headers);

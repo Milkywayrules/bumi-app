@@ -5,7 +5,8 @@ import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { useLanguage } from "../language.tsx";
 import { Page } from "../page.tsx";
-import { forgetSession } from "../session.ts";
+import { phoneZone } from "../say.ts";
+import { accountChanged } from "../session.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
 const submit = (work: () => Promise<void>) => (event: FormEvent) => {
@@ -15,6 +16,7 @@ const submit = (work: () => Promise<void>) => (event: FormEvent) => {
 
 export function SignIn() {
   const t = useTranslations("signIn");
+  const notYet = useTranslations("start")("notYet");
   const { locale } = useLanguage();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -34,8 +36,8 @@ export function SignIn() {
   const enter = () =>
     run(async () => {
       setAgain(false);
-      await api.signIn(code);
-      forgetSession();
+      await api.signIn({ code, locale, timeZone: phoneZone() });
+      accountChanged();
       await router.invalidate(); // and then this page has nothing to do any more
     });
 
@@ -59,6 +61,7 @@ export function SignIn() {
           <Button type="submit" disabled={busy}>
             {t("send")}
           </Button>
+          <p className="text-ink-quiet">{notYet}</p>
         </form>
       </Page>
     );

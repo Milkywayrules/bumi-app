@@ -4,8 +4,11 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 let firstPage = true;
 
-/** The title of a page. After a change of page the focus goes to it. */
-export function PageTitle({ children, title }: { children?: ReactNode; title: string }) {
+/**
+ * The title of a page. After a change of page the focus goes to it. `tab` is for a title that names a bill:
+ * the browser keeps the names of tabs in its history, also after somebody signs out.
+ */
+export function PageTitle({ title, tab = title }: { title: string; tab?: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { pathname } = useLocation();
 
@@ -17,13 +20,13 @@ export function PageTitle({ children, title }: { children?: ReactNode; title: st
 
   return (
     <>
-      <title>{`${title} · ${brand.name}`}</title>
+      <title>{`${tab} · ${brand.name}`}</title>
       <h1
         ref={heading}
         tabIndex={-1}
         className="type-display text-4xl leading-none wrap-anywhere md:text-5xl"
       >
-        {children ?? title}
+        {title}
       </h1>
     </>
   );

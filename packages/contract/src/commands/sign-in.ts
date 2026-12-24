@@ -11,6 +11,10 @@ export const askCode = z.strictObject({ email: emailAddress, locale });
 export const signIn = z.strictObject({
   // People copy it with spaces around it or in the middle.
   code: text.transform((typed) => typed.replaceAll(/\s/g, "")).pipe(z.string().regex(/^\d{6}$/)),
+  /** For a new account only. Afterwards the settings of the person count. */
+  locale: locale.optional(),
+  /** Any text, because a phone can report a zone that we do not know, and nobody should stay outside for that. */
+  timeZone: text.max(64).optional(),
 });
 
 /** A browser in which the person is signed in. */
