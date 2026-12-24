@@ -3,8 +3,8 @@ import { errorKind, log } from "./log.ts";
 
 /**
  * Does the work again and again, with a pause after each time, never twice at once.
- * A mistake is logged and does not stop it, and the next try comes after five minutes at the latest. The answer stops it after the current work,
- * and `stopped` lets long work end earlier.
+ * A mistake is logged and does not stop it, and the next try comes after five minutes at the latest.
+ * The answer stops it after the current work, and `stopped` lets long work end earlier.
  */
 export function repeat(
   name: string,
