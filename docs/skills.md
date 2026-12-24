@@ -36,8 +36,8 @@ Copy a skill only when someone needs it now and it knows something that we other
 
 1. Read every file of it. Check for hooks, downloads, and instructions that go against ours.
 2. Check the license and keep its text in the folder.
-3. Leave out hooks and programs. Write the commit in the table above.
-4. Change nothing inside, so that a later version can be compared. Where it differs from our rules, ours win.
+3. Leave out hooks, programs and settings for other tools. Write the commit in the table above.
+4. Keep only the Markdown files and the license, and change nothing inside them, so that a later version can be compared. Where it differs from our rules, ours win.
 
 ## Ready for later
 
@@ -48,7 +48,7 @@ Read, license checked, and not copied. Read all of it again before you copy one,
 | The first screens of the real app run | viewport-audit from [jakubkrehel/skills](https://github.com/jakubkrehel/skills), MIT | web builder | Finds the widths where a layout breaks. It needs a browser tool in the project |
 | A query is slow, or the access rules change | supabase-postgres-best-practices from [supabase/agent-skills](https://github.com/supabase/agent-skills), MIT | data and API builder | Useful on row access and indexes. Some examples only work on Supabase |
 | The first posts are planned | social and launch from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills), MIT | growth | Made for American software companies. Its claims about numbers and reach have no sources, and several hooks invite made-up stories, which we never write |
-| The first video is planned | remotion, a plugin in the owner's account | content studio | Remotion has its own license, separate from the plugin, so read it first |
+| The first video is planned | remotion, a plugin | content studio | Remotion has its own license, separate from the plugin, so read it first |
 
 We also read [impeccable](https://github.com/pbakaus/impeccable), [taste-skill](https://github.com/Leonxlnx/taste-skill) and [Emil Kowalski's skills](https://github.com/emilkowalski/skills). They shaped our own design skills. We did not copy the first two because they bring hooks, and impeccable also downloads a program.
 

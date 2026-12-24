@@ -1,7 +1,7 @@
 """Household objects as one family, modelled and rendered from one script.
 
 Usage: python objects.py OUT_DIR SIZE SAMPLES [name ...]
-Needs Python with `pip install bpy pillow`. bpy is Blender without its window.
+Needs bpy, which is Blender without its window. references/objects.md says how to install it.
 One camera, one light, one ground line and one scale for every object. Units are roughly 10 cm.
 An example to copy into your work: change the colors to the look, and add objects.
 """

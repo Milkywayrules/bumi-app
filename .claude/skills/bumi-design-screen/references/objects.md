@@ -19,7 +19,8 @@ Write one sheet and use it for every object:
 A working scene with a bill, a vehicle and an appliance is in [scripts/objects.py](../scripts/objects.py), and [scripts/pack.py](../scripts/pack.py) trims the pictures and saves two sizes. Copy both into your work, take the colors from the look, and add objects:
 
 ```bash
-pip install bpy pillow   # Blender without its window, about 900 MB on disk
+python3.13 -m venv /tmp/blender && . /tmp/blender/bin/activate
+pip install bpy==5.3.1 pillow==13.0.0   # Blender without its window, about 900 MB. This version needs Python 3.13
 python objects.py raw 720 48 && python pack.py raw pictures
 ```
 

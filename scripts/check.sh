@@ -83,8 +83,14 @@ for name in sorted(os.listdir(skills)) if os.path.isdir(skills) else []:
     copied = os.path.isfile(os.path.join(folder, "LICENSE"))
     if not name.startswith("bumi-") and not copied:
         errors.append(f"{folder} must start with bumi-, or hold the LICENSE of the skill it was copied from")
-    if copied and f"skills/{name}/" not in open("docs/skills.md", encoding="utf-8").read():
-        errors.append(f"{folder} is copied, so docs/skills.md must say where it comes from")
+    if copied:
+        rows = open("docs/skills.md", encoding="utf-8").read().splitlines()
+        if not any(f"skills/{name}/" in row and re.search(r"at commit `[0-9a-f]{7,40}`", row) for row in rows):
+            errors.append(f"{folder} is copied, so a table row in docs/skills.md must say where it comes from, at commit `...`")
+        for root, _, names in os.walk(folder):
+            for extra in names:
+                if extra != "LICENSE" and not extra.endswith(".md"):
+                    errors.append(f"{os.path.join(root, extra)}: a copied skill holds only Markdown and its LICENSE")
     if not os.path.isfile(path):
         errors.append(f"{folder} has no SKILL.md")
         continue

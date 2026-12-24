@@ -28,7 +28,7 @@ The method: decide the structure in grey before the look, compare several versio
 
 | Skill | License | What we did | Why |
 | --- | --- | --- | --- |
-| frontend-design, design:design-critique | in the owner's account | Use as they are | Good on direction and on questions for a critique, but no steps for structure or for object drawings |
+| frontend-design, design:design-critique | available as plugins | Use as they are | Good on direction and on questions for a critique, but no steps for structure or for object drawings |
 | [make-interfaces-feel-better](https://github.com/jakubkrehel/make-interfaces-feel-better) | MIT | Copied | Short, concrete, no hooks or programs |
 | [impeccable](https://github.com/pbakaus/impeccable) | Apache-2.0 | Learned from it | The best text on designing working apps. It brings hooks and downloads a program |
 | [taste-skill](https://github.com/Leonxlnx/taste-skill) | MIT | Learned from it | Strong on drawing objects. Made for websites, and brings a hook |

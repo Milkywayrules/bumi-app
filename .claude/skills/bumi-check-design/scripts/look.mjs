@@ -53,13 +53,15 @@ function measure() {
     const key = `${Math.round(box(el).width)}x${Math.round(box(el).height)}`;
     twins[key] = (twins[key] || 0) + 1;
   }
-  const controls = all.filter((el) => el.matches("a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[role=checkbox],[role=switch]"));
+  // Links that appear on focus and text for screen readers are moved far away on purpose.
+  const setAside = (el) => box(el).right < -200 || (box(el).right <= 0 && el.closest("a[href^='#']"));
+  const controls = all.filter((el) => el.matches("a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=menuitem],[role=option],[role=radio],[role=tab],[role=checkbox],[role=switch]"));
   // A label that belongs to a control is part of its target.
   const target = (el) => [el, ...(el.labels || [])].reduce((big, x) => (box(x).width * box(x).height > box(big).width * box(big).height ? x : big), el);
   const targets = (from, to) => controls.filter((el) => {
     const inText = el.matches("a[href]") && getComputedStyle(el).display === "inline" && el.closest("p,li,dd");
     const side = Math.min(box(target(el)).width, box(target(el)).height);
-    return !inText && side >= from && side < to;
+    return !inText && !setAside(el) && side >= from && side < to;
   }).slice(0, 12).map((el) => `${say(el)}: ${Math.round(box(target(el)).width)}x${Math.round(box(target(el)).height)}`);
   // Words that run into each other. A bar that floats over the page is a layer of its own.
   const layer = (el) => { for (let p = el; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position) || p.matches("dialog,[popover]")) return p; return null; };
@@ -75,10 +77,26 @@ function measure() {
     const hit = a.rects.some((r) => b.rects.some((q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) / 3));
     if (hit) collisions.push(`${say(a.el)} / ${say(b.el)}`);
   }));
+  // Text can be clipped by its own box or by any box around it.
+  const cutOff = ({ el, rects }) => {
+    for (let p = el; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p), b = box(p);
+      if (/auto|scroll/.test(s.overflowX + s.overflowY)) return false;
+      if (!/hidden|clip/.test(s.overflowX + s.overflowY)) continue;
+      if (s.textOverflow === "ellipsis" && p.scrollWidth > p.clientWidth + 1) return true;
+      const inside = (r) => r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom;
+      const past = (r) => r.left < b.left - 2 || r.right > b.right + 2 || r.top < b.top - r.height / 4 || r.bottom > b.bottom + r.height / 4;
+      if (rects.some(inside) && rects.some(past)) return true;
+    }
+    return false;
+  };
+  const tall = document.documentElement.scrollHeight;
+  const inner = all.filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 40 && el.clientHeight > document.documentElement.clientHeight / 2);
   return {
+    whole_picture_misses: [...(tall > 6000 ? [`everything below 6000 px of ${tall} px`] : []), ...inner.slice(0, 3).map((el) => `the part of <${el.tagName.toLowerCase()}> that has to be scrolled`)],
     scrolls_sideways: document.documentElement.scrollWidth > width + 1 ? `${document.documentElement.scrollWidth} px of content in ${width} px` : false,
-    outside_the_screen: all.filter((el) => box(el).right > width + 1 && !all.some((p) => p !== el && p.contains(el) && /auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX))).slice(0, 8).map(say),
-    cut_off_text: visible.filter((el) => { const s = getComputedStyle(el); return /hidden|clip/.test(s.overflowX + s.overflowY) && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2); }).slice(0, 8).map(say),
+    outside_the_screen: all.filter((el) => (box(el).right > width + 1 || (box(el).left < -1 && !setAside(el))) && !all.some((p) => p !== el && p.contains(el) && /auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX))).slice(0, 8).map(say),
+    cut_off_text: words.filter(cutOff).slice(0, 8).map(({ el }) => say(el)),
     text_sizes: sizes,
     text_under_13px: visible.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 13).slice(0, 12).map(say),
     words_that_collide: collisions.slice(0, 8),
@@ -90,7 +108,13 @@ function measure() {
   };
 }
 
-const TEXT_SIZE = 'getComputedStyle([...document.querySelectorAll("p,li,button,a,h1,h2,span")].find((el) => el.innerText?.trim()) ?? document.body).fontSize';
+// Run once before and once after the text is enlarged. Returns what kept its size.
+function compareText() {
+  const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+  const before = window.lookSizes;
+  if (before) return [...before].filter(([el, old]) => el.isConnected && size(el) <= old).map(([el]) => el.innerText.trim().replace(/\s+/g, " ").slice(0, 40)).slice(0, 8);
+  window.lookSizes = new Map([...document.body.querySelectorAll("*")].filter((el) => el.checkVisibility() && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((el) => [el, size(el)]));
+}
 
 export async function openChrome() {
   const names = [process.env.CHROME_PATH, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
@@ -98,7 +122,9 @@ export async function openChrome() {
   const path = names.find((name) => name && existsSync(name));
   if (!path) throw new Error("Chrome not found. Set CHROME_PATH");
   const profile = mkdtempSync(join(tmpdir(), "look-"));
-  const flags = ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--disable-background-networking", "--disable-component-update"];
+  const flags = ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--disable-background-networking", "--disable-component-update",
+    // Whatever the page asks for, only this machine answers. Nothing listens on port 9.
+    "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=localhost;127.0.0.1;[::1]"];
   // Chrome refuses its sandbox for root, which is what containers run as.
   if (process.getuid?.() === 0) flags.push("--no-sandbox");
   const chrome = spawn(path, [...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
@@ -127,14 +153,18 @@ export async function openChrome() {
     ws.onmessage = ({ data }) => {
       const message = JSON.parse(data);
       if (message.id) {
-        const { done, fail } = waiting.get(message.id);
+        const { done, fail, late } = waiting.get(message.id) ?? {};
+        if (!done) return;
+        clearTimeout(late);
         waiting.delete(message.id);
         message.error ? fail(new Error(message.error.message)) : done(message.result);
       } else for (const listen of listeners) listen(message);
     };
     const send = (method, params = {}, sessionId) => new Promise((done, fail) => {
-      waiting.set(++id, { done, fail });
-      ws.send(JSON.stringify({ id, method, params, sessionId }));
+      const own = ++id;
+      const late = setTimeout(() => { waiting.delete(own); fail(new Error("the page did not answer for 20 seconds")); }, 20000);
+      waiting.set(own, { done, fail, late });
+      ws.send(JSON.stringify({ id: own, method, params, sessionId }));
     });
     return { send, listeners, close: async () => { await send("Browser.close").catch(() => {}); ws.close(); await close(); } };
   } catch (error) {
@@ -148,14 +178,20 @@ export async function newPage(chrome, metrics, media = []) {
   const { sessionId } = await chrome.send("Target.attachToTarget", { targetId, flatten: true });
   const send = (method, params) => chrome.send(method, params, sessionId);
   const problems = [];
+  const asked = new Map();
   let loaded;
   const load = new Promise((done) => { loaded = done; });
   chrome.listeners.add((message) => {
     if (message.sessionId !== sessionId) return;
     if (message.method === "Page.loadEventFired") loaded();
+    if (message.method === "Page.javascriptDialogOpening") {
+      problems.push(`a browser dialog opened and was accepted: ${message.params.message}`);
+      send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
+    }
     if (message.method === "Runtime.exceptionThrown") problems.push(message.params.exceptionDetails.exception?.description?.split("\n")[0] ?? message.params.exceptionDetails.text);
     if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") problems.push(message.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 200));
-    if (message.method === "Network.loadingFailed" && !message.params.canceled) problems.push(`a file did not load: ${message.params.errorText}`);
+    if (message.method === "Network.requestWillBeSent") asked.set(message.params.requestId, message.params.request.url);
+    if (message.method === "Network.loadingFailed" && !message.params.canceled) problems.push(`a file did not load: ${asked.get(message.params.requestId)?.slice(0, 120)} ${message.params.errorText}`);
   });
   await Promise.all([send("Page.enable"), send("Runtime.enable"), send("Network.enable")]);
   await send("Emulation.setDeviceMetricsOverride", metrics);
@@ -181,7 +217,7 @@ export async function newPage(chrome, metrics, media = []) {
   return { send, open, run, picture, problems, close: () => chrome.send("Target.closeTarget", { targetId }) };
 }
 
-export async function look(target, { out = "look", dark = false, text = 100, wait = 500 } = {}) {
+export async function look(target, { out = mkdtempSync(join(tmpdir(), "pictures-")), dark = false, text = 100, wait = 500 } = {}) {
   const url = address(target);
   mkdirSync(out, { recursive: true });
   const chrome = await openChrome();
@@ -190,13 +226,18 @@ export async function look(target, { out = "look", dark = false, text = 100, wai
     await Promise.all(Object.entries(WIDTHS).map(async ([name, metrics]) => {
       const page = await newPage(chrome, metrics, [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }]);
       await page.open(url, wait);
-      const before = text === 100 ? null : await page.run(TEXT_SIZE);
-      if (before) await page.run(`document.documentElement.style.fontSize = "${text}%"; new Promise((d) => setTimeout(() => d(true), 200))`);
-      const grew = before ? before !== (await page.run(TEXT_SIZE)) : undefined;
+      let same;
+      if (text !== 100) {
+        await page.run(`(${compareText})()`);
+        // The same as a larger text size in the browser's settings.
+        await page.send("Page.setFontSizes", { fontSizes: { standard: Math.round(16 * text / 100), fixed: Math.round(13 * text / 100) } });
+        await new Promise((done) => setTimeout(done, 300));
+        same = await page.run(`(${compareText})()`);
+      }
       const shot = await page.picture();
       writeFileSync(join(out, `${name}.png`), shot, "base64");
       writeFileSync(join(out, `${name}-whole.png`), await page.picture(true), "base64");
-      report[name] = { ...(before && { text_grew: grew }), ...(await page.run(`(${measure})()`)), problems: page.problems };
+      report[name] = { ...(same && { text_that_did_not_grow: same }), ...(await page.run(`(${measure})()`)), problems: page.problems };
       await page.close();
 
       const { width, height } = metrics;
@@ -212,7 +253,7 @@ export async function look(target, { out = "look", dark = false, text = 100, wai
       await sheet.close();
     }));
     writeFileSync(join(out, "measures.json"), JSON.stringify(report, null, 2) + "\n");
-    return report;
+    return { out: resolve(out), ...report };
   } finally {
     await chrome.close();
   }
@@ -236,9 +277,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   }
   if (!target) usage();
   try {
-    const report = await look(target, options);
+    const { out, ...report } = await look(target, options);
     console.log(JSON.stringify(report, null, 2));
-    console.log(`Pictures: ${resolve(options.out ?? "look")}`);
+    console.log(`Pictures: ${out}`);
   } catch (error) {
     console.error(`FAIL: ${error.message}`);
     process.exit(1);
