@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
+import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -7,7 +8,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { address, look } from "./look.mjs";
+import { WIDTHS, address, look, newPage, openChrome } from "./look.mjs";
 
 const scripts = dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "look-test-"));
@@ -111,21 +112,42 @@ test("answers browser dialogs and reaches a button below a fixed bar", { skip: !
   assert.match((await look(file, { out: join(dir, "bar"), wait: 0 })).phone.problems[0], /Halo/);
 });
 
+test("does not scroll without need, and reads only what can be seen", { skip: !chrome && "no Chrome" }, async () => {
+  const file = join(dir, "menu.html");
+  writeFileSync(file, `<!doctype html><meta name=viewport content="width=device-width"><p>Lunas <span hidden>Lunas semua</span></p><button>Simpan<span style="opacity:0">Simpan</span></button>
+    <button onclick="m.hidden=false">Menu</button><div id=m hidden><button onclick="out.textContent='dipilih'">Hapus</button></div><p id=out></p>
+    <label style="text-transform:uppercase">Jumlah <input oninput="value=value.replace(/\\D/g,'')"></label><label>Lunas <input type=checkbox></label><div style="height:3000px"></div><script>onscroll=()=>{m.hidden=true}</script>`);
+  const good = await walk(file, "see Lunas", "gone Lunas semua", "see Simpan", "tap Menu", "tap Hapus", "see dipilih", "type JUMLAH=1250");
+  assert.equal(good.status, 0, good.stderr);
+  for (const [step, reason] of [["gone Lunas", /still visible/], ["type Jumlah=12.50", /now holds "1250"/], ["type Jumlah=-5", /now holds "5"/], ["type Lunas=ya", /use tap/]]) {
+    assert.match((await walk(file, step)).stderr, reason, step);
+  }
+});
+
 const outside = Object.values(networkInterfaces()).flat().find((net) => net.family === "IPv4" && !net.internal)?.address;
 test("a page cannot reach another machine", { skip: (!chrome && "no Chrome") || (!outside && "no network") }, async () => {
   const asked = [];
+  const udp = createSocket("udp4").on("message", () => asked.push("udp")).bind(0);
   const server = createServer((request, response) => {
     asked.push(request.url);
+    const away = `${outside}:${server.address().port}`;
     response.setHeader("content-type", "text/html");
-    response.end(request.url === "/start" ? `<p>Here<script>fetch("http://${outside}:${server.address().port}/fetch").catch(()=>{});setTimeout(()=>{location="http://${outside}:${server.address().port}/away"},50)</script>` : "x");
+    response.end(request.url !== "/start" ? "x" : `<p>Here<script>fetch("http://${away}/fetch").catch(()=>{});
+      const call=new RTCPeerConnection({iceServers:[{urls:"stun:${outside}:${udp.address().port}"}]});call.createDataChannel("x");call.createOffer().then((o)=>call.setLocalDescription(o));
+      setTimeout(()=>{location="http://${away}/away"},700)</script>`);
   }).listen(0);
-  await once(server, "listening");
+  await Promise.all([once(server, "listening"), once(udp, "listening")]);
+  const browser = await openChrome();
   try {
-    await look(`http://localhost:${server.address().port}/start`, { out: join(dir, "net"), wait: 800 });
+    // No picture here: Chrome can hang on one while the page moves to a blocked address.
+    const page = await newPage(browser, WIDTHS.phone);
+    await page.open(`http://localhost:${server.address().port}/start`, 1200);
   } finally {
+    await browser.close();
     server.close();
     server.closeAllConnections();
+    udp.close();
   }
   assert.ok(asked.includes("/start"));
-  assert.deepEqual(asked.filter((url) => ["/fetch", "/away"].includes(url)), []);
+  assert.deepEqual(asked.filter((what) => ["/fetch", "/away", "udp"].includes(what)), []);
 });

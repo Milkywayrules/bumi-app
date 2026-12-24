@@ -53,8 +53,8 @@ function measure() {
     const key = `${Math.round(box(el).width)}x${Math.round(box(el).height)}`;
     twins[key] = (twins[key] || 0) + 1;
   }
-  // Links that appear on focus and text for screen readers are moved far away on purpose.
-  const setAside = (el) => box(el).right < -200 || (box(el).right <= 0 && el.closest("a[href^='#']"));
+  // Closed drawers, links that appear on focus and text for screen readers wait outside on purpose.
+  const setAside = (el) => box(el).right <= 0;
   const controls = all.filter((el) => el.matches("a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=menuitem],[role=option],[role=radio],[role=tab],[role=checkbox],[role=switch]"));
   // A label that belongs to a control is part of its target.
   const target = (el) => [el, ...(el.labels || [])].reduce((big, x) => (box(x).width * box(x).height > box(big).width * box(big).height ? x : big), el);
@@ -79,19 +79,24 @@ function measure() {
   }));
   // Text can be clipped by its own box or by any box around it.
   const cutOff = ({ el, rects }) => {
+    let across = true, down = true;
     for (let p = el; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p), b = box(p);
-      if (/auto|scroll/.test(s.overflowX + s.overflowY)) return false;
-      if (!/hidden|clip/.test(s.overflowX + s.overflowY)) continue;
+      if (b.width <= 2 || b.height <= 2) return false;
+      // What can be scrolled into view is not cut off.
+      if (/auto|scroll/.test(s.overflowX)) across = false;
+      if (/auto|scroll/.test(s.overflowY)) down = false;
+      const clipX = across && /hidden|clip/.test(s.overflowX), clipY = down && /hidden|clip/.test(s.overflowY);
+      if (!clipX && !clipY) continue;
       if (s.textOverflow === "ellipsis" && p.scrollWidth > p.clientWidth + 1) return true;
       const inside = (r) => r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom;
-      const past = (r) => r.left < b.left - 2 || r.right > b.right + 2 || r.top < b.top - r.height / 4 || r.bottom > b.bottom + r.height / 4;
+      const past = (r) => (clipX && (r.left < b.left - 2 || r.right > b.right + 2)) || (clipY && (r.top < b.top - r.height / 4 || r.bottom > b.bottom + r.height / 4));
       if (rects.some(inside) && rects.some(past)) return true;
     }
     return false;
   };
   const tall = document.documentElement.scrollHeight;
-  const inner = all.filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 40 && el.clientHeight > document.documentElement.clientHeight / 2);
+  const inner = [document.body, ...all].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 40 && el.clientHeight > document.documentElement.clientHeight / 2);
   return {
     whole_picture_misses: [...(tall > 6000 ? [`everything below 6000 px of ${tall} px`] : []), ...inner.slice(0, 3).map((el) => `the part of <${el.tagName.toLowerCase()}> that has to be scrolled`)],
     scrolls_sideways: document.documentElement.scrollWidth > width + 1 ? `${document.documentElement.scrollWidth} px of content in ${width} px` : false,
@@ -124,7 +129,7 @@ export async function openChrome() {
   const profile = mkdtempSync(join(tmpdir(), "look-"));
   const flags = ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--disable-background-networking", "--disable-component-update",
     // Whatever the page asks for, only this machine answers. Nothing listens on port 9.
-    "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=localhost;127.0.0.1;[::1]"];
+    "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>;localhost;127.0.0.1;[::1]", "--webrtc-ip-handling-policy=disable_non_proxied_udp"];
   // Chrome refuses its sandbox for root, which is what containers run as.
   if (process.getuid?.() === 0) flags.push("--no-sandbox");
   const chrome = spawn(path, [...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
@@ -166,6 +171,7 @@ export async function openChrome() {
       waiting.set(own, { done, fail, late });
       ws.send(JSON.stringify({ id: own, method, params, sessionId }));
     });
+    await send("Browser.setDownloadBehavior", { behavior: "deny" });
     return { send, listeners, close: async () => { await send("Browser.close").catch(() => {}); ws.close(); await close(); } };
   } catch (error) {
     await close();

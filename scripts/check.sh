@@ -87,10 +87,13 @@ for name in sorted(os.listdir(skills)) if os.path.isdir(skills) else []:
         rows = open("docs/skills.md", encoding="utf-8").read().splitlines()
         if not any(f"skills/{name}/" in row and re.search(r"at commit `[0-9a-f]{7,40}`", row) for row in rows):
             errors.append(f"{folder} is copied, so a table row in docs/skills.md must say where it comes from, at commit `...`")
-        for root, _, names in os.walk(folder):
-            for extra in names:
-                if extra != "LICENSE" and not extra.endswith(".md"):
-                    errors.append(f"{os.path.join(root, extra)}: a copied skill holds only Markdown and its LICENSE")
+        for root, folders, names in os.walk(folder):
+            for extra in folders + names:
+                full = os.path.join(root, extra)
+                if os.path.islink(full) or (extra in names and full != os.path.join(folder, "LICENSE") and not extra.endswith(".md")):
+                    errors.append(f"{full}: a copied skill holds only Markdown and its LICENSE")
+                elif extra.endswith(".md") and extra in names and re.search(r"^hooks:|!`|^```!", open(full, encoding="utf-8").read(), flags=re.M):
+                    errors.append(f"{full}: a copied skill must not bring hooks or commands that run by themselves")
     if not os.path.isfile(path):
         errors.append(f"{folder} has no SKILL.md")
         continue

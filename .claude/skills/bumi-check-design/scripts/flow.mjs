@@ -8,6 +8,8 @@
 //   back, reload      as in the browser                    offline, online
 //   shot FILE.png     take a picture
 import { realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { WIDTHS, address, newPage, openChrome } from "./look.mjs";
 
@@ -22,8 +24,9 @@ function find(text, field) {
   const root = [...document.querySelectorAll("dialog:modal")].at(-1) ?? document.body;
   const all = [...root.querySelectorAll("*")].filter(shown);
   if (field) {
-    const label = (l) => { const copy = l.cloneNode(true); copy.querySelectorAll("input,select,textarea").forEach((x) => x.remove()); return tidy(copy.textContent); };
-    const names = (el) => [tidy(el.getAttribute("aria-label")), ...[...(el.labels || [])].map(label)];
+    text = text.toLowerCase();
+    const label = (l) => { const copy = l.cloneNode(true); copy.querySelectorAll("input,select,textarea").forEach((x) => x.remove()); return tidy(copy.textContent).toLowerCase(); };
+    const names = (el) => [tidy(el.getAttribute("aria-label")).toLowerCase(), ...[...(el.labels || [])].map(label)];
     const fields = all.filter((el) => el.matches("input,textarea,select"));
     const near = fields.filter((el) => names(el).some((n) => n.startsWith(text)));
     const exact = fields.find((el) => names(el).includes(text));
@@ -39,6 +42,7 @@ function find(text, field) {
 // Runs inside the page. Some fields open a picker of the browser, which cannot be tapped here.
 function fill(el, value) {
   if (el.readOnly) throw new Error("it is read-only");
+  if (el.matches("[type=checkbox],[type=radio],[type=file],[type=submit],[type=button]")) throw new Error("nothing can be typed here, use tap");
   el.focus();
   const picker = el.matches("select,[type=date],[type=time],[type=month],[type=week],[type=datetime-local],[type=range],[type=color]");
   if (!picker) {
@@ -56,10 +60,21 @@ function fill(el, value) {
   return true;
 }
 
-// Runs inside the page. Text that only is in the code, or has faded out, does not count.
+// Runs inside the page. Collects only text that can be seen, so hidden and faded text does not count.
 function sees(text) {
-  const has = (el) => (el.innerText || "").replace(/\s+/g, " ").toLowerCase().includes(text);
-  return [document.body, ...document.body.querySelectorAll("*")].some((el) => has(el) && ![...el.children].some(has) && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  let all = "";
+  const collect = (el) => {
+    const block = !getComputedStyle(el).display.startsWith("inline");
+    const shown = el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    if (block) all += " ";
+    for (const node of el.childNodes) {
+      if (node.nodeType === 3 && shown) all += node.data;
+      if (node.nodeType === 1) collect(node);
+    }
+    if (block || el.tagName === "BR") all += " ";
+  };
+  collect(document.body);
+  return all.replace(/\s+/g, " ").toLowerCase().includes(text);
 }
 
 async function walk(target, steps, metrics) {
@@ -81,12 +96,18 @@ async function walk(target, steps, metrics) {
       const spot = await page.run(`(() => {
         const el = (${find})(${q(text)}, ${field});
         if (!el) return "nothing with this text can be seen";
-        if (el.matches(":disabled,[aria-disabled=true]")) return "it is disabled";
+        if (el.matches(":disabled") || el.closest("[aria-disabled=true]")) return "it is disabled";
+        let top;
+        const free = () => {
+          const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          top = document.elementFromPoint(x, y);
+          return top && (el.contains(top) || top.contains(el) || [...(el.labels || [])].some((l) => l.contains(top))) && { x, y };
+        };
+        // Scroll only when needed, because some menus close when the page moves.
+        const now = free();
+        if (now) return now;
         el.scrollIntoView({ block: "center", behavior: "instant" });
-        const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-        const top = document.elementFromPoint(x, y);
-        if (!top || !(el.contains(top) || top.contains(el) || [...(el.labels || [])].some((l) => l.contains(top)))) return "it is covered by: " + (top?.innerText || top?.tagName || "the edge").trim().slice(0, 40);
-        return { x, y };
+        return free() || "it is covered by: " + (top?.innerText || top?.tagName || "the edge").trim().slice(0, 40);
       })()`);
       if (typeof spot === "string") throw new Error(spot);
       if (metrics.mobile) {
@@ -104,15 +125,16 @@ async function walk(target, steps, metrics) {
         const cut = pair.indexOf("=");
         const label = pair.slice(0, cut), value = pair.slice(cut + 1);
         await tap(label, true);
-        const field = `(${find})(${q(label)}, true)`;
-        if (!(await page.run(`(${fill})(${field}, ${q(value)})`))) {
+        if (!(await page.run(`(${fill})(window.flowField = (${find})(${q(label)}, true), ${q(value)})`))) {
           if (value) await page.send("Input.insertText", { text: value });
           await settle();
         }
         // A field may format what is typed, such as 50.000 for 50000.
-        const now = await page.run(`(() => { const el = ${field}; return el.matches("select") ? el.selectedOptions[0]?.text.trim() + " " + el.value : el.value; })()`);
-        const plainText = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-        if (value ? !now.includes(value) && !(plainText(value) && plainText(now).includes(plainText(value))) : now) throw new Error(`the field now holds "${now}"`);
+        const now = await page.run(`(() => { const el = window.flowField; if (!el) return ""; return el.matches("select") ? el.selectedOptions[0]?.text.trim() + " " + el.value : el.value; })()`);
+        // Only grouping may be added: 12.50 that turns into 1250 is a wrong amount.
+        const ungrouped = now.replace(/(?<=\d)[.,\s](?=(\d{3})+(?!\d))/g, "");
+        const holds = [now, ungrouped, now.replace(/[\s()-]/g, "")].some((text) => text.toLowerCase().includes(value.toLowerCase()));
+        if (value ? !holds : now) throw new Error(`the field now holds "${now}"`);
       }
       if (verb === "see" && !(await until(() => visible(rest)))) throw new Error("this text is not visible");
       if (verb === "gone" && !(await until(async () => !(await visible(rest))))) throw new Error("this text is still visible");
@@ -125,8 +147,10 @@ async function walk(target, steps, metrics) {
       if (verb === "back") { await page.run("void setTimeout(() => history.back())"); await settle(); }
       if (verb === "reload") { await page.send("Page.reload"); await new Promise((done) => setTimeout(done, 1000)); }
       if (verb === "offline" || verb === "online") await page.send("Network.emulateNetworkConditions", { offline: verb === "offline", latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-      if (verb === "shot") writeFileSync(rest, await page.picture(), "base64");
-      console.log(`ok ${at} ${step}`);
+      // A bare name goes to the temporary folder, so that no picture is committed by accident.
+      const file = verb === "shot" && (basename(rest) === rest ? join(tmpdir(), rest) : rest);
+      if (file) writeFileSync(file, await page.picture(), "base64");
+      console.log(`ok ${at} ${step}${file && file !== rest ? `, saved as ${file}` : ""}`);
     }
   } catch (error) {
     throw new Error(at ? `step ${at} "${steps[at - 1]}": ${error.message.split("\n")[0].replace(/^Error: /, "")}` : error.message);
