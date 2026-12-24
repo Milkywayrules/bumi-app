@@ -8,14 +8,14 @@ const mostLines = 20;
 /**
  * A name comes from somebody at home, and the email comes from us. So a name never brings a line of its own,
  * hidden characters, or an address that a mail program turns into a link.
- * Numbers stay as they are, so it can still offer to call one.
+ * Numbers stay as they are, so a price can still be read. The price is that a bare number can become a link.
  */
 const harmless = (text: string) =>
   text
     .replaceAll(/\s+/g, " ")
     .replaceAll(/[\p{Cc}\p{Cf}]/gu, "")
     .replaceAll("://", " ")
-    .replaceAll(/(?<=\S)[.\u3002\uFF0E\uFF61](?=[^\s\p{N}])/gu, ". ");
+    .replaceAll(/(?<=\S)[.\u3002\uFF0E\uFF61](?=[^\s\p{Nd}\p{P}])/gu, ". ");
 
 /** The email of a day. It has names and days, and no amount, because a locked phone may show it. */
 export async function textOf(

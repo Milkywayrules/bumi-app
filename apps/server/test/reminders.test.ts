@@ -436,9 +436,15 @@ test("a name cannot bring a link or a line of its own into our email", async () 
 test("no way to write a dot makes a web address, and numbers stay as they are", async () => {
   const { at, person } = await newWorld();
   const { browser } = await person("sari");
-  await bill(browser, await home(browser), "kafe\u0301.example a。example b．example 1.example Rp 1.500.000");
+  await bill(
+    browser,
+    await home(browser),
+    "kafe\u0301.example a。example b．example 1.example x.\u217dom Rp 1.500.000 (dll.)...",
+  );
   const [mail] = await at("2027-01-13T01:00:00Z");
-  expect(mail!.text).toContain("- kafe\u0301. example a. example b. example 1. example Rp 1.500.000:");
+  expect(mail!.text).toContain(
+    "- kafe\u0301. example a. example b. example 1. example x. \u217dom Rp 1.500.000 (dll.)...:",
+  );
 });
 
 test("first comes what can still be paid in time, then what has no day, then what is late", async () => {

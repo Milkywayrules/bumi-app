@@ -22,7 +22,7 @@ export const limits = {
   pageSize: 50,
   pageSizeMax: 200,
   file: { bytes: 10 * 1024 * 1024, megapixels: 51 },
-  proofs: 20, // of one payment or one thing, where people who add at the same moment can pass it
+  proofs: 20, // of one payment or one thing, without what others have announced
   uploadsWaiting: 20, // announced by one person in one home, and not here yet
   homeFilesBytes: 1024 * 1024 * 1024, // about 2,000 photos
   aiChangesPerHour: 60,
