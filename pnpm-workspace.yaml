@@ -6,22 +6,44 @@ packages:
 # A security fix that cannot wait gets its exact version in minimumReleaseAgeExclude, with the reason.
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
-# Install scripts of packages stay off, which is what pnpm does by itself. An exception needs a reason here.
-strictDepBuilds: false
-allowBuilds: {}
+# Install scripts of packages stay off. An exception needs a reason here.
+strictDepBuilds: true
+allowBuilds:
+  esbuild: false # only makes its start a little faster
+# Nobody outside the crew writes instructions for our assistants.
+permissions:
+  "@tanstack/react-router":
+    skills: false
 blockExoticSubdeps: true
 savePrefix: ""
 catalogMode: strict
 
 catalog:
+  "@axe-core/playwright": ^4.14.0
+  "@base-ui/react": ^1.9.0
   "@hono/node-server": ^2.1.0
   "@hono/zod-openapi": ^1.6.0
+  "@playwright/test": ^1.66.0
+  "@storybook/addon-a11y": ^11.0.0
+  "@storybook/react-vite": ^11.0.0
+  "@tailwindcss/vite": ^4.3.0
+  "@tanstack/react-router": ^1.171.0
   "@types/node": ^26.0.0
   "@types/pg": ^8.23.0
+  "@types/react": ^19.3.0
+  "@types/react-dom": ^19.3.0
+  "@vitejs/plugin-react": ^6.3.0
+  commander: ^15.1.0
   hono: ^4.13.0
   oxfmt: ^0.83.0
   oxlint: ^1.98.0
   pg: ^8.23.0
+  react: ^19.3.0
+  react-dom: ^19.3.0
+  storybook: ^11.0.0
+  tailwindcss: ^4.3.0
   typescript: ^7.0.0
+  use-intl: ^4.16.0
+  vite: ^8.4.0
   vitest: ^5.1.0
   zod: ^4.6.0

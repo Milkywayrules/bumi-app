@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { locales } from "./languages.ts";
 import { limits } from "./limits.ts";
 
 /** UUIDv7 for new rows. An id is never a secret and never a permission. */
@@ -28,7 +29,6 @@ const text = z.string().refine((value) => !value.includes("\0"));
 export const shortText = text.trim().min(1).max(limits.name);
 export const note = text.trim().min(1).max(limits.note);
 
-export const locales = ["id", "en"] as const;
 export const locale = z.enum(locales);
 export type Locale = z.infer<typeof locale>;
 

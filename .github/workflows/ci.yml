@@ -40,5 +40,6 @@ jobs:
           tools="$(bash scripts/install-tools.sh)"
           eval "$tools"
           pnpm install --frozen-lockfile
+          pnpm --filter @app/web exec playwright install chromium-headless-shell
       - name: Check the code
         run: bash scripts/check-code.sh
