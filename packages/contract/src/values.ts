@@ -60,3 +60,9 @@ export const pageQuery = z.strictObject({
 /** One page of a list. `next` goes into `?after=`, and null means that this was the last page. */
 export const page = <Item extends z.ZodType>(item: Item) =>
   z.strictObject({ items: z.array(item), next: z.string().nullable() });
+
+/** A short list that is always complete. */
+export const listOf = <Item extends z.ZodType>(item: Item) => z.object({ items: z.array(item) });
+
+/** For a step that needs nothing but the version that the person saw, such as putting something in the bin. */
+export const versionOnly = z.strictObject({ version });

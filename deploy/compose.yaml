@@ -60,6 +60,8 @@ services:
       MAIL_PER_DAY: ${MAIL_PER_DAY:-100}
       # Empty only in a test. The server refuses to start without it anywhere else.
       RESEND_API_KEY: ${RESEND_API_KEY-}
+    # An email that is on its way may take 10 seconds, which is all that Docker waits by itself.
+    stop_grace_period: 25s
     mem_limit: ${SERVER_MEMORY:?}
     cpus: ${SERVER_CPUS:?}
     networks: [default, database]

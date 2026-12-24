@@ -78,3 +78,5 @@ export const changeEntry = z.strictObject({
 });
 
 export const entryQuery = pageQuery.extend({ thingId: id.optional() });
+
+export type EntryContent = z.output<typeof entryContent>;

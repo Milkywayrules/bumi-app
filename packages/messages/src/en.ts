@@ -42,6 +42,7 @@ export const en = {
     bin_not_empty: "There is still something in the bin. Empty it first, then try again.",
     last_owner: "This home needs an owner. Choose somebody to take over first.",
     home_is_closing: "This home is closing, so you can only read it.",
+    full: "There is no room for more. Remove something that you don't need any more, also from the bin.",
     gone: "This is no longer valid.",
     too_large: "This is too large.",
     wrong_type: "This kind of file does not work here.",

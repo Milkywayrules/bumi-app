@@ -6,6 +6,8 @@ import { dueDate } from "./dates.ts";
 export const overview = z.object({
   /** The day at that home, which decides what is late. */
   today: localDate,
+  /** False when a list below is cut at 200 dates. The list of dates has the rest of those with a day. */
+  complete: z.boolean(),
   late: z.array(dueDate),
   /** Without a day, because we have to ask for the new paper or the odometer. */
   needsDate: z.array(dueDate),

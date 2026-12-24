@@ -15,6 +15,7 @@ export const errorStatus = {
   bin_not_empty: 409,
   last_owner: 409,
   home_is_closing: 409,
+  full: 409,
   gone: 410,
   too_large: 413,
   wrong_type: 415,
