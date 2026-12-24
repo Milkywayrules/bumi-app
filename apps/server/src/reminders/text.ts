@@ -15,6 +15,8 @@ const harmless = (text: string) =>
     .replaceAll(/\s+/g, " ")
     .replaceAll(/[\p{Cc}\p{Cf}]/gu, "")
     .replaceAll("://", " ")
+    // A letter written as %63 is a letter again in an address.
+    .replaceAll(/[%\uFE6A\uFF05](?=[0-9a-f\uFF10-\uFF19\uFF21-\uFF26\uFF41-\uFF46]{2})/giu, "% ")
     .replaceAll(/(?<=\S)[.\u3002\uFF0E\uFF61](?=[^\s\p{Nd}\p{P}])/gu, ". ");
 
 /** The email of a day. It has names and days, and no amount, because a locked phone may show it. */

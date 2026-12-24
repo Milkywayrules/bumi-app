@@ -447,6 +447,17 @@ test("no way to write a dot makes a web address, and numbers stay as they are", 
   );
 });
 
+test("a name with letters written as numbers brings no address either", async () => {
+  const { at, person } = await newWorld();
+  const { browser } = await person("sari");
+  const name = "www.%65xample.%63om/a www.1%2Eexample%2Ecom www.\uff0563om Diskon 50% (20%)";
+  await bill(browser, await home(browser), name);
+  const [mail] = await at("2027-01-13T01:00:00Z");
+  expect(mail!.text).toContain(
+    "- www.% 65xample.% 63om/a www.1% 2Eexample% 2Ecom www.% 63om Diskon 50% (20%):",
+  );
+});
+
 test("first comes what can still be paid in time, then what has no day, then what is late", async () => {
   const { at, person, sql } = await newWorld();
   const { browser } = await person("sari");
