@@ -16,6 +16,7 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
+    "@app/contract": "workspace:*",
     "@base-ui/react": "catalog:"
   },
   "devDependencies": {
