@@ -16,6 +16,9 @@ test.use({ locale: "id-ID", timezoneId: "Asia/Jakarta" });
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const later = (page: Page, minutes: number) =>
+  page.clock.setFixedTime(new Date(now.getTime() + minutes * 60_000));
+const comeBack = (page: Page) => page.evaluate(() => dispatchEvent(new Event("visibilitychange")));
 const photo = { name: "struk.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") };
 
 test("a bill that has no template, and a form that asks again before it believes a strange date", async ({
@@ -97,6 +100,12 @@ test("a change in two steps goes on where it failed", async ({ page, mistakes })
   await page.route("**/schedules/*", (route) => route.abort(), { times: 1 });
   await button(page, "Simpan").click();
   await expect(page.getByText("Tidak tersambung ke internet.")).toBeVisible();
+  // The connection is back, and the page would like to look for news.
+  await later(page, 5);
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await comeBack(page);
+  await page.waitForTimeout(500);
+  await expect(page.getByLabel("Biasanya berapa?")).toHaveValue("450.000");
   await button(page, "Simpan").click();
   await expect(page.getByText("Perubahan tersimpan.")).toBeVisible();
   await expect(title(page)).toHaveText("Listrik toko");
@@ -290,8 +299,6 @@ test("an answer that gets lost does not make anything twice", async ({ page, mis
   expect(mistakes.splice(0)).toHaveLength(2);
 });
 
-const comeBack = (page: Page) => page.evaluate(() => dispatchEvent(new Event("visibilitychange")));
-
 test("what somebody typed stays when they come back without a connection", async ({
   page,
   context,
@@ -302,15 +309,44 @@ test("what somebody typed stays when they come back without a connection", async
   await page.goto("/");
   await button(page, "Tandai lunas").click();
   await page.getByLabel("Dibayar berapa?").fill("131.000");
-  await page.clock.setFixedTime(new Date(now.getTime() + 5 * 60_000));
+  await later(page, 5);
   await context.setOffline(true);
   await comeBack(page);
-  await expect.poll(() => mistakes.length).toBeGreaterThan(0);
   await expect(page.getByLabel("Dibayar berapa?")).toHaveValue("131.000");
   await context.setOffline(false);
   await expect(page.getByLabel("Dibayar berapa?")).toHaveValue("131.000");
   await page.getByRole("dialog").getByRole("button", { name: "Tandai lunas" }).click();
   await expect(page.getByText("Air ditandai lunas.")).toBeVisible();
+  mistakes.splice(0);
+});
+
+test("without a connection the page stays, and the form asks for the day on which it is opened", async ({
+  page,
+  context,
+  mistakes,
+}) => {
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  await page.goto("/");
+  await button(page, "Tandai lunas").click();
+  await expect(page.getByLabel("Dibayar tanggal")).toHaveValue("2027-01-13");
+  await button(page, "Tutup").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await later(page, 5);
+  await context.setOffline(true);
+  await comeBack(page);
+  await expect.poll(() => mistakes.length).toBeGreaterThan(0);
+  await expect(title(page)).toHaveText("Air telat 3 hari");
+  await context.setOffline(false);
+
+  await page.route("**/overview", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), today: "2027-01-14" } });
+  });
+  await comeBack(page);
+  await expect(title(page)).toHaveText("Air telat 4 hari");
+  await button(page, "Tandai lunas").click();
+  await expect(page.getByLabel("Dibayar tanggal")).toHaveValue("2027-01-14");
   mistakes.splice(0);
 });
 
@@ -326,8 +362,9 @@ test("the next person on this phone never sees the bills of the one before", asy
   await expect(page.getByRole("link", { name: "Sampah" })).toBeVisible();
   await page.getByRole("link", { name: "Beranda" }).click();
   await ask("POST", "/devices/all-off");
-  await page.clock.setFixedTime(new Date(now.getTime() + 5 * 60_000));
-  await comeBack(page);
+  // The page hears of it only when somebody does something.
+  await button(page, "Tandai lunas").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Tandai lunas" }).click();
   await expect(title(page)).toHaveText("Tagihan rumah, tercatat rapi");
 
   const phone = await browser.newContext({ baseURL: test.info().project.use.baseURL! });
@@ -348,7 +385,8 @@ test("the next person on this phone never sees the bills of the one before", asy
   });
   await page.getByRole("link", { name: "Semua" }).click();
   await page.waitForTimeout(700);
-  await expect(page.getByText("Sampah")).toHaveCount(0);
+  // Counted once, because a patient check would wait until it is gone.
+  expect(await page.getByText("Sampah").count()).toBe(0);
   await expect(page.getByRole("link", { name: "Wifi kos" })).toBeVisible();
   mistakes.splice(0);
 });

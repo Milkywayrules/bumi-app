@@ -7,7 +7,7 @@ import { api } from "../api.ts";
 import { useLanguage } from "../language.tsx";
 import { Heading, Page } from "../page.tsx";
 import { browserName } from "../parts/browser-name.ts";
-import { phoneZone, todayAt, useWords } from "../say.ts";
+import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
 import { accountChanged, forgetSession } from "../session.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
@@ -272,7 +272,7 @@ function Devices() {
                 <span className="text-ink-quiet">
                   {isThis
                     ? t("thisDevice")
-                    : t("seen", { day: words.day(todayAt(phoneZone(), new Date(seenAt))) })}
+                    : t("seen", { day: words.day(todayAt(phoneZone() ?? homeZone(), new Date(seenAt))) })}
                 </span>
               </span>
               {!isThis && (

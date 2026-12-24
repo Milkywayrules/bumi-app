@@ -106,7 +106,7 @@ export const api = {
   changeSchedule: (home: string, id: string, body: Input<typeof changeSchedule>) =>
     send<Schedule>("PATCH", `/homes/${home}/schedules/${id}`, body),
 
-  /** At most 400 days, both ends included. For one thing it can be longer. */
+  /** At most 400 days, both ends included. Open dates, or those of one thing, can be from any period. */
   dates: (home: string, period: { from: string; to: string; status?: string; thingId?: string }) =>
     everything<DueDate>(`/homes/${home}/occurrences`, period),
   changeDate: (home: string, id: string, body: Input<typeof changeDate>) =>

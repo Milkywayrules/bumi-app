@@ -14,7 +14,7 @@ let known: Promise<Session | null> | undefined;
 /** The hour of the reminder is an hour where the person is, so the account follows the phone. */
 async function atPhone(me: Me): Promise<Me> {
   const timeZone = phoneZone();
-  if (me.timeZone === timeZone) return me;
+  if (!timeZone || me.timeZone === timeZone) return me;
   // Without it the reminder still comes, only at the hour of the place before.
   return api.changeMe({ timeZone }).catch(() => me);
 }
@@ -49,10 +49,11 @@ export async function homeOfPerson(name: string): Promise<Home> {
   return api.addHome({ name, timeZone: homeZone() });
 }
 
-/** Fetches it again. When that fails, everything stays as it is. */
+/** Fetches it again. When that fails, or something newer is known by then, everything stays as it is. */
 export async function refreshSession(): Promise<boolean> {
+  const before = known;
   const fresh = await load().catch(() => undefined);
-  if (fresh === undefined) return false;
+  if (fresh === undefined || known !== before) return false;
   known = Promise.resolve(fresh);
   return true;
 }

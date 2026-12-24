@@ -7,7 +7,7 @@ import { Failed } from "./pages/failed.tsx";
 import { Loading } from "./pages/loading.tsx";
 import { NotFound } from "./pages/not-found.tsx";
 import { routeTree } from "./routes.tsx";
-import { forgetSession, onAccountChange, refreshSession } from "./session.ts";
+import { onAccountChange, refreshSession } from "./session.ts";
 
 const router = createRouter({
   routeTree,
@@ -29,17 +29,17 @@ declare module "@tanstack/react-router" {
 let looked = Date.now();
 async function lookAgain() {
   if (document.visibilityState !== "visible" || Date.now() - looked < 60_000) return;
-  // Without a connection the old page stays, with everything that somebody typed.
+  // A form keeps what somebody typed and the values that it started from. When it closes, the next look counts.
+  if (document.querySelector("[role=dialog]:not([data-message])")) return;
+  // Without a connection the old page stays.
   if (!(await refreshSession())) return;
   looked = Date.now();
   await router.invalidate();
 }
 addEventListener("visibilitychange", () => void lookAgain());
 addEventListener("online", () => void lookAgain());
-onAccountChange(() => {
-  forgetSession();
-  void router.invalidate();
-});
+// From the start, because this page can still show the bills of the person before.
+onAccountChange(() => location.reload());
 
 createRoot(document.querySelector("#root")!).render(
   <StrictMode>

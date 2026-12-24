@@ -106,17 +106,9 @@ const things = createRoute({
     const [all, overview, dates] = await Promise.all([
       api.things(id),
       api.overview(id),
-      api.dates(id, { from: today, to: addDays(today, 399), status: "open" }),
+      api.dates(id, { from: today, to: addDays(today, farAway), status: "open" }),
     ]);
-    // A tax of next year or a date years ahead. There are few of them, so each is asked for by itself.
-    const isThere = new Set([...overview.late, ...overview.needsDate, ...dates].map((date) => date.thing.id));
-    const far = all.filter((one) => one.archivedAt === null && !isThere.has(one.id));
-    const later = await Promise.all(
-      far.map((one) =>
-        api.dates(id, { from: today, to: addDays(today, farAway), status: "open", thingId: one.id }),
-      ),
-    );
-    return { all, overview, dates: [...dates, ...later.flat()] };
+    return { all, overview, dates };
   },
   component: lazyRouteComponent(() => import("./pages/things.tsx"), "Things"),
 });

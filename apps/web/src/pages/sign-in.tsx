@@ -36,7 +36,8 @@ export function SignIn() {
   const enter = () =>
     run(async () => {
       setAgain(false);
-      await api.signIn({ code, locale, timeZone: phoneZone() });
+      const timeZone = phoneZone();
+      await api.signIn({ code, locale, ...(timeZone && { timeZone }) });
       accountChanged();
       await router.invalidate(); // and then this page has nothing to do any more
     });

@@ -8,11 +8,15 @@ export const todayAt = (timeZone: string, moment = new Date()): Day =>
   new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(moment);
 export const todayIn = (home: Home | null): Day => todayAt(home?.timeZone ?? homeZone());
 
-export const phoneZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** Null when the phone does not say it. Some report "Etc/Unknown", and some hide it behind UTC. */
+export function phoneZone(): string | null {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return ["UTC", "Etc/UTC", "Etc/Unknown"].includes(zone) ? null : zone;
+}
 /** Where a new home probably is. Outside Indonesia most homes are still in the west of it. */
 export function homeZone(): Home["timeZone"] {
   const zone = phoneZone();
-  if (["Asia/Makassar", "Asia/Ujung_Pandang"].includes(zone)) return "Asia/Makassar";
+  if (zone === "Asia/Makassar" || zone === "Asia/Ujung_Pandang") return "Asia/Makassar";
   return zone === "Asia/Jayapura" ? "Asia/Jayapura" : "Asia/Jakarta";
 }
 
