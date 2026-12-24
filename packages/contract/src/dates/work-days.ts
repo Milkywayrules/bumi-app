@@ -74,7 +74,8 @@ export function paidLate(
   calendar: Calendar,
 ): boolean | null {
   const { from, to } = payRange(dueOn, onClosedDay, calendar);
-  if (settledOn <= from) return false;
-  const latest = known(dueOn, calendar) && known(to, calendar) ? to : addDays(to, longestHoliday);
-  return settledOn > latest ? true : null;
+  const spare = known(dueOn, calendar) && known(from, calendar) && known(to, calendar) ? 0 : longestHoliday;
+  // A holiday that we don't know moves the last day back only where it means paying earlier.
+  if (settledOn <= (onClosedDay === "earlier" ? addDays(from, -spare) : from)) return false;
+  return settledOn > addDays(to, onClosedDay === "earlier" ? 0 : spare) ? true : null;
 }

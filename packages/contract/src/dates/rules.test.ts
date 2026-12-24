@@ -581,3 +581,39 @@ test("undo brings the old gap back only where doing it had changed the gap", () 
   expect(undo({ ...oil, everyN: 90, everyUnit: "day" }, before).rule.everyN).toBe(90);
   expect(undo({ ...token, everyN: 20 }, { ...before, everyN: 30 }).rule.everyN).toBe(30);
 });
+
+test("a corrected day of the last service does not move the kilometres", () => {
+  const done = stored(dateAt(oil, 1)!, { status: "done", settledOn: "2027-06-11" });
+  for (const [anchorDate, dueOn] of [
+    ["2027-03-11", "2027-09-11"],
+    ["2026-06-11", "2027-09-11"],
+  ] as const) {
+    const corrected = { ...oil, anchorDate, anchorKm: 12_000, ruleVersion: 3 };
+    expect(plan(corrected, [done], "2027-06-12")).toMatchObject([{ dueOn, dueKm: 14_000 }]);
+  }
+});
+
+test("an unpaid bill stays when a later one is paid and then the rule changes", () => {
+  const bill = rule({ anchorDate: "2027-01-20" });
+  const dates = [1, 2, 3].map((seq) => stored(dateAt(bill, seq)!));
+  dates[1] = { ...dates[1]!, status: "done", settledOn: "2027-02-01" };
+  const { replace } = changeRule(bill, {}, dates, "2027-02-02");
+  expect(days(replace)).toEqual(["2027-04-20"]);
+});
+
+test("a future date that somebody moved to today stays after a change", () => {
+  const bill = rule({ anchorDate: "2027-01-20" });
+  const dates = [1, 2].map((seq) => stored(dateAt(bill, seq)!));
+  dates[1] = { ...dates[1]!, movedTo: "2027-02-01" };
+  expect(changeRule(bill, {}, dates, "2027-02-01").replace).toEqual([]);
+  expect(changeRule(bill, {}, dates, "2027-01-31").replace).toHaveLength(2);
+});
+
+test("a waiting licence refuses the old period also when it is closed with a date", () => {
+  const how = { type: "done", today: "2027-05-02", settledOn: "2027-05-02" } as const;
+  const after = press(licence, [stored(dateAt(licence, 0)!)], 0, how, "2027-05-02");
+  const asked = open(after.dates)[0]!;
+  expect(settle(after.rule, asked, { ...how, newDueOn: "2027-05-10" })).toMatchObject({
+    code: "date_in_past",
+  });
+});

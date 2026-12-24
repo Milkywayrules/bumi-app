@@ -101,7 +101,8 @@ export function plan(
   if (every && rule.anchorDate !== null && latest !== null)
     seq = Math.max(seq, intervalsUntil(rule.anchorDate, every, addDays(latest, 1)));
   const date = dateAt(rule, seq);
-  return date ? [date] : [];
+  // The kilometres count from the last service, however many days we had to pass.
+  return date ? [{ ...date, dueKm: dateAt(rule, 1)?.dueKm ?? date.dueKm }] : [];
 }
 
 function planFixed(rule: Rule, alive: StoredDate[], ownSeqs: number[], today: Day, from: Day): PlannedDate[] {
@@ -186,7 +187,8 @@ export function settle(
         return { ok: true, rule: after, next: withoutDate(after) };
       }
       const settledOn = how.type === "done" ? how.settledOn : how.today;
-      if (how.newDueOn <= settledOn || (date.dueOn !== null && how.newDueOn <= date.dueOn))
+      const old = date.dueOn ?? rule.anchorDate;
+      if (how.newDueOn <= settledOn || (old !== null && how.newDueOn <= old))
         return { ok: false, path: "newDueOn", code: "date_in_past" };
       const after = { ...rule, ruleVersion, anchorDate: how.newDueOn };
       return { ok: true, rule: after, next: dateAt(after, 0) };
@@ -230,7 +232,8 @@ function skipWork(rule: Rule, date: PlannedDate, how: { today: Day; odometerKm?:
 
 /**
  * Takes back "done" or "skip". `before` is the schedule as it was. Give the closed date the values in
- * `reopened`, and when `replaceNext` is true, the date that followed becomes `replaced`.
+ * `reopened`, and when `replaceNext` is true, the date that followed becomes `replaced`. Like every undo, it
+ * is only for a schedule that nobody changed since.
  */
 export function undo(
   now: Rule,
@@ -259,6 +262,7 @@ export function giveDate(
 /**
  * Changes the rule. The dates in `replace` become `replaced`, and then `plan` adds the new ones.
  * Closed dates, late ones and the one of today stay, because somebody has to deal with them.
+ * So does an open bill that is older than one of those, because `plan` only adds dates after them.
  * The mode cannot change: a bill can have several late dates, and the other modes have one open date.
  */
 export function changeRule<Stored extends StoredDate>(
@@ -268,12 +272,15 @@ export function changeRule<Stored extends StoredDate>(
   today: Day,
 ): { rule: Rule; replace: Stored[] } {
   const reached = (day: Day | null) => day !== null && day <= today;
+  const future = dates.filter(
+    (date) =>
+      date.status === "open" && !reached(date.dueOn) && !reached(date.movedTo) && !reached(date.guessOn),
+  );
+  const staying = dates.filter((date) => date.status !== "replaced" && !future.includes(date));
+  const latest = rule.mode === "fixed" ? latestOf(staying.map((date) => date.dueOn)) : null;
   return {
     rule: { ...rule, ...changes, ruleVersion: rule.ruleVersion + 1 },
-    replace: dates.filter(
-      (date) =>
-        date.status === "open" && !reached(date.dueOn) && !reached(date.movedTo) && !reached(date.guessOn),
-    ),
+    replace: future.filter((date) => latest === null || date.dueOn === null || date.dueOn > latest),
   };
 }
 
