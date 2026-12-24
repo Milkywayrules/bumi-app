@@ -37,6 +37,8 @@ export const member = z.object({
   name: shortText.nullable(),
   role: z.enum(roles),
   state: z.enum(["waiting", "at_home", "left"]),
+  /** Left once. Somebody who asks to come back can have another name now. */
+  livedHere: z.boolean(),
 });
 export type Member = z.infer<typeof member>;
 

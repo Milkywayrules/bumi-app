@@ -21,6 +21,8 @@ $$;
 create or replace function app.approve_member(home uuid, who uuid) returns boolean language plpgsql security definer set search_path = '' as $$
 begin
   perform app.must_be_person();
+  -- The person first and then the home, as when somebody leaves, or the two could wait for each other.
+  perform from app.membership where household_id = home and person_id = who for update;
   perform from app.household where id = home and deleted_at is null for update;
   if not found or not app.i_own(home) then raise exception 'not possible' using errcode = '42501'; end if;
   update app.membership set approved_at = now(), joined_at = now()
@@ -29,6 +31,22 @@ begin
   perform app.notify(who, jsonb_build_object('code', 'welcome_home', 'home', home));
   return true;
 end $$;
+-- Nobody becomes an owner unseen, because no owner can take it back.
+create function app.tell_new_owner() returns trigger language plpgsql security definer set search_path = '' as $$
+declare other uuid;
+begin
+  for other in select person_id from app.membership
+    where household_id = new.household_id and approved_at is not null and left_at is null and person_id <> app.person_id() loop
+    perform app.notify(other, jsonb_build_object('home', new.household_id, 'person', new.person_id,
+      'code', case when other = new.person_id then 'you_are_owner' else 'new_owner' end));
+  end loop;
+  return null;
+end $$;
+alter function app.tell_new_owner() owner to app_definer;
+revoke execute on function app.tell_new_owner() from public;
+create trigger new_owner after update of role on app.membership for each row
+  when (current_user = 'app_web' and new.role = 'owner' and old.role <> 'owner') execute function app.tell_new_owner();
+
 do $$ declare f regprocedure; begin
   foreach f in array array['app.invitation_home(bytea)', 'app.waiting_homes()']::regprocedure[] loop
     execute format('alter function %s owner to app_definer', f);

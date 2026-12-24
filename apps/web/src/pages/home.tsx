@@ -19,7 +19,12 @@ export function Home() {
     if (waiting.length > 0)
       return (
         <Page title={waitingTitle}>
-          <Waiting personId={me.id} homes={waiting} />
+          <div className="mt-4 max-w-lg">
+            <Waiting personId={me.id} homes={waiting} />
+          </div>
+          <p className="mt-6">
+            <ToReminders unread={data?.unread ?? 0} />
+          </p>
         </Page>
       );
     return <FirstBill isFirst unread={data?.unread ?? 0} />;

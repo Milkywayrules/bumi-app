@@ -12,7 +12,7 @@ import { Home } from "./pages/home.tsx";
 import { StopEmail } from "./pages/stop-email.tsx";
 import { billNames } from "./parts/choose-bill.tsx";
 import { todayIn } from "./say.ts";
-import { type Session, session } from "./session.ts";
+import { forgetSession, type Session, session } from "./session.ts";
 
 const root = createRootRouteWithContext()({
   component: Frame,
@@ -23,17 +23,27 @@ const root = createRootRouteWithContext()({
   },
 });
 
+/** Somebody can lose their home while they look at it. Then they start again with what they still have. */
+async function whileAtHome<Data>(known: Session, load: () => Promise<Data>): Promise<Data> {
+  try {
+    return await load();
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== "not_found") throw error;
+    forgetSession();
+    if ((await session())?.home?.id === known.home?.id) throw error;
+    throw redirect({ to: "/", replace: true });
+  }
+}
+
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
   component: Home,
   loader: async ({ context: { session: known } }) => {
     if (!known) return null;
-    const [overview, messages, notices] = await Promise.all([
-      known.home && api.overview(known.home.id),
-      api.messages(),
-      api.notices(),
-    ]);
+    const [overview, messages, notices] = await whileAtHome(known, () =>
+      Promise.all([known.home && api.overview(known.home.id), api.messages(), api.notices()]),
+    );
     return {
       overview,
       unread: [...messages.items, ...notices.items].filter(({ readAt }) => readAt === null).length,
@@ -52,14 +62,19 @@ const signIn = createRoute({
 const join = createRoute({
   getParentRoute: () => root,
   path: "/join",
-  loader: async ({ context: { session: known }, location }) => {
-    if (!known) return null;
-    try {
-      return await api.lookAtInvitation(location.hash);
-    } catch (error) {
-      if (error instanceof ApiError && ["gone", "invalid"].includes(error.code)) return "gone" as const;
-      throw error;
-    }
+  // Another invitation differs only behind the #, which alone would not load anything again.
+  shouldReload: true,
+  loader: {
+    staleReloadMode: "blocking",
+    handler: async ({ context: { session: known }, location }) => {
+      if (!known) return null;
+      try {
+        return await api.lookAtInvitation(location.hash);
+      } catch (error) {
+        if (error instanceof ApiError && ["gone", "invalid"].includes(error.code)) return "gone" as const;
+        throw error;
+      }
+    },
   },
   component: lazyRouteComponent(() => import("./pages/join.tsx"), "Join"),
 });
@@ -110,7 +125,9 @@ const calendar = createRoute({
     const month = deps.month ?? today.slice(0, 7);
     const from = `${month}-01`;
     const to = addDays(addInterval(from, { n: 1, unit: "month" }), -1);
-    return { today, month, dates: known.home ? await api.dates(known.home.id, { from, to }) : [] };
+    const { home: here } = known;
+    const dates = here ? await whileAtHome(known, () => api.dates(here.id, { from, to })) : [];
+    return { today, month, dates };
   },
   component: lazyRouteComponent(() => import("./pages/calendar.tsx"), "Calendar"),
 });
@@ -125,11 +142,13 @@ const things = createRoute({
     if (!known.home) return null;
     const { id } = known.home;
     const today = todayIn(known.home);
-    const [all, overview, dates] = await Promise.all([
-      api.things(id),
-      api.overview(id),
-      api.dates(id, { from: today, to: addDays(today, farAway), status: "open" }),
-    ]);
+    const [all, overview, dates] = await whileAtHome(known, () =>
+      Promise.all([
+        api.things(id),
+        api.overview(id),
+        api.dates(id, { from: today, to: addDays(today, farAway), status: "open" }),
+      ]),
+    );
     return { all, overview, dates };
   },
   component: lazyRouteComponent(() => import("./pages/things.tsx"), "Things"),
@@ -183,10 +202,9 @@ const people = createRoute({
   loader: async ({ context: { session: known } }) => {
     if (!known.home) throw redirect({ to: "/settings", replace: true });
     const { id, role } = known.home;
-    const [members, invitations] = await Promise.all([
-      api.members(id),
-      role === "owner" ? api.invitations(id) : { items: [] },
-    ]);
+    const [members, invitations] = await whileAtHome(known, () =>
+      Promise.all([api.members(id), role === "owner" ? api.invitations(id) : { items: [] }]),
+    );
     return { members: members.items, invitations: invitations.items };
   },
   component: lazyRouteComponent(() => import("./pages/people.tsx"), "People"),

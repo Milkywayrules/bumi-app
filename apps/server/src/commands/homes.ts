@@ -65,6 +65,7 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
           role: memberships.role,
           approvedAt: memberships.approvedAt,
           leftAt: memberships.leftAt,
+          wasHomeUntil: memberships.wasHomeUntil,
         })
         .from(memberships)
         .innerJoin(people, eq(people.id, memberships.personId))
@@ -77,8 +78,9 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
         )
         .orderBy(asc(memberships.joinedAt), asc(memberships.personId));
       return {
-        items: rows.map(({ approvedAt, leftAt, ...row }) => ({
+        items: rows.map(({ approvedAt, leftAt, wasHomeUntil, ...row }) => ({
           ...row,
+          livedHere: wasHomeUntil !== null,
           state: leftAt ? ("left" as const) : approvedAt ? ("at_home" as const) : ("waiting" as const),
         })),
       };
@@ -110,7 +112,8 @@ export async function homesOf(db: Db, personId: string, homeId?: string): Promis
         homeId ? eq(households.id, homeId) : undefined,
       ),
     )
-    .orderBy(asc(households.id));
+    // The first one is shown until somebody chooses, so a home that they just joined comes last.
+    .orderBy(asc(memberships.joinedAt), asc(households.id));
   return rows.map(({ personalOf, eraseAfter, ...row }) => ({
     ...row,
     personal: personalOf !== null,

@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { homesOfPerson, limits, notice } from "@app/contract";
+import { openPool } from "../src/db/pool.ts";
+import { tidy } from "../src/tidy.ts";
 import { newApp } from "./client.ts";
 import { query } from "./postgres.ts";
 
@@ -7,7 +9,7 @@ const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 afterEach(() => void (lines.length = 0));
 
-const { newBrowser, adminUrl } = await newApp();
+const { newBrowser, adminUrl, seal, urls } = await newApp();
 
 let people = 0;
 async function newPerson(name: string) {
@@ -217,7 +219,11 @@ test("a home always keeps an owner, and an owner does not remove another", async
   expect(await codeOf(sari, "POST", `${path}/members/${sari.id}/leave`)).toBe("last_owner");
   expect(await codeOf(sari, "PATCH", `${path}/members/${sari.id}`, { role: "member" })).toBe("last_owner");
   expect(await codeOf(bagas, "PATCH", `${path}/members/${bagas.id}`, { role: "owner" })).toBe("not_allowed");
+  const citra = await join("Citra");
   await ok(sari, "PATCH", `${path}/members/${bagas.id}`, { role: "owner" });
+  expect((await news(bagas))[0]).toMatchObject({ code: "you_are_owner", person: "Bagas" });
+  expect((await news(citra))[0]).toMatchObject({ code: "new_owner", person: "Bagas" });
+  expect((await news(sari))[0].code).not.toBe("new_owner");
   expect(await codeOf(sari, "POST", `${path}/members/${bagas.id}/leave`)).toBe("not_allowed");
   expect(await codeOf(sari, "PATCH", `${path}/members/${bagas.id}`, { role: "member" })).toBe("not_allowed");
   await ok(sari, "PATCH", `${path}/members/${sari.id}`, { role: "member" });
@@ -225,6 +231,7 @@ test("a home always keeps an owner, and an owner does not remove another", async
   expect((await ok(bagas, "GET", `${path}/members`)).items).toMatchObject([
     { personId: sari.id, state: "left" },
     { personId: bagas.id, role: "owner" },
+    { personId: citra.id, role: "member" },
   ]);
 });
 
@@ -281,4 +288,73 @@ test("nobody is invited into a personal space, and nobody leaves their own", asy
   );
   expect(await codeOf(sari, "POST", `/homes/${mine.id}/invitations`)).toBe("not_allowed");
   expect(await codeOf(sari, "POST", `/homes/${mine.id}/members/${sari.id}/leave`)).toBe("not_found");
+});
+
+test("the owner sees that somebody lived here before, whatever their name is now", async () => {
+  const { sari, path, invite, join } = await newHome();
+  const bagas = await join("Bagas");
+  await ok(sari, "POST", `${path}/members/${bagas.id}/leave`);
+  await ok(bagas, "PATCH", "/me", { name: "Citra" });
+  await ask(bagas, (await invite()).token);
+  const eko = await newPerson("Eko");
+  await ask(eko, (await invite()).token);
+  const { items } = await ok(sari, "GET", `${path}/members`);
+  expect(items.filter(({ state }: { state: string }) => state === "waiting")).toMatchObject([
+    { name: "Citra", livedHere: true },
+    { name: "Eko", livedHere: false },
+  ]);
+});
+
+test("a home that somebody joins comes after the one they had", async () => {
+  const { sari, home, path, invite } = await newHome();
+  const bagas = await newPerson("Bagas");
+  const own = await ok(bagas, "POST", "/homes", { name: "Kos Bagas", timeZone: "Asia/Jakarta" });
+  await ask(bagas, (await invite()).token);
+  await ok(sari, "POST", `${path}/members/${bagas.id}/approve`);
+  const { items } = await ok(bagas, "GET", "/homes");
+  expect(items.map(({ id }: { id: string }) => id)).toEqual([own.id, home.id]);
+});
+
+test("nobody joins more homes than they could have, or goes on after too many changes", async () => {
+  const { path, invite, join } = await newHome();
+  const bagas = await newPerson("Bagas");
+  for (let i = 0; i < limits.homes; i++)
+    await ok(bagas, "POST", "/homes", { name: `Rumah ${i}`, timeZone: "Asia/Jakarta" });
+  const { token } = await invite();
+  expect(await codeOf(bagas, "POST", "/invitations/accept", { token })).toBe("full");
+  const citra = await join("Citra");
+  await query(
+    adminUrl,
+    `update app.rate_limit set hits = ${limits.changesPerDay} where key = '${seal("changes", citra.id)}'`,
+  );
+  expect(await codeOf(citra, "POST", "/invitations/accept", { token })).toBe("too_many");
+  expect(await codeOf(citra, "POST", `${path}/members/${citra.id}/leave`)).toBe("too_many");
+});
+
+test("letting somebody in while they change their mind never breaks", async () => {
+  const { sari, path, invite } = await newHome();
+  const bagas = await newPerson("Bagas");
+  for (let i = 0; i < 25; i++) {
+    await ask(bagas, (await invite()).token);
+    const answers = await Promise.all([
+      send(sari, "POST", `${path}/members/${bagas.id}/approve`),
+      send(bagas, "POST", `${path}/members/${bagas.id}/leave`),
+    ]);
+    expect(answers.map(({ status }) => status)).not.toContain(500);
+    expect(answers[1].status).toBe(204);
+  }
+});
+
+test("the copy that somebody could take along is gone after its 30 days", async () => {
+  const { path, join } = await newHome();
+  const [bagas, citra] = [await join("Bagas"), await join("Citra")];
+  for (const who of [bagas, citra]) await ok(who, "POST", `${path}/members/${who.id}/leave`);
+  await query(adminUrl, `update app.export set expires_at = now() where person_id = '${bagas.id}'`);
+  const worker = openPool(urls.app_worker, "test worker");
+  await tidy(worker);
+  const { rows } = await worker.query(
+    `select person_id as id from app.export where person_id in ('${bagas.id}', '${citra.id}')`,
+  );
+  await worker.end();
+  expect(rows).toEqual([{ id: citra.id }]);
 });

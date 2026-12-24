@@ -65,7 +65,9 @@ export const id = {
     nameHelp: "Pemiliknya melihat nama ini, jadi pakai nama yang dia kenal.",
     askIn: "Minta masuk",
     waiting: "Tinggal tunggu izin",
-    waitingText: "Pemilik {home} sudah kami beri tahu. Begitu diizinkan, rumahnya muncul di sini.",
+    waitingText:
+      "Permintaanmu ke {home} sudah masuk. Kabari pemiliknya supaya membuka aplikasi dan mengizinkanmu.",
+    full: "Rumahmu sudah terlalu banyak. Keluar dulu dari salah satunya, lalu buka link ini lagi.",
     check: "Cek lagi",
     checked: "Sudah dicek.",
     takeBack: "Batal gabung",
@@ -85,8 +87,9 @@ export const id = {
     ownerInvites: "Mau mengajak orang lain? Minta pemilik rumah ini mengirim undangan.",
     door: "Mau ikut masuk",
     doorText:
-      "Izinkan hanya kalau kamu kenal orangnya. Setelah itu dia bisa melihat dan mengubah semua catatan di sini.",
+      "Nama bisa ditulis siapa saja, jadi tanya dulu ke orangnya. Kalau diizinkan, dia bisa melihat dan mengubah semua catatan di sini.",
     wants: "Menunggu izinmu",
+    wantsBack: "Menunggu izinmu. Orang ini dulu pernah tergabung di sini.",
     letIn: "Izinkan",
     letInDone: "{name} sudah tergabung.",
     refuse: "Tolak",
@@ -105,6 +108,7 @@ export const id = {
     copyFailed: "Belum bisa disalin. Tekan lama link-nya, lalu salin sendiri.",
     invitation: "Undangan belum dipakai",
     until: "Berlaku sampai {day}",
+    full: "Undangan yang belum dipakai sudah terlalu banyak. Tarik dulu salah satunya.",
     revoke: "Tarik undangan",
     revoked: "Undangan ditarik. Link-nya tidak berlaku lagi.",
     makeOwner: {
@@ -169,10 +173,12 @@ export const id = {
       wants_to_join: "{person} mau ikut masuk ke {home}.",
       welcome_home: "Kamu sudah tergabung di {home}.",
       no_longer_in_home: "Kamu sudah dikeluarkan dari {home}.",
+      new_owner: "{person} sekarang juga pemilik {home}.",
+      you_are_owner: "Kamu sekarang juga pemilik {home}.",
     },
     somebody: "Seseorang",
     thatHome: "salah satu rumah",
-    who: "Lihat siapa",
+    who: "Lihat penghuni",
     openHome: "Buka rumahnya",
   },
   things: {

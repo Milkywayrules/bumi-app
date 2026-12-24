@@ -75,15 +75,15 @@ export function useErrorText() {
     code === "offline" ? t("app.offline") : t(`errors.${code}`, { most: limits.proofs });
 }
 
-/** What went wrong with the whole form. It is read out as soon as it appears. */
-export function Trouble({ problem }: { problem: ApiError | null }) {
+/** What went wrong with the whole form, read out as soon as it appears. `full` says what helps in this place. */
+export function Trouble({ problem, full }: { problem: ApiError | null; full?: string }) {
   const say = useErrorText();
   return (
     <p role="alert" className="flex items-start gap-1.5 font-semibold text-late empty:hidden">
       {problem && (
         <>
           <Icon name="alert" className="mt-0.5 size-[1.1em]" />
-          {say(problem)}
+          {full && problem.code === "full" ? full : say(problem)}
         </>
       )}
     </p>

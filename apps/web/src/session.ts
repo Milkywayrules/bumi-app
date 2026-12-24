@@ -14,16 +14,18 @@ export type Session = {
 };
 
 const place = "home";
+let chosen: string | null = null; // for a browser that forbids storage
 /** The home that somebody chose on this phone. For the next person it is just an id that they do not have. */
 function chosenHome(): string | null {
   try {
     return localStorage.getItem(place);
   } catch {
-    return null; // Some browsers forbid storage. Then the first home is shown.
+    return chosen; // Then the choice lasts until the page closes.
   }
 }
 /** The pages show another home from now on. The router then asks again. */
 export function chooseHome(id: string) {
+  chosen = id;
   try {
     localStorage.setItem(place, id);
   } catch {
@@ -46,8 +48,8 @@ async function load(): Promise<Session | null> {
   try {
     const [me, { items, waiting }] = await Promise.all([api.me(), api.homes()]);
     const homes = items.filter(({ personal }) => !personal);
-    const chosen = chosenHome();
-    const home = homes.find(({ id }) => id === chosen) ?? homes[0] ?? null;
+    const wanted = chosenHome();
+    const home = homes.find(({ id }) => id === wanted) ?? homes[0] ?? null;
     return { me: await atPhone(me), home, homes, waiting };
   } catch (error) {
     if (error instanceof ApiError && error.code === "sign_in_needed") return null;
@@ -67,12 +69,14 @@ export function session(): Promise<Session | null> {
 /** After a change of the person or the home. The router then asks again. */
 export const forgetSession = () => void (known = undefined);
 
-/** Two answers in a row can both say "no home yet", so it looks once more before it makes one. */
+/**
+ * Two answers in a row can both say "no home yet", so it looks once more before it makes one. A home of others
+ * that opened its door meanwhile is not the place for what this person is typing.
+ */
 export async function homeOfPerson(name: string): Promise<Home> {
   const { items } = await api.homes();
-  const there = items.find(({ personal }) => !personal);
-  if (there) return there;
-  return api.addHome({ name, timeZone: homeZone() });
+  const mine = items.find(({ personal, role }) => !personal && role === "owner");
+  return mine ?? api.addHome({ name, timeZone: homeZone() });
 }
 
 /** Fetches it again. When that fails, or something newer is known by then, everything stays as it is. */

@@ -83,7 +83,7 @@ test("a link brings somebody new into the home, after the owner says yes", async
   await page.getByRole("link", { name: "Pengingat, 1 baru" }).click();
   await expect(page.getByText("Bagas mau ikut masuk ke Rumah Sari & Bagas.")).toBeVisible();
   await looksRight(page);
-  await page.getByRole("link", { name: "Lihat siapa" }).click();
+  await page.getByRole("link", { name: "Lihat penghuni" }).click();
   await expect(page.getByRole("heading", { name: "Mau ikut masuk" })).toBeVisible();
   await looksRight(page);
   await press(page, "Izinkan");
@@ -110,7 +110,6 @@ test("an invitation that is used or wrong says so, and an own one opens the home
   await page.goto("/join#wrong");
   await expect(title(page)).toHaveText("Undangan ini tidak berlaku lagi");
   await page.goto(`/join#${"a".repeat(43)}`);
-  await page.reload();
   await expect(title(page)).toHaveText("Undangan ini tidak berlaku lagi");
   await looksRight(page);
   // The browser writes down each answer that says no.
@@ -127,7 +126,7 @@ test("somebody with two homes chooses which one they see", async ({ page, browse
   await askAsBagas("POST", "/invitations/accept", { token: (await invite()).split("#")[1] });
   const { id } = await askAsBagas("GET", "/me");
   await phone.goto("/settings");
-  await expect(phone.getByText(/Pemilik Rumah Sari & Bagas sudah kami beri tahu/)).toBeVisible();
+  await expect(phone.getByText(/Permintaanmu ke Rumah Sari & Bagas sudah masuk/)).toBeVisible();
   await looksRight(phone);
   await ask("POST", `/homes/${home.id}/members/${id}/approve`);
   await phone.goto("/reminders");
@@ -184,4 +183,72 @@ test("an owner passes on the home with a code, and then leaves it", async ({ pag
   expect(mistakes).toHaveLength(2);
   mistakes.length = 0;
   await phone.context().close();
+});
+
+test("a second invitation in the same tab is the one that counts", async ({ page, browser }) => {
+  const { ask, invite } = await sariWithHome(page);
+  const other = await ask("POST", "/homes", { name: "Rumah Dua", timeZone: "Asia/Jakarta" });
+  const phone = await anotherPhone(browser);
+  const { ask: askAsBagas } = await signedIn(phone);
+  await phone.goto(await invite());
+  await expect(title(phone)).toHaveText("Gabung ke Rumah Sari & Bagas?");
+  await phone.goto(`/join#${(await ask("POST", `/homes/${other.id}/invitations`)).token}`);
+  await expect(title(phone)).toHaveText("Gabung ke Rumah Dua?");
+  await phone.getByLabel("Namamu").fill("Bagas");
+  await press(phone, "Minta masuk");
+  await expect(title(phone)).toHaveText("Tinggal tunggu izin");
+  expect((await askAsBagas("GET", "/homes")).waiting).toMatchObject([{ name: "Rumah Dua" }]);
+  await phone.context().close();
+});
+
+for (const hasHome of [true, false])
+  test(`a bill stays private when a home opens its door meanwhile, ${hasHome ? "with" : "without"} an own home`, async ({
+    page,
+    browser,
+  }) => {
+    const { ask, home, invite } = await sariWithHome(page);
+    const phone = await anotherPhone(browser);
+    const { ask: askAsBagas } = await signedIn(phone);
+    await askAsBagas("PATCH", "/me", { name: "Bagas" });
+    if (hasHome) await askAsBagas("POST", "/homes", { name: "Kos Bagas", timeZone: "Asia/Jakarta" });
+    await askAsBagas("POST", "/invitations/accept", { token: (await invite()).split("#")[1] });
+    await phone.goto("/add/other");
+    await phone.getByLabel("Nama tagihan").fill("Rahasia Bagas");
+    await phone.getByLabel("Jatuh tempo berikutnya").fill("2027-01-25");
+    const { id } = await askAsBagas("GET", "/me");
+    await ask("POST", `/homes/${home.id}/members/${id}/approve`);
+    // They come back to the tab after a minute, and the page looks again.
+    await phone.clock.setFixedTime(new Date("2027-01-13T03:05:00Z"));
+    const looked = phone.waitForResponse(/\/homes$/);
+    await phone.evaluate(() => dispatchEvent(new Event("online")));
+    await looked;
+    await press(phone, "Simpan pengingat");
+    await message(phone, "Rahasia Bagas sudah dicatat.");
+    const { items } = await ask("GET", `/homes/${home.id}/things`);
+    expect(items.map(({ name }: { name: string }) => name)).not.toContain("Rahasia Bagas");
+    await expect(phone.getByText(/^Berikutnya Rahasia Bagas/)).toBeVisible();
+    await phone.context().close();
+  });
+
+test("somebody who is removed while they look starts again with what they have", async ({
+  page,
+  browser,
+  mistakes,
+}) => {
+  const { ask, home, invite } = await sariWithHome(page);
+  const phone = await anotherPhone(browser);
+  const { ask: askAsBagas } = await signedIn(phone);
+  await askAsBagas("PATCH", "/me", { name: "Bagas" });
+  await askAsBagas("POST", "/invitations/accept", { token: (await invite()).split("#")[1] });
+  const { id } = await askAsBagas("GET", "/me");
+  await ask("POST", `/homes/${home.id}/members/${id}/approve`);
+  await phone.goto("/settings");
+  await expect(phone.getByRole("switch", { name: "Pengingat dari rumah ini" })).toBeVisible();
+  await ask("POST", `/homes/${home.id}/members/${id}/leave`);
+  await phone.getByRole("link", { name: "Semua" }).click();
+  await expect(title(phone)).toHaveText("Mau diingatkan soal apa dulu?");
+  await phone.getByRole("link", { name: "Pengingat, 2 baru" }).click();
+  await expect(phone.getByText("Kamu sudah dikeluarkan dari salah satu rumah.")).toBeVisible();
+  await phone.context().close();
+  expect(mistakes).toEqual([]);
 });

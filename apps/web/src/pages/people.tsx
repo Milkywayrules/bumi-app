@@ -131,7 +131,12 @@ function Door({
           const { personId } = member;
           const name = nameOf(member);
           return (
-            <Row key={personId} id={personId} name={name} detail={t("wants")}>
+            <Row
+              key={personId}
+              id={personId}
+              name={name}
+              detail={t(member.livedHere ? "wantsBack" : "wants")}
+            >
               <Button
                 disabled={busy}
                 aria-describedby={`person-${personId}`}
@@ -203,7 +208,7 @@ function Invitations({
           ))}
         </ul>
       )}
-      <Trouble problem={problem} />
+      <Trouble problem={problem} full={t("full")} />
       {token && <InviteDialog home={home} token={token} onClose={() => setToken(null)} />}
     </section>
   );

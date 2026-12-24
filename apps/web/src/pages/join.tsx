@@ -44,7 +44,7 @@ export function Join() {
         </div>
       </Page>
     );
-  return <AskIn me={session.me} home={home} />;
+  return <AskIn key={home.id} me={session.me} home={home} />;
 }
 
 /** The owner decides by the name alone, so nobody comes without one. */
@@ -84,7 +84,7 @@ function AskIn({ me, home }: { me: Me; home: InvitedTo["home"] }) {
           onValueChange={setName}
           error={(missing && name.trim() === "" && required) || wrong("name")}
         />
-        {!wrong("name") && <Trouble problem={problem} />}
+        {!wrong("name") && <Trouble problem={problem} full={t("full")} />}
         <Button type="submit" disabled={busy}>
           {t("askIn")}
         </Button>

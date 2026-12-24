@@ -16,6 +16,7 @@ import { invitations, memberships } from "../db/tables.ts";
 import type { commands, Person } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { type AtHome, type Homes, inHome, mentioned } from "./at-home.ts";
+import { homesOf } from "./homes.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 
 const oneMember = inHome.extend({ personId: id });
@@ -128,7 +129,7 @@ export function peopleCommands(
       name: "acceptInvitation",
       body: useInvitation,
       answer: invitedTo,
-      refuses: ["gone"],
+      refuses: ["gone", "full"],
     },
     async (person, { body }) => {
       await countChange(person);
@@ -137,6 +138,9 @@ export function peopleCommands(
         const state = await stateIn(db, person, home.id);
         // Somebody who opens the link of their own home does not use it up.
         if (state !== "invited") return { home, state };
+        const waiting = await db.execute(sql`select from app.waiting_homes()`);
+        if ((await homesOf(db, person.id)).length + (waiting.rowCount ?? 0) >= limits.homes)
+          throw new Refusal("full", { params: { most: limits.homes } });
         const { rows } = await db.execute<{ home: string | null }>(
           sql`select app.accept_invitation(${hashOf(body.token)}) as home`,
         );

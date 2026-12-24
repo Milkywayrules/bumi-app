@@ -23,7 +23,13 @@ export const message = z.object({
 export type Message = z.infer<typeof message>;
 
 /** News about a home that did not wait for the morning. */
-export const noticeCodes = ["wants_to_join", "welcome_home", "no_longer_in_home"] as const;
+export const noticeCodes = [
+  "wants_to_join",
+  "welcome_home",
+  "no_longer_in_home",
+  "new_owner",
+  "you_are_owner",
+] as const;
 export const notice = z.object({
   id,
   code: z.enum(noticeCodes),

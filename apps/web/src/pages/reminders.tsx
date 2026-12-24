@@ -90,12 +90,12 @@ function News({ notices }: { notices: Notice[] }) {
                 look="quiet"
                 link={
                   <Link
-                    to={code === "wants_to_join" ? "/settings/people" : "/"}
+                    to={code === "welcome_home" ? "/" : "/settings/people"}
                     onClick={() => chooseHome(home.id)}
                   />
                 }
               >
-                {t(code === "wants_to_join" ? "who" : "openHome")}
+                {t(code === "welcome_home" ? "openHome" : "who")}
               </ButtonLink>
             )}
           </li>
