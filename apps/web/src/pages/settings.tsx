@@ -1,5 +1,5 @@
 import { type Home, locales, type Me } from "@app/contract";
-import { Button, ButtonLink, Choice, Logo, SwitchRow, TextField, useMessage } from "@app/ui";
+import { Button, ButtonLink, Choice, Logo, SwitchRow, TextField } from "@app/ui";
 import { Link, useLoaderData, useRouteContext, useRouter } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -7,9 +7,10 @@ import { api } from "../api.ts";
 import { useLanguage } from "../language.tsx";
 import { Heading, Page } from "../page.tsx";
 import { browserName } from "../parts/browser-name.ts";
+import { Waiting } from "../parts/waiting.tsx";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
-import { accountChanged, forgetSession } from "../session.ts";
-import { Trouble, useFieldError, useWork } from "../work.tsx";
+import { accountChanged, chooseHome } from "../session.ts";
+import { Trouble, useFieldError, useSave, useWork } from "../work.tsx";
 
 const packs = ["3d", "sticker"] as const satisfies Me["iconPack"][];
 const zones = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"] as const satisfies Home["timeZone"][];
@@ -17,17 +18,27 @@ const zones = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"] as const satisf
 export function Settings() {
   const t = useTranslations("settings");
   const { session } = useRouteContext({ from: "/inside" });
-  const { me, home } = session;
+  const { me, home, homes, waiting } = session;
   return (
     <Page title={t("title")}>
       <div className="mt-6 grid gap-x-10 gap-y-9 md:grid-cols-2">
         <Part title={t("home")}>
+          {home && homes.length > 1 && <WhichHome home={home} homes={homes} />}
           {home ? (
-            // The rest of the home can change while somebody types its name.
-            <HomeForm key={`${home.id} ${home.name}`} home={home} />
+            <>
+              {/* The rest of the home can change while somebody types its name. */}
+              {home.role === "owner" && <HomeForm key={`${home.id} ${home.name}`} home={home} />}
+              <Muted me={me} home={home} />
+              <div>
+                <ButtonLink look="quiet" icon="people" link={<Link to="/settings/people" />}>
+                  {t("people")}
+                </ButtonLink>
+              </div>
+            </>
           ) : (
-            <p className="text-ink-quiet">{t("noHome")}</p>
+            waiting.length === 0 && <p className="text-ink-quiet">{t("noHome")}</p>
           )}
+          {waiting.length > 0 && <Waiting personId={me.id} homes={waiting} />}
         </Part>
         <Part title={t("you")}>
           <NameForm key={me.name} name={me.name ?? ""} />
@@ -53,26 +64,46 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
   </section>
 );
 
-/** Saves something and shows it everywhere at once. */
-function useSave() {
-  const router = useRouter();
-  const say = useMessage();
-  const saved = useTranslations("settings")("saved");
-  const work = useWork();
-  const save = (change: () => Promise<unknown>, text = saved) =>
-    work.run(async () => {
-      await change();
-      forgetSession();
-      await router.invalidate();
-      say({ text });
-    });
-  return { ...work, save };
-}
-
 const onSubmit = (work: () => void) => (event: FormEvent) => {
   event.preventDefault();
   work();
 };
+
+function WhichHome({ home, homes }: { home: Home; homes: Home[] }) {
+  const t = useTranslations("settings");
+  const { save } = useSave();
+  return (
+    <Labelled label={t("whichHome")}>
+      <Choice
+        label={t("whichHome")}
+        options={homes.map(({ id, name }) => ({ value: id, label: name }))}
+        value={home.id}
+        onChange={(id) => {
+          const { name } = homes.find((one) => one.id === id)!;
+          void save(async () => chooseHome(id), t("homeChosen", { home: name }));
+        }}
+      />
+    </Labelled>
+  );
+}
+
+/** Of this person only. The others at home still get their reminders. */
+function Muted({ me, home }: { me: Me; home: Home }) {
+  const t = useTranslations("settings");
+  const { busy, problem, save } = useSave();
+  return (
+    <>
+      <SwitchRow
+        label={t("fromHome")}
+        detail={t("fromHomeDetail")}
+        checked={!home.muted}
+        disabled={busy}
+        onChange={(on) => void save(() => api.changeMember(home.id, me.id, { muted: !on }))}
+      />
+      <Trouble problem={problem} />
+    </>
+  );
+}
 
 function HomeForm({ home }: { home: Home }) {
   const t = useTranslations("settings");

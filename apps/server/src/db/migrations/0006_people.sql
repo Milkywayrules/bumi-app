@@ -1,11 +1,14 @@
 -- What people need to come into a home together.
 
--- What somebody with an invitation learns before they say yes. The same conditions as accept_invitation.
+-- What somebody with an invitation learns before they say yes. The same conditions as accept_invitation,
+-- and whoever used it can open the link again, to see whether they are in.
 create function app.invitation_home(hash bytea) returns table (id uuid, name text)
 language sql stable security definer set search_path = '' as $$
   select h.id, h.name from app.invitation i join app.household h on h.id = i.household_id
   where app.person_id() is not null and i.token_hash = hash
-    and i.accepted_by is null and i.revoked_at is null and i.expires_at > now()
+    and (i.accepted_by is null or i.accepted_by = app.person_id() and exists (select from app.membership m
+      where m.household_id = h.id and m.person_id = i.accepted_by and m.left_at is null))
+    and i.revoked_at is null and i.expires_at > now()
     and h.deleted_at is null and h.personal_of is null
 $$;
 -- The homes where an owner still has to say yes. Of these a person knows the name and nothing else.

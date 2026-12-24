@@ -23,7 +23,6 @@ export function Frame() {
     <PicturePackProvider pack={session?.me.iconPack ?? "3d"}>
       <Messages
         // Nobody after this person sees their last message, or takes something back for them.
-        // Once somebody can switch between homes, the home belongs in here too.
         key={session?.me.id}
         labels={{ region: t("messages"), close: t("close") }}
       >

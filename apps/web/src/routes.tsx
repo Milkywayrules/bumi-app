@@ -28,9 +28,16 @@ const home = createRoute({
   path: "/",
   component: Home,
   loader: async ({ context: { session: known } }) => {
-    if (!known?.home) return null;
-    const [overview, messages] = await Promise.all([api.overview(known.home.id), api.messages()]);
-    return { overview, unread: messages.items.filter(({ readAt }) => readAt === null).length };
+    if (!known) return null;
+    const [overview, messages, notices] = await Promise.all([
+      known.home && api.overview(known.home.id),
+      api.messages(),
+      api.notices(),
+    ]);
+    return {
+      overview,
+      unread: [...messages.items, ...notices.items].filter(({ readAt }) => readAt === null).length,
+    };
   },
 });
 const signIn = createRoute({
@@ -39,7 +46,22 @@ const signIn = createRoute({
   beforeLoad: ({ context }) => {
     if (context.session) throw redirect({ to: "/", replace: true });
   },
-  component: lazyRouteComponent(() => import("./pages/sign-in.tsx"), "SignIn"),
+  component: lazyRouteComponent(() => import("./pages/sign-in.tsx"), "SignInPage"),
+});
+/** For everybody, also before they sign in. The secret stands behind the #, where no server sees it. */
+const join = createRoute({
+  getParentRoute: () => root,
+  path: "/join",
+  loader: async ({ context: { session: known }, location }) => {
+    if (!known) return null;
+    try {
+      return await api.lookAtInvitation(location.hash);
+    } catch (error) {
+      if (error instanceof ApiError && ["gone", "invalid"].includes(error.code)) return "gone" as const;
+      throw error;
+    }
+  },
+  component: lazyRouteComponent(() => import("./pages/join.tsx"), "Join"),
 });
 const stopEmail = createRoute({ getParentRoute: () => root, path: "/stop-email", component: StopEmail });
 
@@ -140,7 +162,10 @@ const thing = createRoute({
 const reminders = createRoute({
   getParentRoute: () => inside,
   path: "/reminders",
-  loader: () => api.messages(),
+  loader: async () => {
+    const [messages, notices] = await Promise.all([api.messages(), api.notices()]);
+    return { items: messages.items, notices: notices.items };
+  },
   component: lazyRouteComponent(() => import("./pages/reminders.tsx"), "Reminders"),
 });
 const settings = createRoute({
@@ -151,6 +176,20 @@ const settings = createRoute({
     return { channels: channels.items, devices: devices.items };
   },
   component: lazyRouteComponent(() => import("./pages/settings.tsx"), "Settings"),
+});
+const people = createRoute({
+  getParentRoute: () => inside,
+  path: "/settings/people",
+  loader: async ({ context: { session: known } }) => {
+    if (!known.home) throw redirect({ to: "/settings", replace: true });
+    const { id, role } = known.home;
+    const [members, invitations] = await Promise.all([
+      api.members(id),
+      role === "owner" ? api.invitations(id) : { items: [] },
+    ]);
+    return { members: members.items, invitations: invitations.items };
+  },
+  component: lazyRouteComponent(() => import("./pages/people.tsx"), "People"),
 });
 const logo = createRoute({
   getParentRoute: () => inside,
@@ -171,6 +210,7 @@ function isDay(value: unknown): value is Day {
 export const routeTree = root.addChildren([
   home,
   signIn,
+  join,
   stopEmail,
-  inside.addChildren([add, addOne, calendar, things, thing, reminders, settings, logo]),
+  inside.addChildren([add, addOne, calendar, things, thing, reminders, settings, people, logo]),
 ]);

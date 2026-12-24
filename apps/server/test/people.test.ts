@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { homesOfPerson, limits, notice } from "@app/contract";
-import { type Browser, newApp } from "./client.ts";
+import { newApp } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
@@ -47,9 +47,9 @@ async function newHome() {
     await ok(sari, "POST", `${path}/members/${someone.id}/approve`);
     return someone;
   };
-  const later = (text: string) => query(adminUrl, text);
-  return { sari, home, path, invite, join, later };
+  return { sari, home, path, invite, join };
 }
+const later = (text: string) => query(adminUrl, text);
 /** As if they signed in hours ago. */
 const longAgo = (who: Someone) =>
   query(
@@ -66,6 +66,10 @@ test("an invited person sees the name, asks to come in, and lives there after an
   // Looking uses nothing up.
   expect(await ask(bagas, token)).toEqual({ home: known, state: "waiting" });
 
+  // The same link later says how it went.
+  const lookAgain = () => ok(bagas, "POST", "/invitations/look", { token });
+  expect((await lookAgain()).state).toBe("waiting");
+
   const waiting = homesOfPerson.parse(await ok(bagas, "GET", "/homes"));
   expect(waiting).toEqual({ items: [], waiting: [known] });
   expect((await send(bagas, "GET", `${path}/members`)).status).toBe(404);
@@ -79,12 +83,13 @@ test("an invited person sees the name, asks to come in, and lives there after an
     items: [{ id: home.id, role: "member" }],
     waiting: [],
   });
+  expect((await lookAgain()).state).toBe("at_home");
   expect(await news(bagas)).toMatchObject([{ code: "welcome_home", home: known }]);
   expect(await codeOf(sari, "POST", `${path}/members/${bagas.id}/approve`)).toBe("not_found");
 });
 
 test("an invitation works once, for 7 days, and not after it is withdrawn", async () => {
-  const { sari, path, invite, later } = await newHome();
+  const { sari, path, invite } = await newHome();
   const [bagas, citra] = [await newPerson("Bagas"), await newPerson("Citra")];
   const gone = async (who: Someone, token: string) => {
     expect(await codeOf(who, "POST", "/invitations/look", { token })).toBe("gone");
@@ -131,7 +136,7 @@ test("a second person who takes the same link at the same moment does not come i
 });
 
 test("the secret of an invitation is shown once, and no line in the log holds it", async () => {
-  const { sari, path, invite, later } = await newHome();
+  const { sari, path, invite } = await newHome();
   const { token } = await invite();
   await ask(await newPerson("Bagas"), token);
   expect(JSON.stringify(await ok(sari, "GET", `${path}/invitations`))).not.toContain(token);
@@ -164,8 +169,10 @@ test("only an owner invites, and a home has no more than ten open invitations", 
 test("somebody who waits can change their mind, and an owner can say no", async () => {
   const { sari, path, invite } = await newHome();
   const bagas = await newPerson("Bagas");
-  await ask(bagas, (await invite()).token);
+  const { token } = await invite();
+  await ask(bagas, token);
   await ok(bagas, "POST", `${path}/members/${bagas.id}/leave`);
+  expect(await codeOf(bagas, "POST", "/invitations/look", { token })).toBe("gone");
   expect((await ok(bagas, "GET", "/homes")).waiting).toEqual([]);
   expect(await codeOf(sari, "POST", `${path}/members/${bagas.id}/approve`)).toBe("not_found");
   await ask(bagas, (await invite()).token);

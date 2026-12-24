@@ -1,4 +1,4 @@
-import type { Home, Me } from "@app/contract";
+import type { Home, HomesOfPerson, Me } from "@app/contract";
 import { api, ApiError } from "./api.ts";
 import { homeZone, phoneZone } from "./say.ts";
 
@@ -7,7 +7,30 @@ export type Session = {
   me: Me;
   /** Null before the first bill. The private space is not shown yet, so it does not count. */
   home: Home | null;
+  /** All homes that they can switch between. */
+  homes: Home[];
+  /** Where an owner still has to let them in. */
+  waiting: HomesOfPerson["waiting"];
 };
+
+const place = "home";
+/** The home that somebody chose on this phone. For the next person it is just an id that they do not have. */
+function chosenHome(): string | null {
+  try {
+    return localStorage.getItem(place);
+  } catch {
+    return null; // Some browsers forbid storage. Then the first home is shown.
+  }
+}
+/** The pages show another home from now on. The router then asks again. */
+export function chooseHome(id: string) {
+  try {
+    localStorage.setItem(place, id);
+  } catch {
+    // See above.
+  }
+  forgetSession();
+}
 
 let known: Promise<Session | null> | undefined;
 
@@ -21,8 +44,11 @@ async function atPhone(me: Me): Promise<Me> {
 
 async function load(): Promise<Session | null> {
   try {
-    const [me, homes] = await Promise.all([api.me(), api.homes()]);
-    return { me: await atPhone(me), home: homes.items.find(({ personal }) => !personal) ?? null };
+    const [me, { items, waiting }] = await Promise.all([api.me(), api.homes()]);
+    const homes = items.filter(({ personal }) => !personal);
+    const chosen = chosenHome();
+    const home = homes.find(({ id }) => id === chosen) ?? homes[0] ?? null;
+    return { me: await atPhone(me), home, homes, waiting };
   } catch (error) {
     if (error instanceof ApiError && error.code === "sign_in_needed") return null;
     throw error;

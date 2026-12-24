@@ -46,6 +46,7 @@ catalog:
   storybook: ^11.0.0
   tailwindcss: ^4.3.0
   typescript: ^7.0.0
+  uqr: ^0.1.3
   use-intl: ^4.16.0
   vite: ^8.4.0
   vitest: ^5.1.0

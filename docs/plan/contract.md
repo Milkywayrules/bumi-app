@@ -41,12 +41,13 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Sign in, sign out | `POST /sign-in/code`, `POST /sign-in`, `POST /sign-out` | ✓ | | |
 | Where I am signed in | `GET /devices`, `POST /devices/{id}/off`, `POST /devices/all-off` | ✓ | | |
 | Who am I, language, time, tour | `GET PATCH /me` | ✓ | id and name | |
+| Show a code again before a big step | `POST /me/code`, `POST /me/prove` | ✓ | | |
 | Agreements | `GET POST /consents`, `POST /consents/{id}/withdraw` | ✓ | | |
 | Homes | `GET POST /homes`, `PATCH /homes/{homeId}` | ✓ | read | read |
 | Close, reopen | `POST …/close`, `POST …/reopen` | ✓ | | |
 | People, approve, roles | `GET …/members`, `POST …/members/{id}/approve`, `PATCH …/members/{id}` | ✓ | | read |
 | Leave, remove | `POST …/members/{id}/leave` | ✓ | | |
-| Invite, take back, accept | `GET POST …/invitations`, `POST …/invitations/{id}/revoke`, `POST /invitations/accept` | ✓ | | |
+| Invite, take back, accept | `GET POST …/invitations`, `POST …/invitations/{id}/revoke`, `POST /invitations/look`, `POST /invitations/accept` | ✓ | | |
 | Claim a home | `POST …/claim`, `…/claim/cancel`, `…/claim/take-back` | ✓ | | |
 | What needs attention | `GET …/overview` | ✓ | ✓ | ✓ |
 | Things | `GET POST …/things`, `GET PATCH …/things/{id}` | ✓ | ✓ | ✓ |
@@ -64,7 +65,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Bin | `POST …/{type}/{id}/delete`, `…/restore`, `…/erase`, `GET …/bin` | ✓ | | |
 | Ask for a deletion | `POST …/deletion-requests` | | ✓ | ✓ |
 | Decide on it | `GET …/deletion-requests/{id}`, `POST …/{id}/confirm`, `…/refuse` | ✓ | | |
-| Messages in the app | `GET /messages`, `POST /messages/{id}/read` | ✓ | | |
+| Messages in the app | `GET /messages`, `GET /notices`, `POST /messages/{id}/read` | ✓ | | |
 | Channels, test, Telegram link | `GET POST PATCH DELETE /channels`, `POST /channels/{id}/test`, `POST /channels/telegram-link` | ✓ | | |
 | Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |
 | Downloads | `GET POST /exports`, `GET /exports/{id}/link` | ✓ | | |
