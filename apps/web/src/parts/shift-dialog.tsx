@@ -2,8 +2,9 @@ import { addDays, type Day, type DueDate } from "@app/contract";
 import { Button, Choice, Dialog, TextField } from "@app/ui";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
-import { api } from "../api.ts";
+import { api, lastChange } from "../api.ts";
 import { useWords } from "../say.ts";
+import { useUndo } from "./undo.ts";
 import { Trouble, useFieldError, useSave } from "../work.tsx";
 
 const ways = ["move", "snooze", "skip"] as const;
@@ -34,6 +35,7 @@ export function ShiftDialog({ homeId, today, date, repeats, several, open, onClo
   );
   const { busy, problem, show, run } = useSave({ onOld: onClose });
   const wrong = useFieldError(problem);
+  const undoOf = useUndo(homeId);
   const { id, version } = date;
   const work = {
     move: () => api.changeDate(homeId, id, { version, movedTo: movedTo === date.dueOn ? null : movedTo }),
@@ -57,7 +59,8 @@ export function ShiftDialog({ homeId, today, date, repeats, several, open, onClo
           if (way === "move" && movedTo === date.day) return onClose();
           void run(async () => {
             await work();
-            await show(t(`${way}.done`, { thing: date.thing.name, day: words.day(day) }));
+            const change = lastChange();
+            await show(t(`${way}.done`, { thing: date.thing.name, day: words.day(day) }), undoOf([change]));
             onClose();
           });
         }}

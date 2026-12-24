@@ -1,4 +1,6 @@
 import type {
+  BinItem,
+  Change,
   Channel,
   Device,
   DueDate,
@@ -50,11 +52,16 @@ export class ApiError extends Error {
 
 type Ask = { method?: string; body?: BodyInit; headers?: Record<string, string>; signal?: AbortSignal };
 
+let last: string | null = null;
+/** What the newest answer changed, for `undo`. Null when nothing is different. Ask for it right after. */
+export const lastChange = () => last;
+
 async function ask<Answer>(path: string, how: Ask = {}): Promise<Answer> {
   // A connection that hangs for a minute will not come back, and the person should be able to try again.
   const signal = AbortSignal.timeout(60_000);
   const answer = await fetch(`/api/v1${path}`, { signal, cache: "no-store", ...how }).catch(() => null);
   if (!answer) throw new ApiError("offline");
+  if (how.method) last = answer.headers.get("Change-Id");
   if (answer.status === 204) return undefined as Answer;
   // While the server starts, the proxy answers in its place, and that is no JSON.
   const body = await answer.json().catch(() => null);
@@ -125,8 +132,6 @@ export const api = {
     send<Thing>("PATCH", `/homes/${home}/things/${id}`, body),
   deleteThing: (home: string, id: string, version: number) =>
     send<void>("POST", `/homes/${home}/things/${id}/delete`, { version }),
-  restoreThing: (home: string, id: string, version: number) =>
-    send<void>("POST", `/homes/${home}/things/${id}/restore`, { version }),
   changeSchedule: (home: string, id: string, body: Input<typeof changeSchedule>) =>
     send<Schedule>("PATCH", `/homes/${home}/schedules/${id}`, body),
 
@@ -142,6 +147,16 @@ export const api = {
   entries: (home: string, thingId: string, after?: string) =>
     ask<Page<Entry>>(`/homes/${home}/entries?${search({ thingId, after })}`),
 
+  history: (home: string, after?: string) => ask<Page<Change>>(`/homes/${home}/history?${search({ after })}`),
+  undo: (home: string, change: string) => send<void>("POST", `/homes/${home}/history/${change}/undo`),
+  bin: (home: string) => ask<List<BinItem>>(`/homes/${home}/bin`),
+  /** A file has no version. */
+  restore: (home: string, type: BinItem["type"], id: string, version: number | null) =>
+    send<void>("POST", `/homes/${home}/${type}/${id}/restore`, version === null ? undefined : { version }),
+  erase: (home: string, type: BinItem["type"], id: string) =>
+    send<void>("POST", `/homes/${home}/${type}/${id}/erase`),
+
+  deleteFile: (home: string, id: string) => send<void>("POST", `/homes/${home}/files/${id}/delete`),
   addFile: (
     home: string,
     body: { of: { type: "entry"; id: string }; name: string; mediaType: string; bytes: number },

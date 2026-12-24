@@ -1,5 +1,5 @@
 import { type FieldProblem, limits } from "@app/contract";
-import { Icon, useMessage } from "@app/ui";
+import { Icon, type Message, useMessage } from "@app/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -59,10 +59,10 @@ export function useSave(how: How = {}) {
   const say = useMessage();
   const saved = useTranslations("settings")("saved");
   const work = useWork(how);
-  const show = async (text = saved) => {
+  const show = async (text = saved, more: Pick<Message, "undo"> = {}) => {
     forgetSession();
     await router.invalidate({ sync: true });
-    say({ text });
+    say({ text, ...more });
   };
   const save = (change: () => Promise<unknown>, text?: string) =>
     work.run(async () => {

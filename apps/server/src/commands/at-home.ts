@@ -1,9 +1,9 @@
 import { type Day, id, limits, type roles } from "@app/contract";
-import { and, eq, exists, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, exists, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { asPerson, type Db } from "../db/as-person.ts";
-import { type entries, households, memberships, type schedules, things } from "../db/tables.ts";
+import { type entries, events, households, memberships, type schedules, things } from "../db/tables.ts";
 import type { Asked, Command, commands, In, Person, Shape } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { secondsToWait } from "../sign-in/limit.ts";
@@ -82,7 +82,12 @@ export function homeCommands(
         const changes = command.method !== "get";
         if (changes) await countChange(person);
         const { homeId } = asked.params as z.output<typeof inHome>;
-        return enter(person, homeId, changes, (at) => work(at, asked));
+        return enter(person, homeId, changes, async (at) => {
+          const answer = await work(at, asked);
+          const change = changes && (await changeNow(at));
+          if (change) asked.c.header("Change-Id", change);
+          return answer;
+        });
       },
     );
   }
@@ -90,6 +95,24 @@ export function homeCommands(
 }
 export type Homes = ReturnType<typeof homeCommands>;
 export type HomeCommands = Homes["atHome"];
+
+/** What this command did, so that the page can take it back. Null when nothing is different. */
+async function changeNow({ db, home }: AtHome): Promise<string | null> {
+  const [found] = await db
+    .select({ id: events.changeId })
+    .from(events)
+    .where(
+      and(
+        eq(events.householdId, home.id),
+        eq(
+          events.changeId,
+          sql`pg_current_xact_id_if_assigned()::text || '-' || extract(epoch from now())::text`,
+        ),
+      ),
+    )
+    .limit(1);
+  return found?.id ?? null;
+}
 
 /** The row that somebody wants to change, or the reason why not. */
 export function sameVersion<Row extends { version: number }>(row: Row | undefined, version: number): Row {

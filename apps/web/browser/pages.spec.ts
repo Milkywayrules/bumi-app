@@ -17,6 +17,8 @@ const titles = {
     "/add/other?on=2027-01-28": "Tagihan apa, dan kapan?",
     "/settings": "Rumah dan pengaturan",
     "/settings/people": "Penghuni rumah",
+    "/settings/history": "Riwayat",
+    "/settings/bin": "Tempat sampah",
     "/settings/logo": "Logomu",
   },
   en: {
@@ -32,21 +34,24 @@ const titles = {
     "/add/other?on=2027-01-28": "Which bill, and when?",
     "/settings": "House and settings",
     "/settings/people": "People at home",
+    "/settings/history": "History",
+    "/settings/bin": "Bin",
     "/settings/logo": "Your logo",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
 for (const [locale, pages] of Object.entries(titles) as [Locale, Record<string, string>][])
-  test(`every page fits and can be read by everybody, in ${locale}`, async ({ page }) => {
-    const { ask } = await signedIn(page, { locale });
-    const { things } = await newHome(ask, january);
-    for (const [path, title] of Object.entries(pages)) {
-      await page.goto(path.replace("$", things[1]!.id));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-      await expect(page.locator("html")).toHaveAttribute("lang", locale);
-      for (const colorScheme of ["light", "dark"] as const) {
-        await page.emulateMedia({ colorScheme });
-        await test.step(`${path} ${colorScheme}`, () => looksRight(page));
+  for (const colorScheme of ["light", "dark"] as const)
+    test(`every page fits and can be read by everybody, in ${locale} and ${colorScheme}`, async ({
+      page,
+    }) => {
+      const { ask } = await signedIn(page, { locale });
+      const { things } = await newHome(ask, january);
+      await page.emulateMedia({ colorScheme });
+      for (const [path, title] of Object.entries(pages)) {
+        await page.goto(path.replace("$", things[1]!.id));
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        await test.step(path, () => looksRight(page));
       }
-    }
-  });
+    });

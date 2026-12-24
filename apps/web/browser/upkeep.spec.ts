@@ -123,6 +123,7 @@ test("a bill changes, goes away and comes back", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Hapus" }).click();
   await expect(title(page)).toHaveText("Semua");
   await expect(page.getByRole("link", { name: "Listrik toko" })).toHaveCount(0);
+  await expect(button(page, "Batalkan")).toHaveCount(1); // the one before is still fading
   await button(page, "Batalkan").click();
   await expect(page.getByRole("link", { name: "Listrik toko" })).toBeVisible();
 });
@@ -444,7 +445,7 @@ test("a payment is noted also when its photo fails, and the photo can follow", a
   await page.getByLabel("Foto bukti bayar").setInputFiles(photo);
   await button(page, "Simpan").click();
   await expect(page.getByText("Foto tersimpan.")).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Unduh PDF/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Lihat PDF/ })).toBeVisible();
 });
 
 test("without a connection nothing typed is lost", async ({ page, context, mistakes }) => {

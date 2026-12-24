@@ -723,6 +723,7 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
   const change = { version: 1 };
   const member = `/members/${await idOf(sari)}`;
   const invitation = await ok("POST", "/invitations");
+  const history = await ok("GET", "/history");
   const requests: Record<string, unknown> = {
     "GET /things": undefined,
     "POST /things": { clientId: uuid(), kind: "other", name: "x" },
@@ -751,13 +752,27 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     "POST /invitations": undefined,
     [`POST /invitations/${invitation.id}/revoke`]: undefined,
     "PATCH ": { ...change, name: "x" },
+    "GET /history": undefined,
+    [`POST /history/${history.items[0].id}/undo`]: undefined,
+    "GET /bin": undefined,
+    [`POST /files/${file.id}/delete`]: undefined,
+    [`POST /files/${file.id}/restore`]: undefined,
   };
   for (const [kind, id] of Object.entries({ things: thing.id, schedules: schedule.id, entries: entry.id }))
     for (const verb of ["delete", "restore"]) requests[`POST /${kind}/${id}/${verb}`] = change;
+  for (const [kind, id] of Object.entries({
+    things: thing.id,
+    schedules: schedule.id,
+    entries: entry.id,
+    files: file.id,
+  }))
+    requests[`POST /${kind}/${id}/erase`] = undefined;
 
   // Every address of a home is here, so a new one cannot be forgotten.
   const shapes = new Set(
-    Object.keys(requests).map((key) => key.replace(/\?.*/, "").replaceAll(/[0-9a-f-]{36}/g, ":id")),
+    Object.keys(requests).map((key) =>
+      key.replace(/\?.*/, "").replaceAll(/[0-9a-f-]{36}|\d+-\d+\.\d+/g, ":id"),
+    ),
   );
   const served = app.routes.filter(({ path }) => path.startsWith("/api/v1/homes/:homeId"));
   expect([...shapes].toSorted()).toEqual(
@@ -777,7 +792,7 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
       expect([key, answer.status, answer.body.code]).toEqual([key, 404, "not_found"]);
     }
     // Their own home does not open what belongs to this one.
-    if (!/[0-9a-f-]{36}/.test(path) && key !== "POST /entries") continue;
+    if (!/[0-9a-f-]{36}|history\//.test(path) && key !== "POST /entries") continue;
     const crossed = await other.sari.send(method, `/api/v1/homes/${other.home.id}${path}`, body);
     expect([key, crossed.status]).toEqual([key, 404]);
   }

@@ -29,9 +29,15 @@ export function Settings() {
               {/* The rest of the home can change while somebody types its name. */}
               {home.role === "owner" && <HomeForm key={`${home.id} ${home.name}`} home={home} />}
               <Muted me={me} home={home} />
-              <div>
+              <div className="flex flex-wrap gap-2">
                 <ButtonLink look="quiet" icon="people" link={<Link to="/settings/people" />}>
                   {t("people")}
+                </ButtonLink>
+                <ButtonLink look="quiet" icon="clock" link={<Link to="/settings/history" />}>
+                  {t("history")}
+                </ButtonLink>
+                <ButtonLink look="quiet" icon="bin" link={<Link to="/settings/bin" />}>
+                  {t("bin")}
                 </ButtonLink>
               </div>
             </>
