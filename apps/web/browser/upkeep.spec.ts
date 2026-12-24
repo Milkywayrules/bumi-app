@@ -59,6 +59,41 @@ test("a bill that has no template, and a form that asks again before it believes
   await expect(page.getByText("Sekali saja")).toBeVisible();
 });
 
+test("a yearly bill offers a reminder a month ahead, and asks in its own words", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/add");
+  await page.getByRole("link", { name: "PBB" }).click();
+  await expect(title(page)).toHaveText("Kapan PBB jatuh tempo?");
+  await page.getByLabel("Jatuh tempo berikutnya").fill("2027-09-30");
+  await looksRight(page);
+  await button(page, "Simpan pengingat").click();
+  await expect(page.getByText("PBB sudah dicatat. Pengingat berikutnya Selasa, 31 Agustus.")).toBeVisible();
+
+  await page.goto("/add/helper-pay");
+  await expect(title(page)).toHaveText("Kapan gajian berikutnya?");
+  await expect(page.getByRole("switch", { name: "30 hari sebelumnya" })).toBeHidden();
+  await page.goto("/add/rent");
+  await expect(page.getByRole("radio", { name: "Tiap tahun" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "30 hari sebelumnya" })).toBeVisible();
+  await page.getByRole("radio", { name: "Tiap bulan" }).click();
+  await expect(page.getByRole("switch", { name: "30 hari sebelumnya" })).toBeHidden();
+});
+
+test("a company whose rule we know fills in the day", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  await page.goto("/add/internet");
+  await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("");
+  await page.getByRole("radio", { name: "IndiHome, tanggal 20" }).click();
+  await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("2027-01-20");
+  await expect(page.getByText(/internetnya sudah diblokir/)).toBeVisible();
+  await looksRight(page);
+  await button(page, "Simpan pengingat").click();
+  await expect(title(page)).toHaveText("Internet 7 hari lagi");
+  const { items: homes } = await ask("GET", "/homes");
+  const { items } = await ask("GET", `/homes/${homes[0].id}/things`);
+  expect(items).toMatchObject([{ template: "internet-indihome-20", kind: "utility" }]);
+});
+
 test("a bill changes, goes away and comes back", async ({ page }) => {
   const { ask } = await signedIn(page);
   const { things } = await newHome(ask, january);

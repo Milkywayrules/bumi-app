@@ -69,7 +69,9 @@ const join = createRoute({
     handler: async ({ context: { session: known }, location }) => {
       if (!known) return null;
       try {
-        return await api.lookAtInvitation(location.hash);
+        // The secret goes with the home that the page shows, also while the next link still loads.
+        const token = location.hash;
+        return { ...(await api.lookAtInvitation(token)), token };
       } catch (error) {
         if (error instanceof ApiError && ["gone", "invalid"].includes(error.code)) return "gone" as const;
         throw error;

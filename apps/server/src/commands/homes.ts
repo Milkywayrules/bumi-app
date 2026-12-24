@@ -27,8 +27,7 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
     },
     (person, { body }) =>
       asPerson(web, person.id, async (db) => {
-        if ((await homesOf(db, person.id)).length >= limits.homes)
-          throw new Refusal("full", { params: { most: limits.homes } });
+        await mustFitOneMore(db, person.id);
         const { rows } = await db.execute<{ id: string }>(
           sql`select app.create_household(${body.name}, ${body.timeZone}) as id`,
         );
@@ -88,9 +87,16 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
   );
 }
 
+/** Counts the homes where they still wait too, or a yes could come later and make it too many. */
+export async function mustFitOneMore(db: Db, personId: string): Promise<void> {
+  const waiting = await db.execute(sql`select from app.waiting_homes()`);
+  if ((await homesOf(db, personId)).length + (waiting.rowCount ?? 0) >= limits.homes)
+    throw new Refusal("full", { params: { most: limits.homes } });
+}
+
 type Named = { id: string; name: string };
 
-export async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.input<typeof home>[]> {
+async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.input<typeof home>[]> {
   const rows = await db
     .select({
       id: households.id,
