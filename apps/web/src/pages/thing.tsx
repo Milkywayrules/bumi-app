@@ -283,7 +283,10 @@ function Edit({ homeId, from: { today, whole, dates }, open, onOpenChange }: Ask
       }
       const expectedIdr = read(amount);
       const moved = canMove && due !== nextDay;
-      const rule = moved && !movesAlone ? { rule: { anchorDate: due } } : {};
+      const rule =
+        moved && !movesAlone
+          ? { rule: { anchorDate: due }, ...(next && { nextDate: { id: next.id, version: next.version } }) }
+          : {};
       if (done.schedule && ("rule" in rule || expectedIdr !== done.schedule.expectedIdr))
         done.schedule = await api.changeSchedule(homeId, done.schedule.id, {
           version: done.schedule.version,
@@ -291,8 +294,9 @@ function Edit({ homeId, from: { today, whole, dates }, open, onOpenChange }: Ask
           ...rule,
         });
       if (moved && movesAlone) await api.changeDate(homeId, next.id, { version: next.version, movedTo: due });
+      // The form closes when the page shows the change. Before that, it would open again with old values.
+      await router.invalidate({ sync: true });
       onOpenChange(false);
-      await router.invalidate();
       say({ text: t("changed") });
     });
 

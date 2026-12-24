@@ -19,6 +19,16 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const later = (page: Page, minutes: number) =>
   page.clock.setFixedTime(new Date(now.getTime() + minutes * 60_000));
 const comeBack = (page: Page) => page.evaluate(() => dispatchEvent(new Event("visibilitychange")));
+/** Keeps back what the page asks for, until the function that it returns is called. */
+async function hold(page: Page, address: string) {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  // Without `times`, because the browser lets go of a held request when its last route is used up.
+  await page.route(address, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  return release;
+}
 const photo = { name: "struk.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n%%EOF") };
 
 test("a bill that has no template, and a form that asks again before it believes a strange date", async ({
@@ -122,13 +132,7 @@ for (const slow of ["**/homes", "**/things/*"])
     const { things } = await newHome(ask, january);
     await page.goto(`/things/${things[1]!.id}`);
     await expect(title(page)).toHaveText("Listrik");
-    const { promise: held, resolve: release } = Promise.withResolvers<void>();
-    // The answer comes from after the first half of the change, which is when it does harm.
-    // Without `times`, because the browser lets go of a held request when its last route is used up.
-    await page.route(slow, async (route) => {
-      if (route.request().method() === "GET") await held;
-      await route.continue();
-    });
+    const release = await hold(page, slow);
     await later(page, 5);
     const asked = page.waitForRequest(slow);
     await comeBack(page);
@@ -153,6 +157,67 @@ for (const slow of ["**/homes", "**/things/*"])
     await expect(page.getByText("Rp 450.000", { exact: true })).toBeVisible();
     expect(mistakes.splice(0)).toHaveLength(1);
   });
+
+test("a day that is corrected right after it was saved counts, also on a slow connection", async ({
+  page,
+}) => {
+  const { ask } = await signedIn(page);
+  const { things } = await newHome(ask, january);
+  await page.goto(`/things/${things[1]!.id}`);
+  const day = page.getByLabel("Jatuh tempo berikutnya");
+  for (const [wanted, shown] of [
+    ["2027-01-18", "Senin, 18 Januari"],
+    ["2027-01-20", "Rabu, 20 Januari"],
+  ] as const) {
+    await button(page, "Ubah").click();
+    await day.fill(wanted);
+    const release = await hold(page, "**/things/*");
+    const asked = page.waitForRequest((request) => /things\/[^/]+$/.test(request.url()));
+    await button(page, "Simpan").click();
+    await asked;
+    // It closes only when the page shows the change, so nobody starts again from the old day.
+    await expect(button(page, "Simpan")).toBeDisabled();
+    release();
+    await expect(day).toBeHidden();
+    await expect(page.getByText(shown)).toBeVisible();
+  }
+});
+
+test("a new day for a bill that somebody else just paid is not saved", async ({ page, mistakes }) => {
+  const { ask } = await signedIn(page);
+  const { home, things } = await newHome(ask, january);
+  const dates = `/homes/${home.id}/occurrences`;
+  const open = `${dates}?from=2027-01-01&to=2027-02-28&status=open&thingId=${things[1]!.id}`;
+  await page.goto(`/things/${things[1]!.id}`);
+  await button(page, "Ubah").click();
+  await page.getByLabel("Jatuh tempo berikutnya").fill("2027-01-25");
+  const { id, version } = (await ask("GET", open)).items[0];
+  const payment = { amountIdr: 486_000, paidBy: null };
+  const paid = { clientId: crypto.randomUUID(), version, settledOn: "2027-01-13", payment };
+  await ask("POST", `${dates}/${id}/done`, paid);
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Baru saja ada yang mengubah ini")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Ubah Listrik" })).toBeHidden();
+  expect((await ask("GET", open)).items.map(({ day }: { day: string }) => day)).toEqual(["2027-02-20"]);
+  expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("the form of one bill does not stay open above another", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  await page.goto("/things");
+  const steps = ["Air", "Listrik"];
+  for (const name of steps) {
+    await page.getByRole("link", { name }).first().click();
+    await expect(title(page)).toHaveText(name);
+    if (name === "Air") await page.getByRole("link", { name: "Semua" }).click();
+  }
+  await button(page, "Ubah").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.evaluate(() => history.go(-2));
+  await expect(title(page)).toHaveText("Air");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
 
 test("a late bill that moves stays one bill", async ({ page }) => {
   const { ask } = await signedIn(page);

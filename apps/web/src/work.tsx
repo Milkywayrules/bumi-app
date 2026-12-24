@@ -30,9 +30,9 @@ export function useWork({ onOld }: { onOld?: () => void } = {}) {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (outdated.includes(error.code)) {
-        onOld?.();
         forgetSession();
-        await router.invalidate();
+        await router.invalidate({ sync: true });
+        onOld?.();
         say({ text: t(error.code as "stale") });
         return;
       }
