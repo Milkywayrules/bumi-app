@@ -38,7 +38,8 @@ The rules are in [the decision](../decisions/2026-12-24-private-items.md). This 
 
 So the wall between households also protects private things. Totals, history, downloads and AI connections of the shared home cannot reveal them, because they are not there. When the person leaves, their private things stay with them.
 
-- **Private to shared:** the page asks what goes along. *Everything* moves the thing with its payments, notes, proofs and history. *A fresh start* makes a shared copy of the thing and its schedules, without any of the past, and archives the private one. The page says before the answer that sharing cannot be undone. If something under it is in the bin, the page first offers to erase that, so that nobody else finds it.
+- **Private to shared:** the page asks what goes along. *Everything* moves the thing with its payments, notes, proofs and history. *A fresh start* makes a shared copy and archives the private one. The copy has the name, details and schedules. Payments, notes, proofs, history and the `note` of the thing stay behind. The page shows what others will see, and says that sharing cannot be undone.
+- **Every copy** (fresh start, private copy, copy of a home) starts at the date that is open in the original, with the same `due_on`, `moved_to` and `needs_date`. A schedule without an open date is not copied, so a paid bill never opens again. If something under it is in the bin, the page first offers to erase that, so that nobody else finds it.
 - **Shared to private:** never, because others may have seen it. The page offers a private copy, and the shared thing stays.
 - A message outside the app about a private thing only says that something is due, without its name.
 - The connection of a shared home never sees private things. A person can make a separate connection for their own personal space, and the page asks for that explicitly.
@@ -73,7 +74,7 @@ What "done" does to the schedule, in the same transaction:
 | `from_document` | The new date from the paper | + 1 | `seq` 0. Without the new date: an open one with `needs_date`, which reminds every week |
 | `estimated` | The day of purchase, and the gap worked out again from the last five, at least 1 day and at most 730 | + 1 | `seq` 1 |
 
-Skipping does the same, but counts `from_completion` from the date that was due. **Undo** depends on the mode:
+Skipping does the same, but counts `from_completion` from the date that was due and takes the first result after today. **Undo** depends on the mode:
 
 - `once` and `fixed`: the date opens again and the payment goes to the bin. Nothing else changed, so nothing else is touched.
 - The others: the next date becomes `replaced`, the schedule gets its old anchor, kilometres and gap back and a new rule version, and the date that opens again gets that version with `seq` 0.
@@ -161,7 +162,7 @@ Rules for the worker that erases:
 - `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. The worker copies each row to the storage for backups, and it erases only after that copy exists. After a restore it reads the list **from there** and repeats it before the server starts. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
 - Backups end after 35 days, and the privacy text says so.
 
-**Erasing an account**, step by step: `erase_me()` leaves all homes, switches off connections and channels and sets the request. Then the worker writes the journal, erases the files and the household of the personal space, erases that person's rows in `export` (with their files), `channel`, `delivery`, `consent`, `person_setting` and `telegram_link`, ends any membership that is left, empties the name, sets `erased_at`, and deletes the user in the sign-in tables with sessions and keys. Each step can run twice.
+**Erasing an account**, step by step: `erase_me()` leaves all homes, switches off connections and channels and sets the request. Then the worker writes the journal, erases the files and the household of the personal space, erases that person's rows in `export` (with their files), `channel`, `delivery`, `consent`, `person_setting` and `telegram_link`, ends any membership that is left or that a command still running had just made, empties the name, sets `erased_at`, and deletes the user in the sign-in tables with sessions and keys. Each step can run twice.
 
 ## Tables of the sign-in library
 

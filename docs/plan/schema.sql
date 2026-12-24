@@ -403,6 +403,7 @@ create function app.ai_household(write boolean) returns uuid language sql stable
   join app.household h on h.id = c.household_id and h.deleted_at is null
   where c.id = app.connection_id() and c.person_id = app.person_id()
     and c.revoked_at is null and (c.can_write or not write)
+    and not exists (select from app.person_setting s where s.person_id = c.person_id and s.erase_requested_at is not null)
 $$;
 create function app.people_near_me() returns setof uuid language sql stable security definer set search_path = '' as $$
   select app.person_id() union
@@ -594,7 +595,9 @@ begin
   perform app.must_be_person();
   update app.household set deleted_at = null, erase_after = null where id = home and app.i_own(home) and erase_after > now();
   if not found then return false; end if;
-  perform app.notify(m.person_id, jsonb_build_object('code', 'home_stays_open', 'home', home)) from app.membership m
+  -- Only inside the app. An email that says so could be the last one, after the home closes again.
+  insert into app.delivery (person_id, kind, slot, notice)
+    select m.person_id, 'notice', gen_random_uuid()::text, jsonb_build_object('code', 'home_stays_open', 'home', home) from app.membership m
     where m.household_id = home and m.person_id <> app.person_id() and m.approved_at is not null and m.left_at is null;
   return true;
 end $$;
@@ -694,11 +697,11 @@ begin
   update app.entry e set paid_by = null where e.thing_id = moving;
   update app.thing set household_id = home where id = moving;
   set constraints all immediate;
-  update app.event set household_id = home where household_id = source and object_id in (
-      select moving union all select s.id from app.schedule s where s.thing_id = moving
-      union all select o.id from app.occurrence o join app.schedule s on s.id = o.schedule_id where s.thing_id = moving
-      union all select e.id from app.entry e where e.thing_id = moving
-      union all select f.id from app.file f left join app.entry e on e.id = f.entry_id where f.thing_id = moving or e.thing_id = moving);
+  update app.event set household_id = home where household_id = source and (object_type, object_id) in (
+      select 'thing', moving union all select 'schedule', s.id from app.schedule s where s.thing_id = moving
+      union all select 'occurrence', o.id from app.occurrence o join app.schedule s on s.id = o.schedule_id where s.thing_id = moving
+      union all select 'entry', e.id from app.entry e where e.thing_id = moving
+      union all select 'file', f.id from app.file f left join app.entry e on e.id = f.entry_id where f.thing_id = moving or e.thing_id = moving);
   insert into app.event (household_id, person_id, action, object_type, object_id, after)
     values (source, me, 'update', 'thing', moving, '{"moved": "away"}'), (home, me, 'update', 'thing', moving, '{"moved": "here"}');
 end $$;

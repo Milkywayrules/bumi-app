@@ -137,8 +137,11 @@ set local role app_worker;
 delete from app.entry where deleted_at < now() - interval '30 days';
 select test.equal('erasing also clears the history', (select count(*) from app.event where after ->> 'note' = 'rahasia'), 0::bigint);
 set local role app_web;
+insert into app.thing (household_id, kind, name) values (test.id('space'), 'other', 'Hadiah');
+insert into app.schedule (id, household_id, thing_id, title, mode, anchor_date) select id, household_id, test.id('kado'), 'x', 'once', '2027-03-01' from app.thing where name = 'Hadiah';
 select app.share_thing(test.id('kado'), test.id('home'));
 select test.as_person(1);
+select test.equal('sharing one private thing tells nothing about another', (select count(*) from app.event where after ->> 'name' = 'Hadiah'), 0::bigint);
 select test.equal('sharing brings everything along', (select count(*) from app.occurrence o join app.schedule s on s.id = o.schedule_id join app.entry e on e.occurrence_id = o.id where s.title = 'Beli kado'), 1::bigint);
 select test.equal('with its history', (select count(*) from app.event where object_id = test.id('kado')), 2::bigint);
 insert into ids values ('space of sari', app.personal_space());
@@ -262,7 +265,7 @@ select test.equal('open work needs someone again', (select count(*) from app.sch
 select test.equal('others see no download', (select count(*) from app.export), 0::bigint);
 select test.as_person(2);
 insert into app.thing (household_id, kind, name) values (test.id('space'), 'other', 'Tabungan');
-select test.equal('who left sees only the personal space', (select string_agg(name, ',' order by name) from app.thing), 'Tabungan');
+select test.equal('who left sees only the personal space', (select string_agg(name, ',' order by name) from app.thing), 'Hadiah,Tabungan');
 select test.equal('and gets a frozen copy, without the bin', (select jsonb_array_length(snapshot -> 'things') from app.export), 1);
 select test.equal('nor what hung on it', (select count(*) from app.export, jsonb_array_elements((snapshot -> 'entries') || (snapshot -> 'dates')) x where x ->> 'due_on' = '2027-02-01' or x ->> 'thing_id' = test.id('kado')::text), 0::bigint);
 select test.equal('and a neutral notice', (select count(*) from app.delivery where notice ->> 'code' = 'no_longer_in_home'), 3::bigint);
@@ -283,6 +286,7 @@ select app.accept_invitation('token-6');
 select test.as_person(1);
 select test.equal('sending everybody away first does not help, nor inviting them again', app.close_household(test.id('home'), true), now() + interval '30 days');
 select test.as_person(2);
+select test.equal('the last message outside the app says that it is closing', (select count(*) from app.delivery where notice ->> 'code' = 'home_stays_open' and channel_id is not null), 0::bigint);
 select test.equal('news comes once a day', (select count(*) from app.delivery where notice ->> 'code' = 'home_is_closing' and channel_id is null), 1::bigint);
 select test.as_person(1);
 select app.reopen_household(test.id('home'));
@@ -312,7 +316,7 @@ select test.refused('a household keeps its file names until the files are gone',
 delete from app.file;
 select test.touched('then it can be erased', $$delete from app.household where id = test.id('home')$$, 1);
 select test.equal('with everything in it', (select count(*) from app.entry) + (select count(*) from app.event where household_id = test.id('home')), 0::bigint);
-select test.equal('and nothing of the others', (select string_agg(name, ',' order by name) from app.thing), 'Motor Wayan,Rahasia Sari,Tabungan');
+select test.equal('and nothing of the others', (select string_agg(name, ',' order by name) from app.thing), 'Hadiah,Motor Wayan,Rahasia Sari,Tabungan');
 select test.refused('the worker cannot invent history', $$insert into app.event (household_id, action, object_type, object_id, after) values (test.id('other'), 'insert', 'thing', test.id('other'), '{}')$$, '42501');
 select test.equal('leaving and switching off are in the journal', (select string_agg(distinct kind, ',' order by kind) from app.journal), 'disconnect,leave');
 
