@@ -333,7 +333,7 @@ select test.touched('then it can be erased', $$delete from app.household where i
 select test.equal('with everything in it', (select count(*) from app.entry) + (select count(*) from app.event where household_id = test.id('home')), 0::bigint);
 select test.equal('and nothing of the others', (select string_agg(name, ',' order by name) from app.thing), 'Hadiah,Motor Wayan,Rahasia Sari,Tabungan');
 select test.refused('the worker cannot invent history', $$insert into app.event (household_id, action, object_type, object_id, after) values (test.id('other'), 'insert', 'thing', test.id('other'), '{}')$$, '42501');
-select test.equal('leaving and switching off are in the journal', (select string_agg(distinct kind, ',' order by kind) from app.journal), 'disconnect,leave');
+select test.equal('leaving, switching off and erasing are in the journal', (select string_agg(distinct kind, ',' order by kind) from app.journal), 'disconnect,erase,leave');
 
 -- Rules for new tables -----------------------------------------------------------
 reset role;

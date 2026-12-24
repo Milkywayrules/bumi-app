@@ -46,11 +46,11 @@ Each part stops at once with a clear message when a setting is missing or wrong,
 - Once a week `ops` downloads the newest copy, restores it into a throwaway database and compares the numbers of rows. Only a copy that passed goes to `weekly/`. After a start, `ops` believes a stored copy only when its key opens it, so a planted file cannot stop the backups.
 - The readable copy never touches the disk, except for a moment inside `ops` during that test and after a start.
 - Files are not in this copy. The app erases one only after 30 days in the bin. Before stage 5, `ops` also copies new files to the second provider, and removes them there when they are erased.
-- The worker writes the journal to the same storage, under `journal/`, within a minute.
+- `ops` writes the journal to the same storage, sealed, under `journal/`, within a minute. When that fails, the sign for backups stays away.
 - The storage locks young copies, so a stolen key cannot delete them.
 - `ops` needs the key to test a restore, so it is on the server and also in the owner's password manager. Without it nothing can be restored.
 
-**Restore:** stop server and worker, restore into a new database, let the worker repeat the journal from the storage, then start the server. All sessions, AI connections and open invitations end, and everyone signs in again. Test this in stage 2 and again before stage 6.
+**Restore:** stop server and worker, restore into a new database, repeat the journal from the storage, then start both. All sessions, AI connections and open invitations end, and everyone signs in again. [The steps](../../deploy/README.md#restoring-a-backup) are part of `deploy/test.sh`. Try them again on the real server before stage 6.
 
 ## Alarms
 

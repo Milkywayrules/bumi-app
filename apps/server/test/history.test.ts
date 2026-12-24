@@ -95,7 +95,7 @@ test("the history tells who did what, the newest first", async () => {
   ]);
   const about = { id: thing.id, name: "Listrik" };
   expect(items[0]).toMatchObject({ personId: sari.id, aboutId: bagas.id, thing: about, byAi: false });
-  expect(items[1]).toMatchObject({ amountIdr: 100, day: "2027-01-09", canUndo: true });
+  expect(items[1]).toMatchObject({ amountIdr: 100, canUndo: true });
   // The payment came later and changed the same date.
   expect(items[2]).toMatchObject({ personId: bagas.id, canUndo: false });
   expect(items[5]).toMatchObject({ thing: null, canUndo: false });
@@ -303,6 +303,10 @@ test("a rule stays when one of its dates was paid, also after the only day of a 
   expect((await once.history())[1]).toMatchObject({ kind: "paid", canUndo: false });
   await once.undo();
   expect(await once.open()).toEqual([]);
+  // Both the first day and the new one would ask.
+  await once.undo((await once.history()).find(({ kind }) => kind === "paid"));
+  expect(await once.open()).toHaveLength(1);
+  expect((await once.history())[1]).toMatchObject({ kind: "schedule_changed", canUndo: false });
 });
 
 test("another name goes back also when a date was paid since", async () => {

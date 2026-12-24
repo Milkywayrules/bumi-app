@@ -41,6 +41,22 @@ export function openStorage(settings: Settings<"ops">) {
         createWriteStream(file, { mode: 0o600 }),
       );
     },
+    /** Everything in a folder from this name on, however much it is. We never gave a name of another form. */
+    async namesAfter(from: string): Promise<string[]> {
+      const query = new URLSearchParams({
+        "list-type": "2",
+        prefix: `${from.split("/")[0]}/`,
+        "start-after": from,
+      });
+      const names: string[] = [];
+      for (;;) {
+        const text = await (await bucket("GET", `?${query}`)).text();
+        for (const [, name] of text.matchAll(/<Key>([a-z]+\/[\w-]+)<\/Key>/g)) names.push(name!);
+        const next = /<NextContinuationToken>([^<]+)</.exec(text)?.[1];
+        if (!next || next === query.get("continuation-token")) return names;
+        query.set("continuation-token", next);
+      }
+    },
     /**
      * The time of the newest copy between two moments. A name in the future is a trick or a wrong
      * clock, and would look new for years.

@@ -1,6 +1,7 @@
 import { signOfLife } from "./alarm.ts";
 import { migrate } from "./db/migrate.ts";
 import { openPool } from "./db/pool.ts";
+import { emptyBins } from "./erase.ts";
 import { openFiles } from "./files/storage.ts";
 import { forgetUploads } from "./files/uploads.ts";
 import { log } from "./log.ts";
@@ -71,6 +72,7 @@ await start("worker", async () => {
       else log("most emails of today are gone");
     }),
     repeat("tidy", hour, () => tidy(pool)),
+    repeat("bin", hour, (stopped) => emptyBins(pool, files, stopped)),
     repeat("uploads", hour, (stopped) => forgetUploads(pool, files, stopped)),
   ];
   return async () => {

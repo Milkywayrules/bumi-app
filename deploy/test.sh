@@ -152,10 +152,11 @@ proof="$(send "$files" "$about" | sed 's/^{"id":"\([^"]*\)".*/\1/')"
 gives "$files/$proof/content" 401 || fail "a stranger opens a photo"
 [[ -n "$(compose exec -T storage find /data/test-files/files -type f)" ]] || fail "the photo is not in the storage"
 if compose exec -T storage grep -rqa SECRET /data/test-files; then fail "the storage has the place of a photo"; fi
-rm "$cookies" "$photo"
+rm "$photo"
 ok "a photo is stored without its place, and opens only for the family"
 
 # The backup
+copies() { [[ "$(compose logs --no-color bumi-ops | grep -c "backup stored")" -ge "$1" ]]; }
 until_ok "a backup is stored and restored in a test" 60 heard backup
 compose logs --no-color bumi-ops | grep -q "backup restored in a test" || fail "the restore test did not run"
 stored() { compose exec -T storage find /data/test-backups -type f -path "*$1*"; }
@@ -163,24 +164,44 @@ stored() { compose exec -T storage find /data/test-backups -type f -path "*$1*";
 if compose exec -T storage grep -rqa "PGDMP\|migration" /data/test-backups; then fail "the backup can be read by anyone"; fi
 if compose logs --no-color bumi-ops | grep "does not open" | grep -q '"kind":"weekly"'; then fail "the weekly copy does not open"; fi
 ok "nobody can read the backup without the key"
-# The steps of deploy/README.md for a real restore
+
+# The first copy is older than the bill, so we need another.
+compose exec -T storage sh -c "rm /data/test-backups/hourly/*"
+compose restart --timeout 5 bumi-ops
+until_ok "a copy with the bill is stored" 30 copies 2
+
+# Erasing for good: at once the backups know it, then the photo goes, and a restore repeats it.
+[[ "$(post "/api/v1/homes/$home/things/$thing/delete" '{"version":1}')" == 20? ]] || fail "a bill does not go to the bin"
+[[ "$(post "/api/v1/homes/$home/things/$thing/erase" '{}')" == 20? ]] || fail "a bill cannot be erased"
+noted() { [[ -n "$(stored journal/)" && "$(sql "select count(*) from app.journal where copied_at is null")" == 0 ]]; }
+until_ok "the backups know what is erased" 90 noted
+compose restart --timeout 5 bumi-worker # else it looks at the bin only once an hour
+erased() { [[ "$(sql "select count(*) from app.thing")" == 0 && -z "$(compose exec -T storage find /data/test-files/files -type f)" ]]; }
+until_ok "then the bill and its photo are erased" 30 erased
+rm "$cookies"
+
+# The steps of deploy/README.md for a real restore, with a copy from before
 sql "create database restored" >/dev/null
 compose exec -T bumi-ops node src/fetch-backup.ts newest /tmp/backup >/dev/null
 compose exec -T bumi-ops cat /tmp/backup |
   compose exec -T database pg_restore --username postgres --dbname restored --exit-on-error
 [[ "$(sql "select count(*) from migration.done" --dbname restored)" == "$(sql "select count(*) from migration.done")" ]] ||
   fail "the restored database misses something"
+[[ "$(sql "select count(*) from app.thing where deleted_at is null" --dbname restored)" == 1 ]] || fail "the old copy does not have the bill"
+compose exec -T bumi-ops cat /tmp/backup.sql |
+  compose exec -T database psql --username postgres --dbname restored --set ON_ERROR_STOP=1 --quiet
+[[ "$(sql "select count(*) from app.thing where deleted_at = '-infinity'" --dbname restored)" == 1 ]] || fail "a restore brings back what was erased"
+[[ "$(sql "select count(*) from auth.session" --dbname restored)" == 0 ]] || fail "somebody is still signed in after a restore"
 ok "a backup comes back by hand"
 
 # Somebody with only the key of the storage plants files that look new, and a killed round left a copy.
-copies() { [[ "$(compose logs --no-color bumi-ops | grep -c "backup stored")" -ge "$1" ]]; }
 for time in 2099-01-01T000000Z "$(date -u +%Y-%m-%dT%H%M%SZ)"; do
   compose exec -T storage sh -c "echo planted > /data/test-backups/hourly/$time"
 done
 compose exec -T bumi-ops sh -c "mkdir -p /tmp/backups && touch /tmp/backups/left"
 compose restart --timeout 5 bumi-ops
 restarted=$SECONDS
-until_ok "planted files do not stop the backups" 30 copies 2
+until_ok "planted files do not stop the backups" 30 copies 3
 heard_again() { [[ "$SECONDS" -gt $((restarted + 9)) ]] && heard backup; }
 until_ok "and that is no reason for an alarm" 40 heard_again
 ! compose exec -T bumi-ops test -e /tmp/backups/left || fail "a killed round leaves its files"
