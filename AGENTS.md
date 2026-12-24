@@ -46,4 +46,4 @@ Load the [bumi-write-like-a-human](.claude/skills/bumi-write-like-a-human/SKILL.
 
 ## Finishing work
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers branches, commits, reviews and merging. Run `bash scripts/check.sh` before you push. Push often, because the container is temporary.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers branches, commits, reviews and merging. Run `bash scripts/check.sh --commits origin/main` before you push. Push often, because the container is temporary.

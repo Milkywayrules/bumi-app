@@ -50,8 +50,13 @@ def anchors(path):
     return found
 
 
+# The link itself is not printed, because it could hold something private.
+def line_of(path, link):
+    return next((n for n, line in enumerate(open(path, encoding="utf-8"), 1) if link in line), "?")
+
+
 for path in files:
-    if path.endswith(".json"):
+    if path.endswith(".json") and not os.path.basename(path).startswith("tsconfig"):
         try:
             json.load(open(path, encoding="utf-8"))
         except ValueError as error:
@@ -65,9 +70,9 @@ for path in files:
             base = "." if target.startswith("/") else os.path.dirname(path)
             full = os.path.normpath(os.path.join(base, target.lstrip("/"))) if target else path
             if not os.path.exists(full):
-                errors.append(f"{path} links to {link}, which does not exist")
+                errors.append(f"{path}:{line_of(path, link)} links to a file that does not exist")
             elif anchor and full.endswith(".md") and anchor not in anchors(full):
-                errors.append(f"{path} links to {link}, but that heading does not exist")
+                errors.append(f"{path}:{line_of(path, link)} links to a heading that does not exist")
 
 skills = ".claude/skills"
 for name in sorted(os.listdir(skills)) if os.path.isdir(skills) else []:

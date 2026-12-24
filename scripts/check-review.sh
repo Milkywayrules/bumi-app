@@ -19,10 +19,13 @@ message="$(mktemp)"
 trap 'rm -f "$message"' EXIT
 printf '%s\n' "${PR_TITLE:-}" >"$message"
 # The hook lets git's own messages through (Merge, Revert, fixup!), so the shape is checked here too.
-if ! [[ "${PR_TITLE:-}" =~ ^[a-z]+(\([^\)]+\))?!?:\  ]] ||
+if ! [[ "${PR_TITLE:-}" =~ ^(feat|fix|chore|refactor|docs|test|style|perf|build|ci|revert)(\([^\)]+\))?!?:\  ]] ||
   ! bash .github/verasic-governance/hooks/commit-msg "$message"; then
   fail "the pull request title breaks the commit convention"
 fi
+
+# The title stays on main for good, so private data in it counts too.
+python3 scripts/check_private.py --text "${PR_TITLE:-}" || failed=1
 
 # HTML comments are removed first, so the example in the template does not count.
 body="$(printf '%s' "${PR_BODY:-}" | tr -d '\r' | python3 -c 'import re, sys; print(re.sub(r"<!--.*?(-->|\Z)", "", sys.stdin.read(), flags=re.S))')"
@@ -31,7 +34,7 @@ reviewed() {
   local kind="$1" sha
   while read -r sha; do
     [[ "$head" == "$sha"* ]] && return 0
-  done < <(sed -nE "s/^Reviewed: $kind, ([0-9a-f]{7,40}), no blocking findings.*$/\1/p" <<<"$body")
+  done < <(sed -nE "s/^Reviewed: $kind, ([0-9a-f]{7,40}), no blocking findings([.,;] .*|\.)?$/\1/p" <<<"$body")
   return 1
 }
 

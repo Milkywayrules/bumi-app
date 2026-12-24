@@ -7,8 +7,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 version="8.30.1"
 sha256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
-range="-1"
-[[ -z "${1:-}" ]] || range="$1..HEAD"
+range="-1 --text"
+[[ -z "${1:-}" ]] || range="$1..HEAD --text"
 
 folder="$(mktemp -d)"
 trap 'rm -rf "$folder"' EXIT
@@ -18,4 +18,9 @@ echo "$sha256  $folder/gitleaks.tar.gz" | sha256sum --check --quiet
 tar -xzf "$folder/gitleaks.tar.gz" -C "$folder" gitleaks
 
 # --redact keeps a finding out of the public log.
-"$folder/gitleaks" git --no-banner --redact --log-opts="$range" .
+# gitleaks also succeeds when git failed and it read nothing, so its own count is checked.
+"$folder/gitleaks" git --no-banner --no-color --redact --log-opts="$range" . 2>&1 | tee "$folder/log"
+if grep -q "stderr is not empty" "$folder/log" || ! grep -qE "[1-9][0-9]* commits scanned" "$folder/log"; then
+  echo "FAIL: gitleaks did not read the commits" >&2
+  exit 1
+fi

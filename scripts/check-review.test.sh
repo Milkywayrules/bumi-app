@@ -10,7 +10,7 @@ git config user.name test
 git config user.email test@users.noreply.github.com
 git config core.hooksPath /dev/null
 mkdir -p scripts .github/verasic-governance/hooks docs
-cp "$source_root"/scripts/{check-review.sh,risky.txt} scripts/
+cp "$source_root"/scripts/{check-review.sh,check_private.py,risky.txt} scripts/
 cp "$source_root/.github/verasic-governance/hooks/commit-msg" .github/verasic-governance/hooks/
 git add -A
 git commit -qm "chore: start"
@@ -39,6 +39,9 @@ expect fail "a review without a result" "docs: add a page" "Reviewed: code, $new
 expect fail "a review inside a comment" "docs: add a page" "<!-- "$'\n'"$code"$'\n'" -->"
 expect fail "a review inside an unclosed comment" "docs: add a page" "<!-- "$'\n'"$code"
 expect fail "a review with open findings" "docs: add a page" "Reviewed: code, $new, two blocking findings, not fixed"
+expect fail "a review with an exception" "docs: add a page" "$code except one"
+expect pass "a review with a note" "docs: add a page" "$code, two small ones fixed"
+expect fail "an email address in the title" "docs: add budi@""gmail.com" "$code"
 expect fail "a title that only git may use" "fixup! Whatever" "$code"
 expect fail "a title that looks like a comment" "# Whatever." "$code"
 expect fail "a bad title" "Add a page" "$code"
@@ -48,7 +51,7 @@ expect fail "an empty title" "" "$code"
 git checkout -qb risky main
 mkdir -p docs
 git mv scripts/risky.txt docs/moved.txt
-printf '^scripts/\n' >scripts/risky.txt
+printf '^zzz$\n' >scripts/risky.txt
 git add -A
 git commit -qm "chore: move the list"
 new="$(git rev-parse --short=7 HEAD)"

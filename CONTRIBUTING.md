@@ -18,7 +18,7 @@ flowchart LR
 ```
 
 1. Branch from `main` as `<type>/<short-topic>`, such as `feat/add-vehicle`. One topic per branch.
-2. Run `bash scripts/check.sh`, push, and open a pull request with the template.
+2. Run `bash scripts/check.sh --commits origin/main`, push, and open a pull request with the template.
 3. Get a review from someone who did not write the change and has not seen your reasoning.
 4. Write one `Reviewed:` line for each review into the description, with the last commit it covers. The check `review` fails until the lines match the newest commit. After a fix, the reviewer reads the fix and the line gets the new commit.
 5. When `ci` and `review` are green, squash and merge. The title becomes the commit on `main`, with a short body that says why.
@@ -39,10 +39,11 @@ We follow the [Verasic commit convention](.claude/rules/verasic-git-commits-conv
 
 Commit with a no-reply address, because authors are public. If the check finds a personal address:
 
-1. Set yours: `git config user.email "<your no-reply address>"`. GitHub shows it on the email page of its settings.
-2. Fix the last commit: `git commit --amend --reset-author --no-edit`. For older commits on your own branch: `git rebase <base> --exec "git commit --amend --reset-author --no-edit"`.
+1. Turn on "Keep my email addresses private" in the settings of the GitHub account, because merges take the address from there.
+2. Set yours: `git config user.email "<your no-reply address>"`. GitHub shows it on the email page of its settings.
+3. Fix the last commit: `git commit --amend --reset-author --no-edit`. For older commits on your own branch: `git rebase <base> --exec "git commit --amend --reset-author --no-edit"`.
 
-You may rewrite your own branch until it is merged, with `git push --force-with-lease`. That is how a bad message, address or secret leaves a pushed branch, because the check reads every commit in it. Never rewrite `main` or someone else's branch. A secret that was pushed counts as leaked, so replace the secret itself as well.
+You may rewrite your own branch until it is merged, with `git push --force-with-lease`. That is how a bad message, address or secret leaves a pushed branch, because the check reads every commit in it. Here this replaces the line in the Verasic convention that forbids a force push. Never rewrite `main` or someone else's branch. A secret that was pushed counts as leaked, so replace the secret itself as well.
 
 ## Hooks and checks
 
