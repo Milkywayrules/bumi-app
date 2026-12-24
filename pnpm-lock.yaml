@@ -422,6 +422,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@app/contract':
+        specifier: workspace:*
+        version: link:../contract
       '@base-ui/react':
         specifier: 'catalog:'
         version: 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -11,7 +11,8 @@ test("there are stories", () => expect(stories.length).toBeGreaterThan(0));
 
 for (const { id, title, name } of stories) {
   test(`${title}: ${name}`, async ({ page }) => {
-    await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+    // The addon would run axe at the same moment, and axe refuses to run twice.
+    await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=a11y.manual:!true`);
     await expect(page.locator("#storybook-root > *").first()).toBeVisible();
     // A story is a part of a page, so the rules about whole pages don't fit.
     const { violations } = await new AxeBuilder({ page })
