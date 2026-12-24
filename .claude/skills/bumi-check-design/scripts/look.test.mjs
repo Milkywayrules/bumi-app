@@ -118,9 +118,9 @@ test("does not scroll without need, and reads only what can be seen", { skip: !c
     <button onclick="m.hidden=false">Menu</button><div id=m hidden><button onclick="out.textContent='dipilih'">Hapus</button></div><p id=out></p>
     <label style="text-transform:uppercase">Jumlah <input oninput="value=value.replace(/\\D/g,'')"></label><label>Lunas <input type=checkbox></label><details><summary>Rincian</summary>Biaya admin</details>
     <div style="height:120px;overflow:auto">${["Air", "Listrik", "Internet"].map((name) => `<button style="display:block;height:60px" onclick="out.textContent='buka ${name}'">${name}</button>`).join("")}</div>
-    <label>Koma <input oninput="value=value.replace('.',',')"></label><div style="height:3000px"></div><script>onscroll=()=>{m.hidden=true}</script>`);
+    <label>Pelat <input oninput="value=value.toUpperCase().replace(/^([A-Z])(\\d+)([A-Z]+)$/,'$1 $2 $3')"></label><label>Koma <input oninput="value=value.replace('.',',')"></label><div style="height:3000px"></div><script>onscroll=()=>{m.hidden=true}</script>`);
   const good = await walk(file, "see Lunas", "gone Lunas semua", "see Simpan", "tap Menu", "tap Hapus", "see dipilih", "type JUMLAH=1250",
-    "type Jumlah=50.000", "type Koma=12.50", "gone Biaya admin", "tap Rincian", "see Biaya admin", "tap Internet", "see buka Internet");
+    "type Jumlah=50.000", "type Koma=12.50", "type Pelat=b1234xyz", "gone Biaya admin", "tap Rincian", "see Biaya admin", "tap Internet", "see buka Internet");
   assert.equal(good.status, 0, good.stderr);
   for (const [step, reason] of [["gone Lunas", /still visible/], ["type Jumlah=12.50", /now holds "1250"/], ["type Jumlah=-5", /now holds "5"/], ["type Lunas=ya", /use tap/]]) {
     assert.match((await walk(file, step)).stderr, reason, step);

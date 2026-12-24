@@ -133,7 +133,7 @@ async function walk(target, steps, metrics) {
         const now = await page.run(`(() => { const el = window.flowField; if (!el) return ""; return el.matches("select") ? el.selectedOptions[0]?.text.trim() + " " + el.value : el.value; })()`);
         // Only grouping may be added: 12.50 that turns into 1250 is a wrong amount.
         const amount = (s) => s.toLowerCase().replace(/(?<=\d)[.,\s](?=(\d{3})+(?!\d))/g, "").replace(/(?<=\d),(?=\d)/g, ".");
-        const holds = now.toLowerCase().includes(value.toLowerCase()) || amount(now).includes(amount(value)) || now.replace(/[\s()-]/g, "").includes(value);
+        const holds = now.toLowerCase().includes(value.toLowerCase()) || amount(now).includes(amount(value)) || now.replace(/[\s()-]/g, "").toLowerCase().includes(value.toLowerCase());
         if (value ? !holds : now) throw new Error(`the field now holds "${now}"`);
       }
       if (verb === "see" && !(await until(() => visible(rest)))) throw new Error("this text is not visible");
