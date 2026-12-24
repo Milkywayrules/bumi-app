@@ -142,7 +142,7 @@ ok "a link ends the emails"
 # A proof, from the browser through the server into the storage and back
 files="/api/v1/homes/$home/files"
 photo="$(mktemp)"
-node --input-type=module --eval 'process.stdout.write((await import("./apps/server/test/photos.ts")).jpeg)' >"$photo"
+node --input-type=module --eval 'process.stdout.write((await import("./apps/server/test/photos.ts")).noted.jpeg)' >"$photo"
 thing="$(sql "select id from app.thing")"
 about="{\"of\":{\"type\":\"thing\",\"id\":\"$thing\"},\"name\":\"Struk.jpg\",\"mediaType\":\"image/jpeg\",\"bytes\":$(wc -c <"$photo")}"
 proof="$(send "$files" "$about" | sed 's/^{"id":"\([^"]*\)".*/\1/')"

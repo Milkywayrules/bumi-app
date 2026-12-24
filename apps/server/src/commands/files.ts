@@ -5,10 +5,10 @@ import { clean } from "../files/clean.ts";
 import { type FileRow, toFile } from "../files/row.ts";
 import type { FileStorage } from "../files/storage.ts";
 import { uploadHours } from "../files/uploads.ts";
-import { bytesOut, readBytes } from "../http/bytes.ts";
+import { bytesOut, passOn, readBytes } from "../http/bytes.ts";
 import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
-import { inTurn } from "../http/turns.ts";
+import { inTurn, takeTurn } from "../http/turns.ts";
 import { type AtHome, type Homes, inHome, notInBin, thingRow } from "./at-home.ts";
 
 const inFile = inHome.extend({ fileId: id });
@@ -17,8 +17,12 @@ const contentPath = "/api/v1/homes/{homeId}/files/{fileId}/content";
 export const isUpload = (path: string): boolean =>
   /^\/api\/v1\/homes\/[^/]+\/files\/[^/]+\/content$/.test(path);
 
-// Each one takes its size in memory twice, so together at most 160 MB.
-const uploads = { atOnce: 8, waiting: 100 };
+// For the whole server. Each upload takes its size in memory twice, so together at most 120 MB.
+const uploads = { atOnce: 6, waiting: 100 };
+// An open file takes little memory, but it lasts as long as the phone needs to read it.
+const opens = { atOnce: 40, waiting: 200 };
+const opensOfOne = { atOnce: 4, waiting: 30 };
+const alone = { atOnce: 1, waiting: 5 };
 
 /**
  * Proofs go through us in both directions. Nobody gets an address of the storage, so a proof opens only
@@ -64,7 +68,7 @@ export function filesCommands(
       params: inHome,
       body: addFile,
       answer: announcedFile,
-      refuses: ["full"],
+      refuses: ["full", "too_many"],
     },
     async (at, { body: { of, name, mediaType, bytes } }) => {
       const { db, home, person } = at;
@@ -76,14 +80,20 @@ export function filesCommands(
         .values({ ...its, householdId: home.id, name, mediaType, bytes, uploadedBy: person.id })
         .returning({ id: files.id });
       const column = of.type === "thing" ? files.thingId : files.entryId;
+      // What never came, or was refused, takes no room.
+      const waiting = sql`(${files.status} = 'waiting' and ${files.deletedAt} is null
+        and ${files.createdAt} > now() - make_interval(hours => ${uploadHours}))`;
+      const counts = sql`(${files.status} = 'ready' or ${waiting})`;
       const [used] = await db
         .select({
-          proofs: sql<number>`(count(*) filter (where ${column} = ${of.id} and ${files.deletedAt} is null))::int`,
-          bytes: sql<number>`sum(${files.bytes})::float8`,
+          proofs: sql<number>`(count(*) filter (where ${column} = ${of.id} and ${files.deletedAt} is null and ${counts}))::int`,
+          waiting: sql<number>`(count(*) filter (where ${files.uploadedBy} = ${person.id} and ${waiting}))::int`,
+          bytes: sql<number>`coalesce(sum(${files.bytes}) filter (where ${counts}), 0)::float8`,
         })
         .from(files)
         .where(eq(files.householdId, home.id));
       if (used!.proofs > limits.proofs) throw new Refusal("full", { params: { most: limits.proofs } });
+      if (used!.waiting > limits.uploadsWaiting) throw new Refusal("too_many");
       if (used!.bytes > limits.homeFilesBytes)
         throw new Refusal("full", { params: { mostBytes: limits.homeFilesBytes } });
       return added!;
@@ -99,31 +109,41 @@ export function filesCommands(
       takesBytes: true,
       answer: file,
       refuses: ["not_found", "home_is_closing", "too_many", "gone"],
-      line: "files",
+      line: "uploads",
     },
     async (person, { params: { homeId, fileId }, c }) => {
       await countChange(person);
-      const waiting = await enter(person, homeId, true, (at) => fileRow(at, fileId));
-      if (waiting.uploadedBy !== person.id) throw new Refusal("not_found");
-      // A lost answer is asked for again. The file that we have looked at stays.
-      if (waiting.status === "ready") return toFile(waiting);
-      if (Date.now() - waiting.createdAt.getTime() > uploadHours * 60 * 60 * 1000) throw new Refusal("gone");
-      return inTurn(
-        "every upload",
-        async () => {
-          const found = clean(await readBytes(c, waiting.bytes));
-          if (typeof found === "string") throw new Refusal(found);
-          await storage.put(waiting.storageKey, found.parts, found.mediaType);
-          const size = found.parts.reduce((sum, part) => sum + part.length, 0);
-          return enter(person, homeId, true, async (at) => {
-            await at.db.execute(sql`select app.file_is_ready(${fileId}, ${found.mediaType}, ${size})`);
-            const row = await fileRow(at, fileId);
-            if (row.status !== "ready") throw new Refusal("not_found");
-            return toFile(row);
-          });
-        },
-        uploads,
-      );
+      const look = () =>
+        enter(person, homeId, true, async (at) => {
+          const row = await fileRow(at, fileId);
+          if (row.uploadedBy !== person.id) throw new Refusal("not_found");
+          return row;
+        });
+      const work = async () => {
+        const row = await look();
+        // A lost answer is asked for again.
+        if (row.status === "ready") return toFile(row);
+        if (Date.now() - row.createdAt.getTime() > uploadHours * 60 * 60 * 1000) throw new Refusal("gone");
+        const found = clean(await readBytes(c, row.bytes));
+        // The bytes can take a minute, and the person may have left since then.
+        await look();
+        if (typeof found === "string") {
+          await enter(person, homeId, true, ({ db }) =>
+            db.update(files).set({ deletedAt: new Date() }).where(eq(files.id, fileId)),
+          );
+          throw new Refusal(found);
+        }
+        await storage.put(row.storageKey, found.parts, found.mediaType);
+        const size = found.parts.reduce((sum, part) => sum + part.length, 0);
+        return enter(person, homeId, true, async (at) => {
+          await at.db.execute(sql`select app.file_is_ready(${fileId}, ${found.mediaType}, ${size})`);
+          const saved = await fileRow(at, fileId);
+          if (saved.status !== "ready") throw new Refusal("not_found");
+          return toFile(saved);
+        });
+      };
+      // One at a time for each file, or a slow second upload could replace what we have looked at.
+      return inTurn(`file ${fileId}`, () => inTurn("every upload", work, uploads), alone);
     },
   );
 
@@ -135,12 +155,17 @@ export function filesCommands(
       params: inFile,
       answer: bytesOut,
       refuses: ["not_found"],
-      line: "files",
+      line: "opens",
     },
-    async (person, { params: { homeId, fileId } }) => {
+    async (person, { params: { homeId, fileId }, c }) => {
       const row = await enter(person, homeId, false, (at) => fileRow(at, fileId));
       if (row.status !== "ready") throw new Refusal("not_found");
-      return new Response(await storage.get(row.storageKey), {
+      // Somebody can ask about the file without the file.
+      const body =
+        c.req.method === "HEAD"
+          ? null
+          : await passOn(c, await placeToOpen(person.id), () => storage.get(row.storageKey));
+      return new Response(body, {
         headers: {
           "Content-Type": row.mediaType,
           "Content-Length": String(row.bytes),
@@ -150,6 +175,21 @@ export function filesCommands(
       });
     },
   );
+}
+
+/** A place that lasts until the last byte went out, not only until the answer begins. */
+async function placeToOpen(personId: string): Promise<() => void> {
+  const leaveOwn = await takeTurn(`files open by ${personId}`, opensOfOne);
+  try {
+    const leave = await takeTurn("every open file", opens);
+    return () => {
+      leave();
+      leaveOwn();
+    };
+  } catch (error) {
+    leaveOwn();
+    throw error;
+  }
 }
 
 async function entryThere({ db, home }: AtHome, entryId: string): Promise<void> {

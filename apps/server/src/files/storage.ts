@@ -36,8 +36,7 @@ function inBucket(settings: BucketSettings): FileStorage {
       await answer.body?.cancel();
     },
     async get(key) {
-      // Five minutes, because a slow phone reads it while it comes.
-      const { body } = await ask("GET", at(key), { patience: 5 * 60_000 });
+      const { body } = await ask("GET", at(key), { patience: 2 * 60_000 });
       if (!body) throw new StorageError("empty");
       return body;
     },

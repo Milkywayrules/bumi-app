@@ -99,6 +99,9 @@ export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): S
   }
   const result = parts[part].safeParse(filled);
   const wrong = new Set(result.error?.issues.map((issue) => String(issue.path[0])));
+  // Half a storage is a mistake everywhere.
+  if (Object.keys(files).some((name) => filled[name]))
+    for (const name of Object.keys(files)) if (!filled[name]) wrong.add(name);
   if (result.data && result.data.APP_ENV !== "local") {
     if (!result.data.PUBLIC_URL.startsWith("https:")) wrong.add("PUBLIC_URL");
     if (!result.data.HEALTHCHECKS_URL.startsWith("https:")) wrong.add("HEALTHCHECKS_URL");

@@ -1,13 +1,15 @@
 import { crc32 } from "node:zlib";
 import { limits } from "@app/contract";
+import type { Context } from "hono";
 import { afterEach, expect, test, vi } from "vitest";
 import { disposition } from "../src/commands/files.ts";
 import { openPool } from "../src/db/pool.ts";
 import { clean } from "../src/files/clean.ts";
 import { openFiles } from "../src/files/storage.ts";
 import { forgetUploads } from "../src/files/uploads.ts";
+import { passOn } from "../src/http/bytes.ts";
 import { type Browser, newApp, publicUrl } from "./client.ts";
-import * as photos from "./photos.ts";
+import { film, noted as photos, plain } from "./photos.ts";
 import { query } from "./postgres.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -65,7 +67,14 @@ async function join(home: string, who: Browser) {
 }
 
 /** Bytes are not JSON, so this goes past the helper of the browser. */
-async function raw(who: Browser, method: string, path: string, file?: Buffer, headers = {}) {
+async function raw(
+  who: Browser,
+  method: string,
+  path: string,
+  file?: Buffer,
+  headers = {},
+  body?: ReadableStream,
+) {
   return app.request(path, {
     method,
     headers: {
@@ -75,7 +84,8 @@ async function raw(who: Browser, method: string, path: string, file?: Buffer, he
       ...headers,
     },
     ...(file && { body: new Uint8Array(file) }),
-  });
+    ...(body && { body, duplex: "half" }),
+  } as RequestInit);
 }
 const upload = async (who: Browser, path: string, file: Buffer, headers = {}) => {
   const answer = await raw(who, "POST", path, file, headers);
@@ -154,6 +164,80 @@ test("a lost answer can be asked for again, and the checked file cannot be swapp
   expect(await newest().arrayBuffer()).toEqual(before);
 });
 
+/** Sends the first bytes now and the rest when the test says so. */
+function slowly(who: Browser, path: string, file: Buffer) {
+  const rest = Promise.withResolvers<void>();
+  const begun = Promise.withResolvers<void>();
+  let step = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      async pull(to) {
+        if (step++ === 0) return to.enqueue(new Uint8Array(file.subarray(0, 4)));
+        begun.resolve();
+        await rest.promise;
+        to.enqueue(new Uint8Array(file.subarray(4)));
+        to.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const answer = raw(who, "POST", path, undefined, { "Content-Length": String(file.length) }, body);
+  return { answer, begun: begun.promise, finish: rest.resolve };
+}
+
+test("a slow second upload cannot replace a file that we have looked at", async () => {
+  const { sari, home, announce } = await newHome();
+  const { id } = (await announce(photos.jpeg)).body;
+  const path = `${home}/files/${id}/content`;
+  const slow = slowly(sari, path, pdf);
+  await slow.begun;
+  const quick = upload(sari, path, photos.jpeg);
+  slow.finish();
+  expect((await slow.answer).status).toBe(200);
+  // The second one waited, and gets what the first one brought.
+  expect((await quick).body.mediaType).toBe("application/pdf");
+  expect(Buffer.from(await newest().arrayBuffer())).toEqual(pdf);
+});
+
+test("a home that closes while a file comes in keeps the file out", async () => {
+  const { sari, home, announce } = await newHome();
+  const { id } = (await announce(pdf)).body;
+  const slow = slowly(sari, `${home}/files/${id}/content`, pdf);
+  await slow.begun;
+  const before = files.kept.size;
+  await query(
+    adminUrl,
+    `update app.household set deleted_at = now(), erase_after = now() + interval '30 days' where id = '${home.split("/")[4]}'`,
+  );
+  slow.finish();
+  expect((await slow.answer).status).toBe(409);
+  expect(files.kept.size).toBe(before);
+});
+
+test("a photo opens while two uploads are slow, and only four are open at once for one person", async () => {
+  const { sari, home, announce, add } = await newHome();
+  const { path } = await add(photos.jpeg);
+  const slow = await Promise.all(
+    [1, 2].map(async () => {
+      const { id } = (await announce(pdf)).body;
+      return slowly(sari, `${home}/files/${id}/content`, pdf);
+    }),
+  );
+  await Promise.all(slow.map(({ begun }) => begun));
+  const open = await Promise.all([1, 2, 3, 4].map(() => raw(sari, "GET", path)));
+  let fifthCame = false;
+  const fifth = raw(sari, "GET", path).then((answer) => ((fifthCame = true), answer));
+  // Asking about a file needs no place.
+  expect((await raw(sari, "HEAD", path)).headers.get("content-length")).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(fifthCame).toBe(false);
+  await open[0]!.body!.cancel();
+  await (await fifth).arrayBuffer();
+  await Promise.all(open.slice(1).map((answer) => answer.arrayBuffer()));
+  for (const { finish } of slow) finish();
+  await Promise.all(slow.map(({ answer }) => answer));
+});
+
 test("only a photo or a PDF comes in, whatever it calls itself", async () => {
   const { sari, home, add, announce } = await newHome();
   const page = Buffer.from("<html><script>alert(1)</script></html>");
@@ -193,13 +277,18 @@ test("a thing has proofs of its own, and one thing holds only so many", async ()
   const { sent } = await add(pdf, { of, name: "Garansi" });
   const list = await sari.send("GET", `${home}/files?thingId=${thing.id}`);
   expect(list.body.items).toEqual([sent.body]);
+  // A file that was refused takes no place.
+  expect((await add(Buffer.from("text"), { of })).sent.body.code).toBe("wrong_type");
   for (let i = 1; i < limits.proofs; i++) expect((await announce(pdf, { of })).status).toBe(200);
   expect((await announce(pdf, { of })).body).toMatchObject({ code: "full", params: { most: limits.proofs } });
   expect((await announce(pdf)).status).toBe(200);
+  // Twenty are on their way now.
+  expect((await announce(pdf)).body.code).toBe("too_many");
   await query(
     adminUrl,
-    `insert into app.file (household_id, name, media_type, bytes, uploaded_by, deleted_at)
-     select household_id, 'x', media_type, ${limits.file.bytes}, uploaded_by, now() from app.file, generate_series(1, 110)
+    `update app.file set status = 'ready' where deleted_at is null;
+     insert into app.file (household_id, name, media_type, bytes, uploaded_by, status, deleted_at)
+     select household_id, 'x', media_type, ${limits.file.bytes}, uploaded_by, 'ready', now() from app.file, generate_series(1, 110)
      where id = '${sent.body.id}'`,
   );
   // What is in the bin takes room too.
@@ -263,8 +352,8 @@ test("a picture that unpacks to more than a phone can hold is refused", () => {
     other.writeUInt16BE(wide, size + 2);
     return other;
   };
-  expect(wholeOf(resized(5000, 10_000))).toBeInstanceOf(Buffer);
-  expect(wholeOf(resized(5001, 10_000))).toBe("too_large");
+  expect(wholeOf(resized(6144, 8192))).toBeInstanceOf(Buffer);
+  expect(wholeOf(resized(5101, 10_000))).toBe("too_large");
   expect(wholeOf(resized(0, 100))).toBe("wrong_type");
 
   const png = Buffer.from(wholeOf(photos.png) as Buffer);
@@ -274,11 +363,98 @@ test("a picture that unpacks to more than a phone can hold is refused", () => {
   expect(wholeOf(png)).toBe("too_large");
 });
 
-test("millions of empty pieces are refused", () => {
-  const empty = Buffer.from([0xff, 0xdb, 0, 2]);
-  expect(wholeOf(Buffer.concat([Buffer.from([0xff, 0xd8]), ...Array(50_000).fill(empty)]))).toBe(
-    "wrong_type",
+test.each(Object.entries(plain))("%s stays as it is", (_, file) => {
+  expect(wholeOf(file)).toEqual(file);
+});
+
+test("a film is refused, and so is a PNG with a piece that nobody knows but that it needs", () => {
+  expect(wholeOf(film)).toBe("wrong_type");
+  const unknown = Buffer.from("\0\0\0\0ABCD\0\0\0\0", "latin1");
+  unknown.writeUInt32BE(crc32(unknown.subarray(4, 8)), 8);
+  const start = photos.png.subarray(0, 33);
+  expect(wholeOf(Buffer.concat([start, unknown, photos.png.subarray(33)]))).toBe("wrong_type");
+});
+
+const note = (hex: string) => {
+  const body = Buffer.concat([
+    Buffer.from("Exif\0\0", "latin1"),
+    Buffer.from(hex.replaceAll(" ", ""), "hex"),
+  ]);
+  const jpeg = wholeOf(plain["a JPEG for printing"]) as Buffer;
+  // With two bytes that only fill the space before the next piece.
+  const head = Buffer.from([0xff, 0xff, 0xff, 0xe1, 0, body.length + 2]);
+  return wholeOf(Buffer.concat([jpeg.subarray(0, 2), head, body, jpeg.subarray(2)])) as Buffer;
+};
+const turned = (turn: number) =>
+  Buffer.from(`4d4d002a0000000800010112000300000001000${turn}`.slice(0, 38) + `0${turn}`, "hex");
+
+test("the note about which way up a photo is can be written in several ways", () => {
+  expect(note("49492a00 08000000 0100 1201 0300 01000000 08000000 00000000").includes(turned(8))).toBe(true);
+  expect(note("4d4d002a 00000008 0001 0112 0004 00000001 00000003 00000000").includes(turned(3))).toBe(true);
+  for (const broken of [
+    "",
+    "4d4d",
+    "4d4d002a ffffffff 0001",
+    "49492a00 08000000 ffff 1201 0300 01000000 09000000",
+  ])
+    expect(note(broken)).toEqual(plain["a JPEG for printing"]);
+});
+
+const many = (start: Buffer, one: Buffer) => {
+  const file = Buffer.alloc(limits.file.bytes, one);
+  start.copy(file);
+  if (start.length === 12) file.writeUInt32LE(file.length - 8, 4);
+  return file;
+};
+
+test("millions of empty pieces are refused at once, also when none of them would be kept", () => {
+  const empty = Buffer.from("\0\0\0\0eXIf\0\0\0\0", "latin1");
+  empty.writeUInt32BE(crc32(empty.subarray(4, 8)), 8);
+  const hostile = [
+    many(Buffer.from([0xff, 0xd8]), Buffer.from([0xff, 0xdb, 0, 2])),
+    Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(9_999_990, "\xff\xe1\0\x08Exif\0\0", "latin1")]),
+    Buffer.concat([photos.png.subarray(0, 33), Buffer.alloc(9_999_996, empty)]),
+    many(Buffer.from("RIFF\0\0\0\0WEBP", "latin1"), Buffer.from("EXIF\0\0\0\0", "latin1")),
+  ];
+  const started = performance.now();
+  for (const file of hostile) expect(wholeOf(file)).toBe("wrong_type");
+  expect(performance.now() - started).toBeLessThan(1_000);
+});
+
+test("a reader who stops reading, and a storage that breaks off, give their place back", async () => {
+  const c = { env: {} } as Context;
+  const left: string[] = [];
+  let cancelled = false;
+  const endless = new ReadableStream<Uint8Array>({
+    pull: (to) => to.enqueue(new Uint8Array(10)),
+    cancel: () => void (cancelled = true),
+  });
+  await passOn(
+    c,
+    () => left.push("late"),
+    async () => endless,
+    20,
   );
+  await expect.poll(() => [left, cancelled]).toEqual([["late"], true]);
+
+  const broken = new ReadableStream<Uint8Array>({
+    pull: () => Promise.reject(new Error("connect ECONNREFUSED 10.0.0.1:443")),
+  });
+  const sent = await passOn(
+    c,
+    () => left.push("broken"),
+    async () => broken,
+  );
+  expect(await new Response(sent).text()).toBe("");
+  await expect(
+    passOn(
+      c,
+      () => left.push("away"),
+      () => Promise.reject(new Error("away")),
+    ),
+  ).rejects.toThrow("away");
+  expect(left).toEqual(["late", "broken", "away"]);
+  expect(JSON.stringify(vi.mocked(process.stdout.write).mock.calls)).not.toContain("10.0.0.1");
 });
 
 const coded = (name: string, type: Parameters<typeof disposition>[1] = "image/png") =>

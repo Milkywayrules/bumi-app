@@ -41,9 +41,12 @@ function mustBeSmall(width: number, height: number): void {
   if (width * height > limits.file.megapixels * 1_000_000) throw new TooLarge();
 }
 
-/** Millions of empty pieces would take far more memory than the file. */
-function mustBeFew(parts: Buffer[]): void {
-  if (parts.length > 20_000) throw new Broken();
+/**
+ * A real photo has a few hundred pieces. Millions of empty ones would keep the whole server busy, also when
+ * all of them are left out.
+ */
+function mustBeFew(pieces: number): void {
+  if (pieces > 20_000) throw new Broken();
 }
 
 /** The part between two places, both inside the file. */
@@ -58,8 +61,8 @@ function jpeg(file: Buffer): Buffer[] {
   let sized = false;
   let scanned = false;
   let turned = false;
-  while (true) {
-    mustBeFew(parts);
+  for (let seen = 0; ; seen++) {
+    mustBeFew(seen);
     if (file.readUInt8(at) !== 0xff) throw new Broken();
     while (file.readUInt8(at + 1) === 0xff) at++;
     const marker = file.readUInt8(at + 1);
@@ -129,12 +132,28 @@ function endOfScan(file: Buffer, from: number): number {
   throw new Broken();
 }
 
-const pngKept = new Set("IHDR PLTE IDAT IEND tRNS gAMA cHRM sRGB iCCP cICP sBIT bKGD pHYs".split(" "));
+// What makes the picture, and how long it is at most, so that nobody hides a text behind a color.
+const pngKept: Record<string, number> = {
+  IHDR: 13,
+  PLTE: 768,
+  IDAT: Infinity,
+  IEND: 0,
+  tRNS: 256,
+  gAMA: 4,
+  cHRM: 32,
+  sRGB: 1,
+  iCCP: Infinity,
+  cICP: 4,
+  sBIT: 4,
+  bKGD: 6,
+  pHYs: 9,
+};
 function png(file: Buffer): Buffer[] {
   const parts = [piece(file, 0, 8)];
   let filled = false;
-  for (let at = 8; ;) {
-    mustBeFew(parts);
+  let at = 8;
+  for (let seen = 0; ; seen++) {
+    mustBeFew(seen);
     const end = at + 12 + file.readUInt32BE(at);
     const whole = piece(file, at, end);
     const type = textAt(whole, 4, 8);
@@ -143,7 +162,7 @@ function png(file: Buffer): Buffer[] {
     if ((type === "IHDR") !== (at === 8)) throw new Broken();
     if (type === "IHDR") mustBeSmall(body.readUInt32BE(0), body.readUInt32BE(4));
     if (type === "IDAT") filled = true;
-    if (pngKept.has(type)) parts.push(whole);
+    if (body.length <= (pngKept[type] ?? -1)) parts.push(whole);
     else if (type === "eXIf") {
       const turn = turnOf(body);
       if (turn !== 1) parts.push(pngPiece("eXIf", noteOfTurn(turn)));
@@ -173,18 +192,21 @@ function webp(file: Buffer): Buffer[] {
   let settings: Buffer | undefined;
   let pictures = 0;
   let turn = 1;
-  for (let at = 12; at < last;) {
-    mustBeFew(parts);
+  let at = 12;
+  for (let seen = 0; at < last; seen++) {
+    mustBeFew(seen);
     const size = file.readUInt32LE(at + 4);
     const end = at + 8 + size + (size % 2);
-    const whole = Buffer.from(piece(file, at, end));
+    const whole = piece(file, at, end);
     const type = textAt(whole, 0, 4);
-    const body = whole.subarray(8);
+    let body = whole.subarray(8);
     // Nobody films a receipt, and each picture of a film can hold notes of its own.
     if (type === "ANIM" || type === "ANMF") throw new Broken();
     if (type === "VP8X") {
       if (at !== 12) throw new Broken();
-      settings = body;
+      // A copy, because it changes below. The others would only take memory.
+      settings = Buffer.from(whole);
+      body = settings.subarray(8);
       mustBeSmall(body.readUIntLE(4, 3) + 1, body.readUIntLE(7, 3) + 1);
     } else if (type === "VP8 ") {
       pictures++;
@@ -198,13 +220,13 @@ function webp(file: Buffer): Buffer[] {
     } else if (type === "EXIF") {
       turn = turnOf(textAt(body, 0, 6) === "Exif\0\0" ? body.subarray(6) : body);
     }
-    if (webpKept.has(type)) parts.push(whole);
+    if (webpKept.has(type)) parts.push(type === "VP8X" ? settings! : whole);
     at = end;
   }
   if (pictures !== 1) throw new Broken();
   if (settings) {
     // What the first byte promises has to be there: 8 is EXIF, 4 is XMP and 2 is a film.
-    settings[0] = (settings.readUInt8(0) & ~0b1110) | (turn === 1 ? 0 : 8);
+    settings[8] = (settings.readUInt8(8) & ~0b1110) | (turn === 1 ? 0 : 8);
     if (turn !== 1) {
       const note = noteOfTurn(turn);
       const head = Buffer.from("EXIF\0\0\0\0", "latin1");
@@ -222,19 +244,18 @@ function webp(file: Buffer): Buffer[] {
 
 /** Which way up a photo is, from 1 to 8. Phones do not turn the picture, they only note it. */
 function turnOf(note: Buffer): number {
-  try {
-    const little = textAt(note, 0, 2) === "II";
-    const short = (at: number) => (little ? note.readUInt16LE(at) : note.readUInt16BE(at));
-    const long = (at: number) => (little ? note.readUInt32LE(at) : note.readUInt32BE(at));
-    const list = long(4);
-    for (let i = 0; i < short(list); i++) {
-      const at = list + 2 + i * 12;
-      if (short(at) !== 0x0112) continue;
-      const turn = short(at + 8);
-      return turn >= 1 && turn <= 8 ? turn : 1;
-    }
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
+  // No error for a broken note, because a file can hold thousands and each error takes time.
+  if (note.length < 10) return 1;
+  const little = textAt(note, 0, 2) === "II";
+  const short = (at: number) => (little ? note.readUInt16LE(at) : note.readUInt16BE(at));
+  const long = (at: number) => (little ? note.readUInt32LE(at) : note.readUInt32BE(at));
+  const list = long(4);
+  if (list + 2 > note.length) return 1;
+  const end = Math.min(list + 2 + short(list) * 12, note.length - 11);
+  for (let at = list + 2; at < end; at += 12) {
+    if (short(at) !== 0x0112) continue;
+    const turn = short(at + 2) === 4 ? long(at + 8) : short(at + 8);
+    return turn >= 1 && turn <= 8 ? turn : 1;
   }
   return 1;
 }

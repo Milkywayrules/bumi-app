@@ -32,7 +32,7 @@ export const addFile = z.strictObject({
   bytes,
 });
 
-/** Where to send the bytes, for the next 12 hours. */
+/** Where to send the bytes, for the next hour. */
 export const announcedFile = z.object({ id });
 
 /** The proofs of a thing itself, such as a warranty card. Those of a payment come with the payment. */
