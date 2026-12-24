@@ -32,3 +32,23 @@ test("after the message is closed with the keyboard, the focus returns to the bu
   await close.press("Enter");
   await expect(button).toBeFocused();
 });
+
+test("closing a message leaves the page where the person scrolled to", async ({ page }) => {
+  await page.goto("/iframe.html?id=message--on-a-long-page&viewMode=story");
+  await page.getByRole("button", { name: "Sudah dibayar" }).click();
+  await page.evaluate(() => scrollTo(0, 900));
+  await page.getByRole("button", { name: "Tutup" }).last().click();
+  await expect(page.getByRole("button", { name: "Tutup" })).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(900);
+});
+
+test("the same line twice is a new line each time", async ({ page }) => {
+  const save = page.getByRole("button", { name: "Simpan pengingat" });
+  const line = page.locator("[data-message]");
+  await save.click();
+  await expect(line).toHaveCount(1);
+  await line.evaluate((one) => one.setAttribute("data-old", ""));
+  await save.click();
+  await expect(line).toHaveCount(1);
+  await expect(page.locator("[data-old]")).toHaveCount(0);
+});

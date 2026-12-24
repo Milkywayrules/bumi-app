@@ -65,7 +65,9 @@ export function Tour({ steps, labels, onEnd }: Props) {
   const ended = useRef(onEnd);
   const isEmpty = left.length === 0;
   useEffect(() => {
-    if (isEmpty) ended.current({ finished: false, step: 0 });
+    if (!isEmpty) return;
+    ended.current({ finished: false, step: 0 });
+    requestAnimationFrame(() => focusHeading());
   }, [isEmpty]);
   if (!step || !spot) return null;
 
@@ -73,7 +75,7 @@ export function Tour({ steps, labels, onEnd }: Props) {
   const end = (finished: boolean) => {
     onEnd({ finished, step: at });
     // After the tour is gone, because until then it holds the focus.
-    requestAnimationFrame(focusHeading);
+    requestAnimationFrame(() => focusHeading());
   };
   const goOn = () => (isLast ? end(true) : setAt(at + 1));
   const onKeyDown = (event: KeyboardEvent) => {

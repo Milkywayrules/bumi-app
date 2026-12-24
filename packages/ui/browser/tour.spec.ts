@@ -52,6 +52,7 @@ for (const [width, height] of [
 ] as const) {
   test(`every step fits a window of ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" }); // while it slides, it may fit by accident
     const step = page.getByRole("dialog");
     for (let number = 1; number <= 4; number++) {
       await expect(step).toContainText(`${number} dari 4`);

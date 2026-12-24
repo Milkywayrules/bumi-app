@@ -41,6 +41,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const WithUndo: Story = {};
+export const OnALongPage: Story = {
+  render: (args) => (
+    <Messages labels={{ region: "Pesan", close: "Tutup" }}>
+      <div className="h-[300vh]">
+        <Page {...args} />
+      </div>
+    </Messages>
+  ),
+};
 export const LongText: Story = {
   args: { text: "Tagihan air rumah orang tua di Yogyakarta untuk bulan Desember ditandai lunas" },
 };

@@ -74,14 +74,17 @@ export function useMessage() {
       description: text,
       timeout: undo ? 0 : 6000,
       onClose: () => {
+        isUsed = true; // it can still be pressed while it fades
         if (!document.activeElement?.closest("[data-message]")) return;
-        if (before instanceof HTMLElement && before !== document.body && before.isConnected) before.focus();
-        else focusHeading();
+        // The person may have scrolled on since then, and the page should stay where it is.
+        const stay = { preventScroll: true };
+        if (before instanceof HTMLElement && before !== document.body) before.focus(stay);
+        if (document.activeElement !== before) focusHeading(stay);
       },
       actionProps: undo && {
         children: undo.label,
         onClick: () => {
-          if (isUsed) return; // a second tap while it fades
+          if (isUsed) return;
           isUsed = true;
           close(id);
           undo.onClick();
