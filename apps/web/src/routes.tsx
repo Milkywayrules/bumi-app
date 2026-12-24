@@ -152,12 +152,13 @@ const things = createRoute({
   path: "/things",
   loader: async ({ context: { session: known } }) => {
     if (known.places.length === 0) return null;
-    const today = todayIn(known.places[0]);
     const [all, overview, dates, members] = await whileAtHome(known, () =>
       Promise.all([
-        fromAll(known, api.things),
+        fromAll(known, (id) => api.things(id)),
         overviewOfAll(known),
-        fromAll(known, (id) => api.dates(id, { from: today, to: addDays(today, farAway), status: "open" })),
+        fromAll(known, (id, today) =>
+          api.dates(id, { from: today, to: addDays(today, farAway), status: "open" }),
+        ),
         known.home && api.members(known.home.id),
       ]),
     );

@@ -7,10 +7,11 @@ import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "rea
 const load = () => import("./pay-dialog.tsx");
 const PayDialog = lazy(async () => ({ default: (await load()).PayDialog }));
 
-type Around = { today: Day; householdOf: (homeId: string) => Household };
+/** `days` has the day at each place, because a person can have homes in two time zones. */
+type Around = { days: Record<string, Day>; householdOf: (homeId: string) => Household };
 
 /** Opens the question for one date. The answer has the button and the place where the question appears. */
-export function usePay({ today, householdOf }: Around) {
+export function usePay({ days, householdOf }: Around) {
   const [asked, setAsked] = useState<{ date: HomeDate; today: Day; clientId: string } | null>(null);
   // It stays while the dialog closes, so that its words do not vanish first.
   const [open, setOpen] = useState(false);
@@ -23,7 +24,7 @@ export function usePay({ today, householdOf }: Around) {
     const payment = `${paidSoFar(date)} ${date.version}`;
     const clientId = ids.current.get(payment) ?? crypto.randomUUID();
     ids.current.set(payment, clientId);
-    setAsked({ date, today, clientId });
+    setAsked({ date, today: days[date.homeId]!, clientId });
     setOpen(true);
   };
   const dialog: ReactNode = asked && (

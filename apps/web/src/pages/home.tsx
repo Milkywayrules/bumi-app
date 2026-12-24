@@ -75,9 +75,9 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const t = useTranslations("overview");
   const menu = useTranslations("menu");
   const words = useWords();
-  const { today, late, needsDate, soon, next } = overview;
+  const { today, days, late, needsDate, soon, next } = overview;
   const householdOf = useHouseholds(members);
-  const pay = usePay({ today, householdOf });
+  const pay = usePay({ days, householdOf });
   const { isPrivate, onlyMe } = usePrivate();
   const linkTo = useToThing();
 

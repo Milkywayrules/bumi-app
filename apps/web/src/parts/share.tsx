@@ -8,20 +8,21 @@ import { chooseHome, forgetSession } from "../session.ts";
 import { Trouble, useWork } from "../work.tsx";
 import { usePrivate } from "./private.ts";
 
-type Props = { homeId: string; thing: WholeThing };
+type Props = { homeId: string; thing: WholeThing; partPaid: boolean };
 type Asked = Props & { onClose: () => void };
-const ways = ["everything", "fresh_start"] as const;
+const ways = ["fresh_start", "everything"] as const;
 
 /** From "Hanya saya" to a shared home, or a copy the other way. */
-export function Share({ homeId, thing }: Props) {
+export function Share({ homeId, thing, partPaid }: Props) {
   const t = useTranslations("private");
   const { homes } = useRouteContext({ from: "/inside" }).session;
   const { isPrivate } = usePrivate();
   const [open, setOpen] = useState(false);
   const theirs = homes.filter(({ erasedOn }) => erasedOn === null);
   const isMine = isPrivate(homeId);
-  if (isMine && theirs.length === 0) return null;
-  const asked = { homeId, thing, onClose: () => setOpen(false) };
+  // An archived one was shared or sold, and a second copy would ask for the same bill.
+  if (thing.archivedAt !== null || (isMine && theirs.length === 0)) return null;
+  const asked = { homeId, thing, partPaid, onClose: () => setOpen(false) };
   return (
     <>
       <Button look="quiet" onClick={() => setOpen(true)}>
@@ -49,6 +50,7 @@ function useArrive() {
 function ShareDialog({
   homeId,
   thing: { id, name: thing, version },
+  partPaid,
   homes,
   onClose,
 }: Asked & { homes: Home[] }) {
@@ -56,11 +58,12 @@ function ShareDialog({
   const app = useTranslations("app");
   const arrive = useArrive();
   const chosen = useRouteContext({ from: "/inside" }).session.home;
-  const [to, setTo] = useState(homes.find((one) => one.id === chosen?.id)?.id ?? homes[0]!.id);
-  const [keep, setKeep] = useState<(typeof ways)[number]>("everything");
+  const [wanted, setTo] = useState(homes.find((one) => one.id === chosen?.id)?.id ?? homes[0]!.id);
+  const [keep, setKeep] = useState<(typeof ways)[number]>("fresh_start");
   const [clientId] = useState(() => crypto.randomUUID());
   const { busy, problem, run } = useWork({ onOld: onClose });
-  const home = homes.find((one) => one.id === to)!.name;
+  // Somebody can lose a home while they choose.
+  const { id: to, name: home } = homes.find(({ id: one }) => one === wanted) ?? homes[0]!;
   const isBinFull = keep === "everything" && problem?.code === "bin_not_empty";
 
   const share = () =>
@@ -105,6 +108,7 @@ function ShareDialog({
           onChange={setKeep}
         />
         <p className="text-ink-quiet">{t(`texts.${keep}`)}</p>
+        {partPaid && keep === "fresh_start" && <p>{t("partPaid", { home })}</p>}
       </div>
       {isBinFull ? (
         <p role="alert">{t("bin", { thing })}</p>

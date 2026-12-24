@@ -75,6 +75,7 @@ test("everything goes to the home, after the bin is empty", async ({ page, mista
   await button(page, "Bagikan ke rumah").click();
   const dialog = page.getByRole("dialog", { name: "Bagikan Cicilan?" });
   await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: "Semuanya" }).click();
   await looksRight(page);
   await dialog.getByRole("button", { name: "Bagikan ke Rumah Sari & Bagas" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Di tempat sampah masih ada bagian dari Cicilan.");
@@ -95,16 +96,24 @@ test("a fresh start leaves the past with its person", async ({ page }) => {
   await page.goto(`/things/${bill.id}?private=true`);
   await button(page, "Bagikan ke rumah").click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("radio", { name: "Mulai baru" }).click();
+  // What cannot be taken back shares the least, unless somebody asks for more.
+  await expect(dialog.getByRole("radio", { name: "Mulai baru" })).toBeChecked();
   await looksRight(page);
   await dialog.getByRole("button", { name: "Bagikan ke Rumah Sari & Bagas" }).click();
   await message(page, "Cicilan sekarang ada di");
   await expect(page).not.toHaveURL(new RegExp(bill.id));
   await expect(page.getByText("Belum ada. Pembayaran pertama muncul di sini.")).toBeVisible();
   expect(JSON.stringify(await ask("GET", `/homes/${home.id}/things`))).toContain("Cicilan");
-  // The old one is put away, so the bill stands in the list once.
+  // The old one is put away, and its person can still open it.
   await page.goto("/things");
-  await expect(page.getByRole("link", { name: "Cicilan" })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Cicilan" })).toHaveCount(2);
+  await looksRight(page);
+  const archive = page.locator("section").filter({ hasText: "Arsip" });
+  await expect(archive.getByText(onlyMe)).toBeVisible();
+  await archive.getByRole("link", { name: "Cicilan" }).click();
+  await expect(page).toHaveURL(`/things/${bill.id}?private=true`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cicilan");
+  await expect(button(page, "Bagikan ke rumah")).toHaveCount(0);
 });
 
 test("a copy of a shared bill is for one person", async ({ page }) => {
@@ -152,4 +161,34 @@ test("whoever has no shared home still sees what is theirs", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tabungan");
   await expect(button(page, "Bagikan ke rumah")).toHaveCount(0);
   await looksRight(page);
+});
+
+test("a home that is gone while somebody chooses it does not break the page", async ({ page, mistakes }) => {
+  const { ask, home, bill } = await start(page);
+  await ask("POST", "/homes", { name: "Kos Depok", timeZone: "Asia/Jakarta" });
+  await page.goto(`/things/${bill.id}?private=true`);
+  await button(page, "Bagikan ke rumah").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "Kos Depok" }).click();
+  // The server no longer knows that home, and neither does the list that the page asks for next.
+  await page.route("**/share", (route) =>
+    route.fulfill({ status: 404, contentType: "application/problem+json", body: '{"code":"not_found"}' }),
+  );
+  await page.route("**/api/v1/homes", async (route) => {
+    const answer = await route.fetch();
+    const all = await answer.json();
+    await route.fulfill({
+      response: answer,
+      json: {
+        ...all,
+        items: all.items.filter(
+          (one: { id: string; personal: boolean }) => one.personal || one.id === home.id,
+        ),
+      },
+    });
+  });
+  await dialog.getByRole("button", { name: "Bagikan ke Kos Depok" }).click();
+  await message(page, "Ini tidak ada");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cicilan");
+  mistakes.splice(0);
 });

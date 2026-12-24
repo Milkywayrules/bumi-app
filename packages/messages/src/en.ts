@@ -227,6 +227,8 @@ export const en = {
     unknownNames: "No amount yet, so not counted: {names}.",
     none: "Nothing here yet.",
     noDate: "no next date",
+    archive: "Archive",
+    archived: "no more reminders",
   },
   calendar: {
     title: "Calendar",
@@ -412,12 +414,13 @@ export const en = {
       text: "Everyone in {home} will be able to see and change it. This can’t be undone.",
       where: "Which home?",
       what: "What goes along?",
-      ways: { everything: "Everything", fresh_start: "A fresh start" },
+      ways: { fresh_start: "A fresh start", everything: "Everything" },
       texts: {
         everything: "Payments, proofs, notes and history move too, and everyone there can see them.",
         fresh_start:
-          "Only the name, the schedule and the usual amount are shared. Your payments, proofs and notes stay with you. Reminders for your old one stop.",
+          "Only the name, the schedule and the usual amount are shared. Your payments, proofs and notes stay with you. Your old one moves to the archive, and its reminders stop.",
       },
+      partPaid: "You’ve already paid part of this bill. In {home} it starts again at the full amount.",
       bin: "Part of {thing} is still in your bin. To keep others from finding it, it has to be erased for good first.",
       full: "{home} is full. Delete something there first.",
       go: "Share with {home}",

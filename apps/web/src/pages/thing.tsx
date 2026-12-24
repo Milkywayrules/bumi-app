@@ -35,7 +35,7 @@ export function ThingPage() {
   const { homeId, today, whole, dates, history, members } = shown;
   const householdOf = useHouseholds(members);
   const household = householdOf(homeId);
-  const pay = usePay({ today, householdOf });
+  const pay = usePay({ days: { [homeId]: today }, householdOf });
   const onlyMe = usePrivate().labelOf(homeId);
   const [asking, setAsking] = useState<"edit" | "delete" | "shift" | null>(null);
   // News can arrive while somebody types. The form goes on from what it showed when it was opened.
@@ -117,7 +117,11 @@ export function ThingPage() {
       </section>
       <History key={whole.id} homeId={homeId} thingId={whole.id} first={history} household={household} />
       <div className="flex flex-wrap gap-2 md:col-span-2">
-        <Share homeId={homeId} thing={whole} />
+        <Share
+          homeId={homeId}
+          thing={whole}
+          partPaid={dates.some(({ paidIdr, paidUnknown }) => paidIdr > 0 || paidUnknown > 0)}
+        />
         <Button look="quiet" onClick={() => setAsking("delete")}>
           {t("deleteThing", { thing: whole.name })}
         </Button>

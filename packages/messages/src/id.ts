@@ -231,6 +231,8 @@ export const id = {
     unknownNames: "{names} belum ada jumlahnya, jadi belum ikut dihitung.",
     none: "Belum ada yang dicatat.",
     noDate: "tidak ada tanggal berikutnya",
+    archive: "Arsip",
+    archived: "tidak diingatkan lagi",
   },
   calendar: {
     title: "Kalender",
@@ -418,12 +420,13 @@ export const id = {
       text: "Semua orang di {home} jadi bisa melihat dan mengubahnya. Ini tidak bisa dibatalkan.",
       where: "Ke rumah mana?",
       what: "Apa yang ikut?",
-      ways: { everything: "Semuanya", fresh_start: "Mulai baru" },
+      ways: { fresh_start: "Mulai baru", everything: "Semuanya" },
       texts: {
         everything: "Pembayaran, bukti, catatan, dan riwayatnya ikut pindah dan bisa dilihat semua orang.",
         fresh_start:
-          "Yang ikut hanya nama, jadwal, dan perkiraan jumlahnya. Pembayaran, bukti, dan catatanmu tetap hanya kamu yang lihat. Pengingat untuk catatan lamamu berhenti.",
+          "Yang ikut hanya nama, jadwal, dan perkiraan jumlahnya. Pembayaran, bukti, dan catatanmu tetap hanya kamu yang lihat. Catatan lamamu pindah ke Arsip dan tidak diingatkan lagi.",
       },
+      partPaid: "Tagihan ini sudah kamu bayar sebagian. Di {home}, jumlahnya dihitung dari awal lagi.",
       bin: "Di tempat sampah masih ada bagian dari {thing}. Supaya tidak dilihat orang lain, itu perlu dihapus selamanya dulu.",
       full: "{home} sudah penuh. Hapus dulu yang tidak dipakai di sana.",
       go: "Bagikan ke {home}",

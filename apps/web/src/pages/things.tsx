@@ -3,7 +3,7 @@ import { BillRow, Button, ButtonLink, itemOf, MoneyPanel } from "@app/ui";
 import { Link, useLoaderData } from "@tanstack/react-router";
 import { useFormatter, useTranslations } from "use-intl";
 import type { Placed } from "../api.ts";
-import { Page } from "../page.tsx";
+import { Heading, Page } from "../page.tsx";
 import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { usePrivate } from "../parts/private.ts";
@@ -16,6 +16,7 @@ export function Things() {
   const add = useTranslations("overview")("addMore");
   const data = useLoaderData({ from: "/inside/things" });
   const things = data?.all.filter(({ archivedAt }) => archivedAt === null) ?? [];
+  const archived = data?.all.filter(({ archivedAt }) => archivedAt !== null) ?? [];
   return (
     <Page title={t("title")}>
       {data && things.length > 0 ? (
@@ -28,7 +29,34 @@ export function Things() {
           {add}
         </ButtonLink>
       </div>
+      {archived.length > 0 && <Archive things={archived} />}
     </Page>
+  );
+}
+
+/** What nobody is reminded of any more. The payments, proofs and notes are still there to look at. */
+function Archive({ things }: { things: Placed<Thing>[] }) {
+  const t = useTranslations("things");
+  const { labelOf } = usePrivate();
+  const linkTo = useToThing();
+  return (
+    <section className="mt-8 grid gap-3">
+      <Heading>{t("archive")}</Heading>
+      <ul className="grid list-none gap-2">
+        {things
+          .toSorted((a, b) => a.name.localeCompare(b.name))
+          .map((thing) => (
+            <BillRow
+              key={thing.id}
+              item={itemOf(thing)}
+              name={thing.name}
+              detail={t("archived")}
+              onlyMe={labelOf(thing.homeId)}
+              link={linkTo(thing.homeId, thing.id)}
+            />
+          ))}
+      </ul>
+    </section>
   );
 }
 
@@ -37,8 +65,8 @@ type Data = { all: Placed<Thing>[]; overview: Together; dates: HomeDate[]; membe
 function List({ all, overview, dates, members }: Data) {
   const t = useTranslations("things");
   const words = useWords();
-  const { today, late, needsDate, soon } = overview;
-  const pay = usePay({ today, householdOf: useHouseholds(members) });
+  const { today, days, late, needsDate, soon } = overview;
+  const pay = usePay({ days, householdOf: useHouseholds(members) });
   const { labelOf } = usePrivate();
   const linkTo = useToThing();
 
