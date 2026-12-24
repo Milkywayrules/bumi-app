@@ -45,7 +45,7 @@ export const problem = z.strictObject({
   type: z.literal("about:blank"),
   status: z.int(),
   code: z.enum(errorCodes),
-  params: z.record(z.string(), z.json()).optional(),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
   fields: z.array(z.strictObject({ path: z.string(), code: z.enum(fieldCodes) })).optional(),
   requestId: z.string(),
 });
@@ -55,7 +55,9 @@ export type FieldProblem = NonNullable<Problem["fields"]>[number];
 
 /**
  * Reads something from outside. What the schema refuses comes back as codes,
- * and never repeats what the person typed.
+ * and never repeats what the person typed. The name of an unknown field was typed
+ * too, so `path` then names only the object around it. A request must not use
+ * `z.record`, because its keys would appear in `path`.
  */
 export function read<Schema extends z.ZodType>(
   schema: Schema,
@@ -64,15 +66,11 @@ export function read<Schema extends z.ZodType>(
   // Without `reportInput` a missing field and a wrong one look the same.
   const result = schema.safeParse(input, { reportInput: true });
   if (result.success) return { ok: true, value: result.data };
-  return { ok: false, fields: result.error.issues.flatMap(fieldProblems) };
-}
-
-function fieldProblems(issue: z.core.$ZodIssue): FieldProblem[] {
-  const path = (...more: string[]) => [...issue.path.map(String), ...more].join(".");
-  if (issue.code === "unrecognized_keys") {
-    return issue.keys.map((key) => ({ path: path(key), code: "unknown_field" }));
-  }
-  return [{ path: path(), code: fieldCode(issue) }];
+  const fields = result.error.issues.map((issue) => ({
+    path: issue.path.map(String).join("."),
+    code: fieldCode(issue),
+  }));
+  return { ok: false, fields };
 }
 
 function fieldCode(issue: z.core.$ZodIssue): FieldCode {
@@ -85,7 +83,9 @@ function fieldCode(issue: z.core.$ZodIssue): FieldCode {
     case "too_big":
       return issue.origin === "string" ? "too_long" : "too_big";
     case "invalid_value":
-      return "not_an_option";
+      return issue.input === undefined ? "required" : "not_an_option";
+    case "unrecognized_keys":
+      return "unknown_field";
     default:
       return "wrong_format";
   }

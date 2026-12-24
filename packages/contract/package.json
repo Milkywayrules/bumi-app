@@ -8,5 +8,9 @@
   },
   "dependencies": {
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@hono/zod-openapi": "catalog:",
+    "hono": "catalog:"
   }
 }

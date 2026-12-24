@@ -37,7 +37,8 @@ jobs:
           bash scripts/check-secrets.sh "origin/$BASE_REF"
       - name: Install Node, pnpm and packages
         run: |
-          eval "$(bash scripts/install-tools.sh)"
+          tools="$(bash scripts/install-tools.sh)"
+          eval "$tools"
           pnpm install --frozen-lockfile
       - name: Check the code
         run: bash scripts/check-code.sh

@@ -48,12 +48,12 @@ You may rewrite your own branch until it is merged, with `git push --force-with-
 ## Working on the code
 
 ```bash
-eval "$(bash scripts/install-tools.sh)"   # the exact Node and pnpm, only for this shell
+tools="$(bash scripts/install-tools.sh)" && eval "$tools"   # the exact Node and pnpm, only for this shell
 pnpm install
-pnpm check                                # the same as CI
+pnpm check                                               # the same as CI
 ```
 
-[The plan](docs/plan/README.md) says how the parts fit together. A new version of a package waits seven days before pnpm installs it. When an install fails for that reason, take the version before it.
+[The plan](docs/plan/README.md) says how the parts fit together. A new version of a package waits seven days before pnpm installs it. When an install fails for that reason, take the version before it. pnpm itself has no such guard, so check the age of a new one by hand.
 
 ## Hooks and checks
 

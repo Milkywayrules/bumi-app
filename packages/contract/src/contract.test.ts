@@ -1,3 +1,4 @@
+import { OpenAPIHono } from "@hono/zod-openapi";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import * as contract from "./index.ts";
@@ -5,25 +6,36 @@ import {
   errorCodes,
   limits,
   localDate,
+  locale,
   moment,
+  note,
   page,
   pageQuery,
   problem,
   read,
   rupiah,
   shortText,
+  version,
 } from "./index.ts";
 
 test.each(["2027-01-20", "2028-02-29"])("%s is a day", (day) => {
   expect(localDate.parse(day)).toBe(day);
 });
 
-test.each(["2027-02-29", "2027-02-30", "2027-13-01", "20-01-2027", "2027-1-2", "2027-01-20T00:00:00Z", ""])(
-  "%s is refused as a day",
-  (day) => {
-    expect(localDate.safeParse(day).success).toBe(false);
-  },
-);
+test.each([
+  "2027-02-29",
+  "2027-02-30",
+  "2027-13-01",
+  "20-01-2027",
+  "2027-1-2",
+  "0000-01-01",
+  "0227-01-20",
+  "20270-01-20",
+  "2027-01-20T00:00:00Z",
+  "",
+])("%s is refused as a day", (day) => {
+  expect(localDate.safeParse(day).success).toBe(false);
+});
 
 test("a moment is in UTC, and a day is not a moment", () => {
   expect(moment.safeParse("2027-01-20T00:00:00.000Z").success).toBe(true);
@@ -62,7 +74,7 @@ test("a wrong request becomes codes, without what the person typed", () => {
     name: "x".repeat(81),
     kind: "secret-kind",
     dueOn: "2027-02-30",
-    schedule: { everyN: 500, evry: 1 },
+    schedule: { everyN: 500, "Budi, pin 1234": 1 },
     Name: "a",
   };
   const result = read(thing, typed);
@@ -74,12 +86,27 @@ test("a wrong request becomes codes, without what the person typed", () => {
       { path: "amountIdr", code: "required" },
       { path: "dueOn", code: "wrong_format" },
       { path: "schedule.everyN", code: "too_big" },
-      { path: "schedule.evry", code: "unknown_field" },
-      { path: "Name", code: "unknown_field" },
+      { path: "schedule", code: "unknown_field" },
+      { path: "", code: "unknown_field" },
     ]),
   );
   expect(fields).toHaveLength(7);
-  expect(JSON.stringify(fields)).not.toContain("secret-kind");
+  expect(JSON.stringify(fields)).not.toMatch(/secret-kind|Budi/);
+});
+
+test("an empty choice is missing, not wrong", () => {
+  expect(read(z.strictObject({ locale }), {})).toEqual({
+    ok: false,
+    fields: [{ path: "locale", code: "required" }],
+  });
+});
+
+test("what the database cannot store is refused", () => {
+  expect(shortText.safeParse("a\0b").success).toBe(false);
+  expect(note.safeParse("a\0b").success).toBe(false);
+  expect(note.parse("a\nb")).toBe("a\nb");
+  expect(version.safeParse(3_000_000_000).success).toBe(false);
+  expect(moment.safeParse("0000-01-01T00:00:00Z").success).toBe(false);
 });
 
 test("an error has a known code and nothing extra", () => {
@@ -90,8 +117,21 @@ test("an error has a known code and nothing extra", () => {
   expect(new Set(errorCodes).size).toBe(errorCodes.length);
 });
 
-test("every schema can become an OpenAPI file", () => {
-  for (const [name, value] of Object.entries(contract)) {
-    if (value instanceof z.ZodType) expect(() => z.toJSONSchema(value, { io: "input" }), name).not.toThrow();
+test("the server's library can write an OpenAPI file from every schema", () => {
+  const schemas = Object.entries<unknown>(contract).flatMap(([name, value]) =>
+    value instanceof z.ZodType ? [{ name, schema: value }] : [],
+  );
+  expect(schemas.length).toBeGreaterThan(10);
+  const app = new OpenAPIHono();
+  for (const { name, schema } of schemas) {
+    const content = { "application/json": { schema: z.object({ value: schema }) } };
+    app.openAPIRegistry.registerPath({
+      method: "post",
+      path: `/${name}`,
+      request: { body: { content } },
+      responses: { 200: { description: name, content } },
+    });
   }
+  const file = app.getOpenAPI31Document({ openapi: "3.1.0", info: { title: "test", version: "1" } });
+  expect(Object.keys(file.paths ?? {})).toHaveLength(schemas.length);
 });

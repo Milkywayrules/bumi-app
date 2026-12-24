@@ -16,6 +16,12 @@ const allowed = {
 const nameFile = "packages/contract/src/brand.ts";
 const partOf = (path) => /^(apps|packages)\/[^/]+/.exec(path)?.[0];
 
+// As written, in capitals, or in lower case unless it is the end of a longer word.
+const holds = (text, name) =>
+  text.includes(name) ||
+  text.includes(name.toUpperCase()) ||
+  new RegExp(`(?<![a-z])${name.toLowerCase()}`).test(text);
+
 /** @param {{ path: string, text: string }[]} files  @param {string} name */
 export function problems(files, name) {
   const byPackage = new Map();
@@ -32,16 +38,26 @@ export function problems(files, name) {
       continue;
     }
     if (path !== nameFile) {
+      if (holds(path, name)) found.push(`${path} has the product name in its own name`);
       text.split("\n").forEach((line, index) => {
-        if (new RegExp(`(?<![a-z])${name}`, "i").test(line)) {
+        if (holds(line, name)) {
           found.push(`${path}:${index + 1} has the product name. Take it from ${nameFile}`);
         }
       });
     }
+    if (path.endsWith("/package.json")) {
+      const { dependencies, devDependencies } = JSON.parse(text);
+      for (const other of Object.keys({ ...dependencies, ...devDependencies })) {
+        const target = byPackage.get(other);
+        if (target && !allowed[part].includes(target)) {
+          found.push(`${path} depends on ${target}, which ${part} must not know`);
+        }
+      }
+    }
     if (!/\.(m|c)?[jt]sx?$|\.css$/.test(path)) continue;
-    // Also `import type`, `export … from`, `import("…")`, and @import in CSS.
+    // Also `import type`, `export … from`, `import("…")`, `import.meta.glob("…")`, and @import in CSS.
     for (const [, from] of text.matchAll(
-      /(?:\bfrom|\bimport|@import|@source|\bimport\()\s*\(?["']([^"']+)["']/g,
+      /(?:\bfrom|\bimport|\brequire|\bglob|@import|@source)\s*(?:\(|url\()?\s*["'`]([^"'`]+)["'`]/g,
     )) {
       const target = from.startsWith(".")
         ? partOf(normalize(join(dirname(path), from)).replaceAll("\\", "/"))

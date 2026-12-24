@@ -14,6 +14,13 @@ test("a part imports only what it may know", () => {
   assert.equal(look("apps/web/src/a.ts", 'import type { Db } from "@app/server/db";'), 1);
   assert.equal(look("apps/web/src/a.ts", 'import { db } from "../../server/src/db.ts";'), 1);
   assert.equal(look("apps/web/src/a.ts", 'const db = await import("../../server/src/db.ts");'), 1);
+  assert.equal(look("apps/web/src/a.ts", "const db = await import(`../../server/src/db.ts`);"), 1);
+  assert.equal(look("apps/web/src/a.ts", 'import.meta.glob("../../server/src/*.ts");'), 1);
+  assert.equal(look("apps/web/src/a.css", '@import url("../../server/src/a.css");'), 1);
+  assert.equal(
+    look("apps/web/package.json", '{"name":"@app/web","dependencies":{"@app/server":"workspace:*"}}'),
+    1,
+  );
   assert.equal(look("packages/contract/src/a.ts", 'export * from "@app/ui";'), 1);
   assert.equal(look("packages/ui/src/a.css", '@import "../../../apps/web/src/app.css";'), 1);
 });
@@ -21,6 +28,10 @@ test("a part imports only what it may know", () => {
 test("the product name stands in one file", () => {
   assert.equal(look("packages/contract/src/brand.ts", 'name: "Rumahku"'), 0);
   assert.equal(look("apps/web/index.html", "<title>Rumahku</title>"), 1);
+  assert.equal(look("apps/web/src/a.ts", "const a = useRumahku();"), 1);
+  assert.equal(look("apps/web/src/a.ts", "RUMAHKU_URL"), 1);
+  assert.equal(look("apps/web/src/Rumahku.tsx", ""), 1);
+  assert.equal(look("apps/web/src/a.ts", "perumahkuan"), 0);
   assert.equal(look("apps/server/src/a.ts", 'const cookie = "rumahku_session";'), 1);
 });
 

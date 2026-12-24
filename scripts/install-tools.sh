@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the exact Node and pnpm that the code needs, without touching the system.
-#   eval "$(bash scripts/install-tools.sh)"   puts them first in this shell
+#   tools="$(bash scripts/install-tools.sh)" && eval "$tools"   puts them first in this shell
 # CI and the threads use this same script. The versions stand in .node-version and package.json.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
