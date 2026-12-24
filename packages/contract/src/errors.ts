@@ -85,6 +85,13 @@ function fieldCode(issue: z.core.$ZodIssue): FieldCode {
       return issue.origin === "string" ? "too_long" : "too_big";
     case "invalid_value":
       return issue.input === undefined ? "required" : "not_an_option";
+    case "invalid_union": {
+      // The field that decides between the options, such as `kind`, is missing or unknown.
+      const field = issue.path.at(-1);
+      if (issue.discriminator === undefined || field !== issue.discriminator) return "wrong_format";
+      const typed = issue.input as Record<string, unknown> | null | undefined;
+      return typed?.[issue.discriminator] === undefined ? "required" : "not_an_option";
+    }
     case "unrecognized_keys":
       return "unknown_field";
     default:

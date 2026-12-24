@@ -46,6 +46,8 @@ select test.as_person(1);
 insert into app.person (id, name) values (app.person_id(), 'Sari');
 select test.refused('nobody creates a person for somebody else', $$insert into app.person (id, name) values (gen_random_uuid(), 'x')$$, '42501');
 select test.equal('a new person gets settings and email', (select count(*) from app.person_setting) + (select count(*) from app.channel), 2::bigint);
+select test.touched('she chooses her icons', $$update app.person_setting set icon_pack = 'sticker'$$, 1);
+select test.refused('from the packs that we have', $$update app.person_setting set icon_pack = 'flat'$$, '23514');
 insert into ids values ('home', app.create_household('Rumah Sari', 'Asia/Jakarta'));
 insert into app.invitation (household_id, token_hash, created_by, expires_at) select test.id('home'), t::bytea, app.person_id(), 'infinity' from unnest(array['token-1', 'token-2', 'token-3', 'token-4']) t;
 select test.equal('an invitation lasts 7 days, whatever was asked', (select max(expires_at) from app.invitation), now() + interval '7 days');
@@ -55,6 +57,18 @@ insert into app.person (id, name) values (app.person_id(), 'Wayan');
 insert into ids values ('other', app.create_household('Rumah Wayan', 'Asia/Makassar'));
 insert into app.thing (household_id, kind, name) values (test.id('other'), 'vehicle', 'Motor Wayan');
 insert into ids select 'motor wayan', id from app.thing;
+insert into app.schedule (household_id, thing_id, title, mode, anchor_date, every_n, every_unit)
+  values (test.id('other'), test.id('motor wayan'), 'Pajak tahunan', 'fixed', '2027-05-14', 1, 'year');
+select test.touched('reminders up to a year away', $$update app.schedule set remind_days = '{-366,366}'$$, 1);
+select test.refused('but not further', $$update app.schedule set remind_days = '{-367}'$$, '23514');
+select test.refused('and not later', $$update app.schedule set remind_days = '{0,367}'$$, '23514');
+select test.refused('nor an unknown day', $$update app.schedule set remind_days = '{0,null}'$$, '23514');
+select test.refused('a schedule keeps its mode', $$update app.schedule set mode = 'once'$$, '42501');
+select test.refused('and its thing', $$update app.schedule set thing_id = thing_id$$, '42501');
+select test.refused('a date keeps its schedule', $$update app.occurrence set schedule_id = schedule_id$$, '42501');
+select test.refused('a payment stays a payment', $$update app.entry set kind = 'note'$$, '42501');
+select test.refused('of the same thing', $$update app.entry set thing_id = thing_id$$, '42501');
+select test.refused('and of the same date', $$update app.entry set occurrence_id = null$$, '42501');
 
 select test.as_person(2);
 insert into app.person (id, name) values (app.person_id(), 'Bagas');

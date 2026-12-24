@@ -115,6 +115,7 @@ compose logs --no-color bumi-ops | grep -q "backup restored in a test" || fail "
 stored() { compose exec -T storage find /data/test-backups -type f -path "*$1*"; }
 [[ -n "$(stored hourly/)" && -n "$(stored weekly/)" ]] || fail "the storage has no hourly or no weekly copy"
 if compose exec -T storage grep -rqa "PGDMP\|migration" /data/test-backups; then fail "the backup can be read by anyone"; fi
+if compose logs --no-color bumi-ops | grep "does not open" | grep -q '"kind":"weekly"'; then fail "the weekly copy does not open"; fi
 ok "nobody can read the backup without the key"
 # The steps of deploy/README.md for a real restore
 sql "create database restored" >/dev/null

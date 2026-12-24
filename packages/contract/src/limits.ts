@@ -6,6 +6,13 @@ export const limits = {
   odometerKm: 9_999_999,
   amountIdr: 999_999_999_999,
   remindDays: 12,
+  everyDays: 730,
+  everyOther: 120, // weeks, months or years
+  everyKm: 1_000_000,
+  quantityMilli: 99_999_999,
+  schedulesAtOnce: 5,
+  periodDays: 400, // a year in a calendar, with the days around it
+  fileName: 200,
   pageSize: 50,
   pageSizeMax: 200,
   file: { bytes: 10 * 1024 * 1024, megapixels: 50 },

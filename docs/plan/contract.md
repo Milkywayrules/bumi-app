@@ -51,9 +51,10 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Archive | `POST …/things/{id}/archive` | ✓ | | |
 | Share a private thing | `POST …/things/{id}/share` with `keep: "everything" \| "fresh_start"` | ✓ | | |
 | Private copy, copy of a home | `POST …/things/{id}/copy`, `POST …/copy` | ✓ | | |
-| Schedules | `POST …/schedules`, `PATCH …/schedules/{id}` | ✓ | ✓ | ✓ |
-| Dates | `GET …/occurrences?from=&to=&status=` | ✓ | ✓ | ✓ |
-| Done, skip, move, snooze, "Saya urus" | `POST …/occurrences/{id}/done` and so on | ✓ | ✓ | ✓ |
+| Schedules | `POST …/things/{id}/schedules`, `PATCH …/schedules/{id}` | ✓ | ✓ | ✓ |
+| Dates | `GET …/occurrences?from=&to=&status=&thingId=` | ✓ | ✓ | ✓ |
+| Done, skip | `POST …/occurrences/{id}/done`, `…/skip` | ✓ | ✓ | ✓ |
+| Move, snooze, "Saya urus", the amount of this bill, the date on a new paper | `PATCH …/occurrences/{id}` | ✓ | ✓ | ✓ |
 | Entries: payment, fuel, service, odometer | `GET POST …/entries`, `PATCH …/entries/{id}` | ✓ | ✓ | ✓ |
 | Costs | `GET …/costs?by=month\|thing` | ✓ | ✓ | ✓ |
 | Proof | `POST …/files`, `POST …/files/{id}/ready`, `GET …/files/{id}/link` | ✓ | | |
@@ -77,12 +78,13 @@ It is the most used command, so it does the whole job in one transaction:
 
 ```ts
 export const markDone = z.strictObject({
-  clientId: z.uuid(),
+  clientId: id,
   version,
-  settledOn: localDate,            // defaults to today in the household's zone, on the page
+  settledOn: localDate,            // the page fills in today in the household's zone
   payment: z.strictObject({
     amountIdr: rupiah.nullable(),
-    paidBy: z.uuid().nullable(),
+    paidBy: id.nullable(),
+    note: note.nullable().default(null),
     partial: z.boolean().default(false),   // true: the bill stays open with the rest
   }).optional(),
   odometerKm: kilometres.optional(),       // required when the schedule counts kilometres
@@ -91,6 +93,13 @@ export const markDone = z.strictObject({
 ```
 
 The answer holds the closed date, the next date and the entry, so that the page needs no second request.
+
+### Things, schedules and entries
+
+- `POST …/things` can carry the first schedules, at most 5, so a bill from a template is one request.
+- The rule of a schedule stands in `rule`, and its fields depend on `rule.mode`. A change names only the fields that change. The mode stays forever: for another mode, add a new schedule and put the old one in the bin. The payments stay with the thing.
+- `GET …/things/{id}` and the answer to a new thing hold the schedules with their version, so the page can change them. The last entries come from `GET …/entries?thingId=`.
+- What an entry holds stands in `content`, and its fields depend on `content.kind`. Only fuel has litres, only a payment has kilowatt-hours. A change names only the fields that change, and the kind stays.
 
 ## AI tools
 

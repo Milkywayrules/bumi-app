@@ -39,7 +39,7 @@ The rules are in [the decision](../decisions/2026-12-24-private-items.md). This 
 So the wall between households also protects private things. Totals, history, downloads and AI connections of the shared home cannot reveal them, because they are not there. When the person leaves, their private things stay with them.
 
 - **Private to shared:** the page asks what goes along. *Everything* moves the thing with its payments, notes, proofs and history. *A fresh start* makes a shared copy and archives the private one. The copy has the name, details and schedules. Payments, notes, proofs, history and the `note` of the thing stay behind. The page shows what others will see, and says that sharing cannot be undone. Before *everything* is shared, it offers to erase what is in the bin under it, so that nobody else finds it.
-- **Every copy** (fresh start, private copy, copy of a home) starts at the date that is open in the original, with the same `due_on`, `due_km`, `guess_on`, `moved_to`, `needs_date` and `billed_idr`. A schedule without an open date is not copied, so a paid bill never opens again. Things in the bin are not copied.
+- **Every copy** (fresh start, private copy, copy of a home) starts at the date that is open in the original, with the same `due_on`, `due_km`, `guess_on`, `moved_to`, `needs_date` and `billed_idr`. It also takes along the last closed day, so the planner adds nothing before it. A schedule without an open date is not copied, so a paid bill never opens again. Things in the bin are not copied.
 - **Shared to private:** never, because others may have seen it. The page offers a private copy, and the shared thing stays.
 - A message outside the app about a private thing only says that something is due, without its name.
 - The connection of a shared home never sees private things. A person can make a separate connection for their own personal space, and the page asks for that explicitly.
@@ -76,7 +76,7 @@ What "done" does to the schedule, in the same transaction:
 
 Skipping does the same, but counts `from_completion` from the date that was due and takes the first result after today. Skipping an `estimated` date counts from the day of the skip. It is not a purchase, so the gap stays. **Undo** depends on the mode:
 
-- `once` and `fixed`: the date opens again and the payment goes to the bin. Nothing else changed, so nothing else is touched.
+- `once` and `fixed`: the date opens again and the payment goes to the bin. If somebody changed a finished `once` and the planner added a new date, that one becomes `replaced`.
 - The others: the next date becomes `replaced`, the schedule gets its old anchor, kilometres and gap back and a new rule version, and the date that opens again gets that version with `seq` 0.
 
 "Done" always gives the next date, even when the work was done early and that date is before the one just closed. Apart from that, the planner never adds a date on or before the latest open or closed one of the same schedule.
@@ -84,13 +84,16 @@ Skipping does the same, but counts `from_completion` from the date that was due 
 
 - **Three dates, never mixed:** the official date (`due_on`), the day we remind, and the day it was done (`settled_on`).
 - **Moving one date** sets `moved_to`. The next year returns to the rule.
-- **Changing the rule** raises `rule_version`. Open dates in the future become `replaced`, and new ones are planned. Closed dates and late ones stay.
+- **Changing the rule** raises `rule_version`. Open dates in the future become `replaced`, and new ones are planned. Closed dates and late ones stay, so an older bill that is still open does not vanish. The mode never changes, and the database refuses it.
 - **How far ahead:** `fixed` has open dates for the next 60 days, and always the next one. `from_completion`, `from_document` and `estimated` have exactly one open date. Done or skip makes the next one, so work that was done late leaves no old dates behind. The page computes later ones for the calendar without storing them.
+- **One bad schedule** never stops the others: the worker catches its error, reports it and goes on.
 - **Late kilometres:** a new odometer reading can make a date due. We work out the probable day from the last readings, store it in `guess_on`, remind by it and call it an estimate.
 
 ### Templates
 
 A template is data in the contract with `source`, `checkedOn` and `validFrom`: the interval, reminder days, a second date with its consequence (BPJS: due on the 10th, cover stops on the 1st), how early one can pay in each province, and what a holiday does. National holidays are a dated list too, so "the next working day" is looked up and never just Monday. When a source says nothing, the template asks for the date on the bill.
+
+The picture of a thing is stored nowhere. The page picks it by the name of the template or the kind, from the pack that the person chose in `person_setting.icon_pack`: `3d` or `sticker`.
 
 ### Cases the date engine must pass
 
