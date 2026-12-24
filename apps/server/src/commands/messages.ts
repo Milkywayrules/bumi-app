@@ -134,7 +134,10 @@ export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof com
       const whose = await readToken(token);
       if (!whose) throw new Refusal("gone");
       const { personId, channelId } = whose;
-      await inTurn(personId, () => asPerson(web, personId, (db) => turn(db, personId, channelId, false)));
+      // A line of its own, because whoever has an old email must not hold up the app of that person.
+      await inTurn(`stop ${personId}`, () =>
+        asPerson(web, personId, (db) => turn(db, personId, channelId, false)),
+      );
     },
   );
 }

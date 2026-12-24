@@ -46,7 +46,7 @@ What a caller must not choose is filled in by the database: who added or decided
 - Codes have limits: 60 an hour for a network, 5 in 15 minutes and 10 a day for an address together with its network, 30 a day for an address, and `MAIL_PER_DAY` for the whole app. The limit of the address holds also when somebody makes up networks. The price is that a stranger with several networks can stop new codes for one address for a day. Whoever is signed in stays signed in. Counted in PostgreSQL under an HMAC, not a plain hash.
 - Until public sign-up, only the addresses in `SIGN_UP_EMAILS` can make an account. For others the answer is the same, no email leaves, and a lucky guess counts as a wrong code.
 - The link that ends the emails holds a signed token for one channel of one person. It needs no session, works without an end date and can do nothing else. The worker signs it, and the server has only the public key. In the email it stands behind the `#`, and opening it changes nothing. A mail program sends it in the address, so the proxy in front must not write addresses into a log. That is how Traefik comes.
-- A name that somebody at home typed never becomes a link or a line of its own in an email from us.
+- A name that somebody at home typed never brings a web address or a line of its own into an email from us. A mail program can still turn a bare number into a phone link.
 - Session cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, new after sign-in, 30 days. A list of devices, with "keluar dari semua".
 - A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, an AI connection that can edit, and deletion requests with more than 10 items.
 - The secret of an invitation stands after `#` in the link, so it reaches no log.
@@ -65,7 +65,7 @@ A proof goes through our server in both directions, and nobody ever gets an addr
 - From a photo it keeps only the picture, its color profile and which way up it is. Place, time, phone, preview, comments and whatever stands behind the end never reach the storage. It copies pieces and never decodes the picture, so a broken photo can pass, but it cannot attack a decoder on the server.
 - A PDF stays as it is, and the page says that it may hold hidden details. It is always saved, never shown inside the app.
 - Opening one asks every time whether that person is signed in and lives there, and whether it is in the bin. The browser keeps no copy.
-- One payment or thing has 20 proofs at most, and one home 1 GB with its bin.
+- One payment or thing has 20 proofs, or a few more when several people add some at the same moment. One home has 1 GB at most, with its bin.
 - One person sends two files at a time and reads four, and the whole server takes six and sends forty. A place is free again after a minute for an upload and two for reading. So one slow person stops nobody else, but several together still can.
 - One file takes one upload at a time, so nobody can replace a file that we have looked at.
 - What never arrived whole is cleared away after a day.

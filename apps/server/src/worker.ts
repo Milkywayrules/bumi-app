@@ -47,7 +47,13 @@ await start("worker", async () => {
   const stops = [
     // Every hour, so that a new day is planned soon in every time zone.
     repeat("dates", hour, async (stopped) => {
-      datesWork = await planEverySchedule(pool, new Date(), stopped);
+      try {
+        datesWork = await planEverySchedule(pool, new Date(), stopped);
+      } catch (error) {
+        // It failed as a whole, and the alarm has to ring for that too.
+        datesWork = false;
+        throw error;
+      }
     }),
     repeat("reminders", Math.min(30_000, signEvery), async (stopped) => {
       const failed = await planSummaries(pool, new Date(), stopped);

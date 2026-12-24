@@ -209,12 +209,19 @@ async function takeInside(
   let payload = row.payload as Payload | null;
   if (payload) {
     // These words are from an earlier try and cannot change any more. On another day they would be wrong, and
-    // somebody who left a home since then must not read about it.
+    // somebody who left a home since then must not read about it. What it said about other homes comes
+    // tomorrow, and stands in the app already.
     if (row.slot < today || !(await stillAtHome(db, row.id, reader.personId))) return end("cancelled");
   } else {
     const due = await dueFor(db, reader.personId, channelId, today);
     // Paid, snoozed or left since then.
     if (due.length === 0) return end("cancelled");
+    // The email company does not count what it refused, so only the first try takes one. Nothing is saved
+    // before, because by the time there are emails again the list can be another one.
+    if (!(await takeEmail(client, "reminder", how.mailPerDay))) {
+      log("no emails left for reminders today");
+      return "nothing";
+    }
     await cover(db, row.id, due);
     const token = how.tokenFor(reader.personId, channelId);
     const words = await textOf(due, {
@@ -227,11 +234,6 @@ async function takeInside(
     });
     const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
     payload = { to: reader.email, ...words, stopUrl };
-  }
-  // The email company does not count what it refused, so only the first try takes one.
-  if (row.attempts === 0 && !(await takeEmail(client, "reminder", how.mailPerDay))) {
-    log("no emails left for reminders today");
-    return "nothing";
   }
   const attempts = row.attempts + 1;
   await db

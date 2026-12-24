@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { crc32 } from "node:zlib";
 import { limits } from "@app/contract";
 import type { Context } from "hono";
@@ -193,6 +194,8 @@ test("a slow second upload cannot replace a file that we have looked at", async 
   const slow = slowly(sari, path.replace(id, id.toUpperCase()), pdf);
   await slow.begun;
   const quick = upload(sari, path, photos.jpeg);
+  // Long enough for the second one to get through, if nothing held it back.
+  await setTimeout(300);
   slow.finish();
   expect((await slow.answer).status).toBe(200);
   // The second one waited, and gets what the first one brought.
@@ -230,7 +233,7 @@ test("a photo opens while two uploads are slow, and only four are open at once f
   const fifth = raw(sari, "GET", path).then((answer) => ((fifthCame = true), answer));
   // Asking about a file needs no place.
   expect((await raw(sari, "HEAD", path)).headers.get("content-length")).toBeTruthy();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await setTimeout(100);
   expect(fifthCame).toBe(false);
   await open[0]!.body!.cancel();
   await (await fifth).arrayBuffer();
