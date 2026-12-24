@@ -1,7 +1,7 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { log } from "../log.ts";
+import { errorKind, log } from "../log.ts";
 import type { Settings } from "../settings.ts";
 import { copyDatabase } from "./copy.ts";
 import { restoreWorks } from "./restore.ts";
@@ -13,40 +13,66 @@ const week = 7 * 24 * hour;
 
 /**
  * Makes a copy when the newest is an hour old, and tests one when the last good test is a week old.
- * The bucket itself says what is there, so a restart forgets nothing.
- * The answer says whether everything is as it should be.
+ * The answer of a round says whether everything is as it should be.
  */
-export async function backupRound(
-  settings: Settings<"ops">,
-  storage: Storage,
-  now = new Date(),
-): Promise<boolean> {
-  const younger = async (kind: Kind, age: number) => {
-    const since = new Date(now.getTime() - age);
-    return (await storage.newest(kind, since)) !== undefined;
-  };
-  if (await younger("hourly", hour)) return younger("weekly", week + 3 * hour);
+export function startBackups(settings: Settings<"ops">, storage: Storage, work = join(tmpdir(), "backups")) {
+  const key = Buffer.from(settings.BACKUP_KEY, "hex");
+  const [sealed, dump] = [join(work, "sealed"), join(work, "dump")];
+  const last = new Map<Kind, number>();
 
-  const folder = await mkdtemp(join(tmpdir(), "backup-"));
-  const [sealed, back, dump] = [join(folder, "sealed"), join(folder, "back"), join(folder, "dump")];
-  try {
-    const key = Buffer.from(settings.BACKUP_KEY, "hex");
+  /**
+   * Only after a start we ask the storage what is there, and we believe a copy only when our key opens it.
+   * Otherwise anybody with the key of the storage could keep us from making copies.
+   */
+  async function newest(kind: Kind, now: Date): Promise<number> {
+    if (!last.has(kind)) {
+      const time = await storage.newest(kind, new Date(now.getTime() - week), now);
+      last.set(kind, time && (await opens(kind, time)) ? time.getTime() : 0);
+    }
+    return last.get(kind)!;
+  }
+
+  async function opens(kind: Kind, time: Date): Promise<boolean> {
+    await storage.get(keyOf(kind, time), sealed);
+    try {
+      await unseal(sealed, dump, key, nameOf(time));
+      return true;
+    } catch (error) {
+      log("a backup does not open", { kind, ...errorKind(error) });
+      return false;
+    }
+  }
+
+  async function round(now: Date): Promise<boolean> {
+    const age = async (kind: Kind) => now.getTime() - (await newest(kind, now));
+    if ((await age("hourly")) < hour) return (await age("weekly")) < week + 3 * hour;
+
     const copied = await copyDatabase(settings.DATABASE_BACKUP_URL, sealed, key, nameOf(now));
     await storage.put(keyOf("hourly", now), sealed);
+    last.set("hourly", now.getTime());
     log("backup stored", { tables: copied.counts.length });
-    if (await younger("weekly", week)) return true;
+    if ((await age("weekly")) < week) return true;
 
     // Downloaded again, because the test is about what the storage holds.
-    await storage.get(keyOf("hourly", now), back);
-    await unseal(back, dump, key, nameOf(now));
-    if (!(await restoreWorks(dump, copied))) {
+    if (!(await opens("hourly", now))) return false;
+    if (!(await restoreWorks(dump, copied, join(work, "restore")))) {
       log("the restored backup has other rows");
       return false;
     }
-    await storage.put(keyOf("weekly", now), back);
+    await storage.put(keyOf("weekly", now), sealed);
+    last.set("weekly", now.getTime());
     log("backup restored in a test");
     return true;
-  } finally {
-    await rm(folder, { recursive: true, force: true });
   }
+
+  return async (now = new Date()): Promise<boolean> => {
+    // Also what a round left that was killed, because it can be a readable copy.
+    await rm(work, { recursive: true, force: true });
+    await mkdir(work, { recursive: true, mode: 0o700 });
+    try {
+      return await round(now);
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+  };
 }

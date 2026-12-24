@@ -42,9 +42,22 @@ test.each([
   expect(() => readSettings("server", { ...good, DATABASE_WEB_URL: url })).toThrow(/: DATABASE_WEB_URL$/);
 });
 
-test("the backup needs a whole key and a storage behind HTTPS", () => {
-  const ops = {
+test("a part refuses to start with the settings of another", () => {
+  const all = {
     ...good,
+    DATABASE_ADMIN_URL: "postgres://a:b@db/app",
+    SERVICE_HEX_64_BACKUP: "a1",
+    BACKUP_KEY: "",
+  };
+  expect(() => readSettings("server", all)).toThrow(
+    /^These settings belong to other parts: DATABASE_ADMIN_URL, SERVICE_HEX_64_BACKUP$/,
+  );
+});
+
+test("the backup needs a whole key and a storage behind HTTPS", () => {
+  const { DATABASE_WEB_URL: _, ...every } = good;
+  const ops = {
+    ...every,
     DATABASE_BACKUP_URL: "postgres://app_backup:secret@db/app",
     BACKUP_KEY: "a1".repeat(32),
     BACKUP_S3_ENDPOINT: "https://storage.example.com/",

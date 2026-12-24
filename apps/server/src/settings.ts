@@ -48,6 +48,8 @@ const parts = {
   }),
 };
 
+const everyName = new Set(Object.values(parts).flatMap((part) => Object.keys(part.shape)));
+
 type Part = keyof typeof parts;
 export type Settings<P extends Part> = z.output<(typeof parts)[P]>;
 
@@ -55,6 +57,13 @@ export type Settings<P extends Part> = z.output<(typeof parts)[P]>;
 export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): Settings<P> {
   // An empty setting is a forgotten one, also when only spaces were pasted.
   const filled = Object.fromEntries(Object.entries(env).filter(([, value]) => value?.trim()));
+  // Some hosts give every part the settings of all. Then one hole in the server would open every door.
+  const foreign = Object.keys(filled).filter(
+    (name) => /^SERVICE_(PASSWORD|HEX)/.test(name) || (everyName.has(name) && !(name in parts[part].shape)),
+  );
+  if (foreign.length > 0) {
+    throw new StartError(`These settings belong to other parts: ${foreign.toSorted().join(", ")}`);
+  }
   const result = parts[part].safeParse(filled);
   const wrong = new Set(result.error?.issues.map((issue) => String(issue.path[0])));
   if (result.data && result.data.APP_ENV !== "local") {

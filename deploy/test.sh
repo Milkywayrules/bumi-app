@@ -8,8 +8,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export IMAGE_TAG="${1:-dev}" IMAGES=local PULL_POLICY=never
 random() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 STACK_NAME="deploy-test-$(random 4)"
-export STACK_NAME APP_ENV=local PUBLIC_URL=http://bumi-web:8080 HEALTHCHECKS_PING_KEY=key
-export DATABASE_NETWORK="$STACK_NAME-database" DATABASE_HOST=database
+export STACK_NAME APP_ENV=local PUBLIC_HOST=bumi-web PUBLIC_URL=http://bumi-web:8080 HEALTHCHECKS_PING_KEY=key
+export DATABASE_NETWORK="$STACK_NAME-database" PROXY_NETWORK="$STACK_NAME-outside" DATABASE_HOST=database
 DATABASE_PASSWORD="$(random 16)"
 SERVICE_PASSWORD_WEB="$(random 16)"
 SERVICE_PASSWORD_WORKER="$(random 16)"
@@ -26,13 +26,14 @@ export WEB_MEMORY=128m SERVER_MEMORY=512m WORKER_MEMORY=512m OPS_MEMORY=512m
 export WEB_CPUS=1 SERVER_CPUS=1 WORKER_CPUS=1 OPS_CPUS=1
 
 compose() { docker compose --progress quiet --file deploy/compose.yaml --file deploy/compose.test.yaml "$@"; }
-# Each part gets only its own settings, so no line of a log may hold one of them.
+# No line of a log may hold a password, or what a stranger sent.
 no_secrets() {
   local name logs
   logs="$(compose logs --no-color)"
   for name in DATABASE_PASSWORD "${!SERVICE_PASSWORD_@}" SERVICE_HEX_64_BACKUP BACKUP_S3_SECRET_ACCESS_KEY; do
     [[ "$logs" != *"${!name}"* ]] || fail "$name stands in a log"
   done
+  [[ "$logs" != *typed-by-a-person* ]] || fail "a log holds what a person sent"
 }
 ok() { echo "ok: $*"; }
 fail() {
@@ -43,7 +44,7 @@ fail() {
 }
 clean() {
   compose down --volumes --timeout 2 >/dev/null 2>&1 || true
-  docker network rm "$DATABASE_NETWORK" >/dev/null 2>&1 || true
+  docker network rm "$DATABASE_NETWORK" "$PROXY_NETWORK" >/dev/null 2>&1 || true
 }
 trap clean EXIT
 
@@ -77,6 +78,7 @@ for part in server ops; do
 done
 
 docker network create "$DATABASE_NETWORK" >/dev/null
+docker network create "$PROXY_NETWORK" >/dev/null
 compose up --detach
 site="http://$(compose port bumi-web 8080)"
 
@@ -84,6 +86,13 @@ until_ok "an empty database becomes a healthy app" 90 gives /api/health 200
 [[ "$(curl -s "$site/api/health")" == *"\"version\":\"$IMAGE_TAG\""* ]] || fail "it does not say its version"
 until_ok "the page and the API open" 30 heard site
 until_ok "the worker works" 30 heard reminders
+
+# Each part has its own settings and no others.
+has() { compose exec -T "$1" env | grep -q "$2"; }
+for part in bumi-web bumi-server; do
+  ! has "$part" "ADMIN\|BACKUP\|WORKER\|SERVICE_" || fail "$part has the settings of another part"
+done
+has bumi-server DATABASE_WEB_URL || fail "looking at the settings does not work"
 
 # The page
 curl -s "$site/" | grep -q '<div id="root"' || fail "the page is not ours"
@@ -115,17 +124,29 @@ compose exec -T bumi-ops cat /tmp/backup |
   fail "the restored database misses something"
 ok "a backup comes back by hand"
 
+# Somebody with only the key of the storage plants files that look new, and a killed round left a copy.
+copies() { [[ "$(compose logs --no-color bumi-ops | grep -c "backup stored")" -ge "$1" ]]; }
+for time in 2099-01-01T000000Z "$(date -u +%Y-%m-%dT%H%M%SZ)"; do
+  compose exec -T storage sh -c "echo planted > /data/test-backups/hourly/$time"
+done
+compose exec -T bumi-ops sh -c "mkdir -p /tmp/backups && touch /tmp/backups/left"
+compose restart --timeout 5 bumi-ops
+until_ok "planted files do not stop the backups" 30 copies 2
+until_ok "and that is no reason for an alarm" 30 heard backup
+! compose exec -T bumi-ops test -e /tmp/backups/left || fail "a killed round leaves its files"
+
 # The restore test itself has to notice a copy that misses something.
 # shellcheck disable=SC2016 # JavaScript, not bash
 compose exec -T bumi-ops node --input-type=module --eval '
   const { restoreWorks } = await import("/app/apps/server/src/backup/restore.ts");
-  const works = (rows) => restoreWorks("/tmp/backup", { owner: "postgres", counts: rows });
+  const works = (rows) => restoreWorks("/tmp/backup", { owner: "postgres", counts: rows }, "/tmp/try");
   process.exit((await works([{ table: "app.person", rows: "1" }])) ? 1 : 0);
 ' || fail "the restore test accepts other rows"
 ok "the restore test refuses other rows"
 
 # The alarms
 compose stop --timeout 5 storage
+compose restart --timeout 5 bumi-ops # else it asks the storage only for the next copy, in an hour
 until_ok "a storage that is away raises the alarm" 30 silent backup
 compose stop --timeout 5 bumi-worker
 until_ok "a stopped worker raises the alarm" 30 silent reminders
@@ -134,7 +155,10 @@ compose stop --timeout 5 database
 until_ok "without the database the server says so" 30 gives /api/health 503
 until_ok "and that raises the alarm" 30 silent site
 gives / 200 || fail "the page needs the database"
+compose stop --timeout 5 bumi-server
+[[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Secret: typed-by-a-person' "$site/api/x?q=typed-by-a-person")" == 502 ]] ||
+  fail "the page does not say that the server is away"
 
 no_secrets
-ok "no password stands in a log"
+ok "no log holds a password or what a person sent"
 echo "deploy/test: passed"

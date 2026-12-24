@@ -1,6 +1,7 @@
 # One environment. deploy/README.md says how to start it and what each setting is.
+# Coolify must use this file as it is ("raw"). Otherwise it gives every part the settings of all.
 # The names of the parts are long because they share the network of the database with other apps.
-name: ${STACK_NAME:-bumi-local}
+name: ${STACK_NAME:?}
 
 x-part: &part
   pull_policy: ${PULL_POLICY:-always}
@@ -27,7 +28,19 @@ services:
       SERVER_ADDRESS: bumi-server:3000
     mem_limit: ${WEB_MEMORY:?}
     cpus: ${WEB_CPUS:?}
-    expose: ["8080"]
+    networks: [default, outside]
+    # For the proxy of Coolify, which opens the domain and gets its certificate.
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:?}
+      - traefik.http.services.${STACK_NAME:?}.loadbalancer.server.port=8080
+      - traefik.http.routers.${STACK_NAME:?}.rule=Host(`${PUBLIC_HOST:?}`)
+      - traefik.http.routers.${STACK_NAME:?}.entrypoints=https
+      - traefik.http.routers.${STACK_NAME:?}.tls.certresolver=letsencrypt
+      - traefik.http.routers.${STACK_NAME:?}-http.rule=Host(`${PUBLIC_HOST:?}`)
+      - traefik.http.routers.${STACK_NAME:?}-http.entrypoints=http
+      - traefik.http.routers.${STACK_NAME:?}-http.middlewares=${STACK_NAME:?}-https
+      - traefik.http.middlewares.${STACK_NAME:?}-https.redirectscheme.scheme=https
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 30s
@@ -84,6 +97,10 @@ services:
     networks: [default, database]
 
 networks:
+  # Only this app and the proxy.
+  outside:
+    external: true
+    name: ${PROXY_NETWORK:?}
   # The database already runs there. Coolify calls it `coolify`.
   database:
     external: true

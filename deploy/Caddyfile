@@ -3,9 +3,14 @@
 	admin off
 	auto_https off
 	persist_config off
+	# When the server is away, this would write whole addresses, headers and IP numbers.
+	log {
+		exclude http.log.error
+	}
 	servers {
 		# The proxy in front has already checked and set these.
 		trusted_proxies static private_ranges
+		trusted_proxies_strict
 	}
 }
 
@@ -13,7 +18,10 @@
 	# The paths stay as they are.
 	@server path /api /api/* /mcp /mcp/* /telegram /telegram/* /.well-known/*
 	handle @server {
-		reverse_proxy {$SERVER_ADDRESS}
+		reverse_proxy {$SERVER_ADDRESS} {
+			# Never what a stranger wrote there.
+			header_up X-Real-IP {client_ip}
+		}
 	}
 
 	handle {

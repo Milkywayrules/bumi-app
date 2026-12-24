@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { Client } from "pg";
+import { StartError } from "../process.ts";
 import { seal } from "./seal.ts";
 
 /** The number of rows in each table, to compare a restored copy with the original. */
@@ -15,6 +16,9 @@ export async function copyDatabase(url: string, file: string, key: Buffer, name:
   await db.connect();
   try {
     await db.query("begin isolation level repeatable read read only");
+    // On a new server the worker may still be making the tables. An empty copy would pass every test.
+    const { rowCount } = await db.query("select from migration.done");
+    if (!rowCount) throw new StartError("The database has no tables yet");
     const { rows } = await db.query<{ snapshot: string; owner: string }>(`
       select pg_export_snapshot() as snapshot,
         (select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'migration') as owner

@@ -16,7 +16,10 @@ export class StorageError extends Error {
   }
 }
 
-/** The bucket for backups. It speaks S3, so any provider works. */
+/**
+ * The bucket for backups. It speaks S3. The provider must lock and delete by folder without
+ * asking for a checksum with each upload, as the bucket rules of Cloudflare R2 do.
+ */
 export function openStorage(settings: Settings<"ops">) {
   const bucket = `${settings.BACKUP_S3_ENDPOINT}/${settings.BACKUP_S3_BUCKET}`;
 
@@ -52,8 +55,11 @@ export function openStorage(settings: Settings<"ops">) {
       const answer = await ask("GET", `${bucket}/${key}`);
       await pipeline(Readable.from(answer.body ?? []), createWriteStream(file, { mode: 0o600 }));
     },
-    /** The time of the newest copy that is younger than this. */
-    async newest(kind: Kind, since: Date): Promise<Date | undefined> {
+    /**
+     * The time of the newest copy between two moments. A name in the future is a trick or a wrong
+     * clock, and would look new for years.
+     */
+    async newest(kind: Kind, since: Date, now = new Date()): Promise<Date | undefined> {
       const query = new URLSearchParams({
         "list-type": "2",
         prefix: `${kind}/`,
@@ -61,7 +67,10 @@ export function openStorage(settings: Settings<"ops">) {
       });
       const text = await (await ask("GET", `${bucket}?${query}`)).text();
       const times = Array.from(text.matchAll(/<Key>([^<]+)<\/Key>/g), ([, key]) => timeOf(key!));
-      return times.filter((time) => time !== undefined).toSorted((a, b) => b.getTime() - a.getTime())[0];
+      return times
+        .filter((time) => time !== undefined)
+        .filter((time) => time.getTime() <= now.getTime() + 5 * 60_000)
+        .toSorted((a, b) => b.getTime() - a.getTime())[0];
     },
   };
 }

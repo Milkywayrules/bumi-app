@@ -125,7 +125,7 @@ Stages 0 and 1 have one builder on the core. Contract, tables and sign-in change
 | Contract | The server's answers match the OpenAPI file. A changed file needs a commit | CI |
 | Web | Main paths with keyboard only, axe in light and dark, 360 and 1280 px | Playwright |
 | Components | Each story, with axe | Storybook with Vitest |
-| Whole setup | Images, migration, backup, restore, a broken part raises its alarm | `deploy/test`, when images change |
+| Whole setup | Images, migration, backup, restore, a broken part raises its alarm | `deploy/test.sh`, for every pull request |
 
 All of them use one made-up home, the household of Sari and Bagas, from one file. No test uses a real person's data.
 

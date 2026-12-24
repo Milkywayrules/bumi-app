@@ -21,7 +21,7 @@ flowchart LR
 - **Tables change in two steps.** The tables must fit the new version and the one before, so a column is added first and removed one release later. Going back means starting the previous images. The database stays.
 - **No ports on the server** except those of the proxy. The database is never open to the internet.
 - The health check of the server asks the database. Start with the worker, which updates the tables. The server waits for it.
-- `TRUSTED_IP_HEADER` is `x-real-ip`, set by the proxy. Change it before putting any other service in front.
+- `TRUSTED_IP_HEADER` is `x-real-ip`, set by `web`. Other apps on the network of the database can reach `server` without `web`, so the limits for sign-in must not trust this header alone. Change it before putting any other service in front.
 - Memory and processor limits are set for every part, so that a mistake in one part cannot stop the others. The numbers are kept privately.
 
 ## Settings
@@ -38,12 +38,12 @@ flowchart LR
 | `TELEGRAM_BOT_TOKEN` | server, worker |
 | `HEALTHCHECKS_PING_KEY`, one project for each environment | server, worker, ops |
 
-Each part stops at once with a clear message when a setting is missing or wrong. A part without a key for a channel hides that channel. The keys for browser push are made by the worker and stored in the database.
+Each part stops at once with a clear message when a setting is missing or wrong, or when it gets one of another part. A part without a key for a channel hides that channel. The keys for browser push are made by the worker and stored in the database.
 
 ## Backups
 
 - A full, encrypted copy every hour under `hourly/`, kept for 7 days, and one a week under `weekly/`, kept for 35 days. The storage deletes them by its own rules. A second provider comes before stage 5.
-- Once a week `ops` downloads the newest copy, restores it into a throwaway database and compares the numbers of rows. Only a copy that passed goes to `weekly/`.
+- Once a week `ops` downloads the newest copy, restores it into a throwaway database and compares the numbers of rows. Only a copy that passed goes to `weekly/`. After a start, `ops` believes a stored copy only when its key opens it, so a planted file cannot stop the backups.
 - The readable copy never touches the disk, except for a moment inside `ops` during that test.
 - Files are not in this copy. The app erases one only after 30 days in the bin. Before stage 5, `ops` also copies new files to the second provider, and removes them there when they are erased.
 - The worker writes the journal to the same storage, under `journal/`, within a minute.

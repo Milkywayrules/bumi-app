@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # The three images: server (also the worker), ops and web. deploy/test.sh builds and tries them.
 # A digest is a fixed version. Change it together with .node-version, and the database also in
 # compose.test.yaml and apps/server/test/postgres.ts.
@@ -29,7 +28,7 @@ COPY --from=server-files /out /app
 WORKDIR /app/apps/server
 USER node
 ARG APP_VERSION=dev
-ENV NODE_ENV=production APP_VERSION=$APP_VERSION PORT=3000
+ENV NODE_ENV=production APP_VERSION=$APP_VERSION
 CMD ["node", "src/api.ts"]
 
 FROM postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS ops

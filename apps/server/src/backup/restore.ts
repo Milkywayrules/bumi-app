@@ -1,8 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { Client } from "pg";
@@ -13,8 +12,12 @@ import { type Copied, countRows, ToolError } from "./copy.ts";
  * Restores a copy into a database that lives only for this test, and compares the rows.
  * It opens no port: only this process can reach it, through a file in its own folder.
  */
-export async function restoreWorks(dump: string, { counts, owner }: Copied): Promise<boolean> {
-  const folder = await mkdtemp(join(tmpdir(), "restore-"));
+export async function restoreWorks(
+  dump: string,
+  { counts, owner }: Copied,
+  folder: string,
+): Promise<boolean> {
+  await mkdir(folder, { mode: 0o700 });
   const data = join(folder, "data");
   try {
     await run("initdb", ["--pgdata", data, "--username", owner, "--auth", "trust", "--no-sync"]);
