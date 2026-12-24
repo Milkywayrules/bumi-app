@@ -7,11 +7,11 @@ New items are visible to everyone in the household. Any member can add an item a
 
 - nobody else can open it, and that includes the owner of the household
 - other people never learn that it exists, not from totals, search, reminders, the history or an export
-- it has no backup person, and reminders outside the app only say that a private item is due
+- it has no backup person, and reminders outside the app only say that something is due in Bumi
 - an AI connection sees it only when its own person made that connection and allowed private items, and it can never change who sees an item
 - it goes with its person when they leave or when the household is deleted
 
-A shared item stays shared, because others may already have seen it. Its person can make a private copy instead. Only its person can share a private item, and Bumi asks whether earlier history goes along.
+A shared item stays shared, because others may already have seen it. Any member can make a private copy of it, and the shared one stays. Only the person a private item belongs to can share it, and Bumi asks whether earlier history goes along.
 
 Whoever runs the server can still reach the data. Bumi says so instead of promising more.
 

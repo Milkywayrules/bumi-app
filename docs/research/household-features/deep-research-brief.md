@@ -40,7 +40,8 @@ Dates are shown as local dates, never as moments in time.
 | Monthly on the 31st, in February 2028 | 29 February |
 | Yearly on 29 February, starting 2028 | 28 February 2029, 29 February 2032 |
 | West Kalimantan vehicle tax, period ends 14 May 2027 | Due 13 May 2027 |
-| West Java vehicle tax due Sunday 16 May 2027 | Can be paid Monday 17 May, reminder still comes before the weekend |
+| West Java vehicle tax due Sunday 13 June 2027 | Can be paid Monday 14 June, reminder still comes before the weekend |
+| West Java vehicle tax due Sunday 16 May 2027 | Not Monday 17 May, which is Idul Adha. The first working day is Friday 21 May if collective leave counts as closed [S38]. Check that with the province first |
 | Vehicle tax due 14 May 2027, paid 20 April 2027 | Next date 14 May 2028 |
 | Vehicle tax due 14 May 2027, paid 3 August 2027 | Next date 14 May 2028, and the user is asked to check it |
 | AC every 3 months, due 1 June 2027, cleaned 11 June | Next date 11 September 2027 |
@@ -153,7 +154,8 @@ Pages were read through a tool that extracts and summarises text, some from stor
 - [S35] detikInet, Nov 2025, possible blocking of chat apps. Tier T1. https://inet.detik.com/law-and-policy/d-8219016/konten-negatif-tak-turun-whatsapp-telegram-discord-bisa-diblokir (accessed 2026-12-24)
 - [S36] 1Password, removed family members. Tier T0. https://support.1password.com/add-remove-family-members/ (accessed 2026-12-24)
 - [S37] Bitwarden, deleting an account. Tier T0. https://bitwarden.com/help/delete-your-account.md (accessed 2026-12-24)
+- [S38] Metro TV, public holidays and collective leave 2027. Tier T1. https://www.metrotvnews.com/read/kWDCzMJ3-daftar-hari-libur-nasional-dan-cuti-bersama-2027 (accessed 2026-12-24)
 
 ## Recommendation
 
-Store these rules as dated data with a source link and a "last checked" date. Check vehicle tax rules every January. Ask five households to show their real tax sheet and bills before the vehicle stage starts.
+Store these rules as dated data with a source link and a "last checked" date. Check vehicle tax rules every January. Ask five households to show their real tax sheet and bills before the vehicle stage starts. Look at them together, keep no copies, and put none in the repository.

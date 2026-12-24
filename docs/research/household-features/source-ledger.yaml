@@ -261,6 +261,13 @@ sources:
     fetch_status: verified
     accessed_date: "2026-12-24"
     claim_ids: []
+  - id: S38
+    url: "https://www.metrotvnews.com/read/kWDCzMJ3-daftar-hari-libur-nasional-dan-cuti-bersama-2027"
+    title: "Metro TV, public holidays and collective leave 2027"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
 claims:
   - id: C1
     text: "Vehicle tax interest is 1% a month, at most 24 months"

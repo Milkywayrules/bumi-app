@@ -39,7 +39,7 @@ flowchart TD
 | --- | --- |
 | 1. One bill, end to end | A real electricity bill is reminded, marked paid and has its photo, on staging. Photos sit in private storage behind links that expire. An alarm goes off if the reminder job stops |
 | 2. Bills and the household | Two people share a home. One hands a bill to the other. One leaves, one is removed, and the rules below hold. The first household starts using it here |
-| 3. Vehicles, appliances, CLI | Every date rule below passes its tests, and five households have shown us their real tax sheets. The CLI follows the same limits as any AI connection: private items and photos are off, and a person confirms deletions in the app |
+| 3. Vehicles, appliances, CLI | Before it starts, five households show us their real tax sheets, and we keep no copies. Then every date rule below passes its tests, public holidays included. The CLI follows the same limits as any AI connection: private items and photos are off, and a person confirms deletions in the app |
 | 4. AI, browser alerts, tour | An AI can answer "what is due this week?" and add a bill. Deleting still needs a person |
 | 5. Real homes | The checks under "Before other families use it" are done first. Then about ten outside households use it for eight weeks |
 | 6. Public | What stage 5 taught us is fixed |
@@ -94,7 +94,7 @@ Provincial rules, discounts and fees can change every year. They live in dated d
 These timings are our choice. The best trial we found, on Australian credit cards, sent messages [at least seven days ahead](https://www.pmc.gov.au/sites/default/files/2025-06/credit-cards-final-report.pdf): texts raised card repayments by 28%, and email had no measurable effect. Telegram is the closest thing we have to a text, so **Telegram should lead** and email should back it up. Each channel must also work alone, because a chat app can be blocked.
 
 - Each person gets one morning summary, at an hour they choose.
-- Messages name the bill and the day, not the amount. For a private item they only say "a private item is due". Telegram links to one person's own chat, never a group.
+- Messages name the bill and the day, not the amount. For a private item they only say "something is due, open Bumi". Telegram links to one person's own chat, never a group.
 - After a server outage, people get one catch-up summary instead of a pile of old messages.
 
 ## How a family shares the work
@@ -118,7 +118,7 @@ Household records stay with the household. Private items go with the person. The
 | A member leaves | No approval needed. They can download what they could see. Shared tasks they had go back to "needs someone". Access to this household ends at once: open sessions, AI and CLI connections, Telegram, browser alerts and invitations they sent |
 | The owner removes a member | Access ends at once, exactly as above. That person gets a neutral notice, and for 30 days can sign in to download a copy frozen at the moment of removal |
 | The only owner wants to leave | First pass ownership on, or schedule deletion |
-| The only owner disappears or dies | A claim can start only after the owner has been inactive for 60 days, and only by a member of at least 90 days. A successor named by the owner then waits 14 days, anyone else 30. The owner is told several times on every channel. Any sign-in by the owner cancels the claim, and it cannot be repeated for 90 days. For 30 days after a claim the old owner can take the household back, and nobody can remove them or delete it. Private items stay closed |
+| The only owner disappears or dies | A claim can start only after the owner has been inactive for 60 days, and only by a member of at least 90 days. A successor named by the owner then waits 14 days, anyone else 30. The owner is told several times on every channel. Anything the owner does while signed in, on any device or channel, counts as active and cancels the claim, and it cannot be repeated for 90 days. For 30 days after a claim the old owner can take the household back, and nobody can remove them or delete it. Private items stay closed |
 | A couple separates | Either person can copy the shared history into a new household. Neither can erase the other's |
 | The household is deleted | 30 days read-only. Every adult is told and can download. Private items move to their own person's space and are never listed to the owner |
 | A vehicle is sold | Archived, reminders stop. Later: the buyer can get a service history with dates, kilometres and work done, and nothing else |
@@ -155,8 +155,8 @@ Keep the highlight tour short and optional. In one test, people who read a tutor
 
 | What | Stage |
 | --- | --- |
-| Invite a second person by link or QR code. Only the owner creates it. It works once, expires after a few days, can be cancelled, and the owner sees who joined | 2 |
-| A card to share on WhatsApp. It shows the item name and the date, and nothing else. Private items cannot be shared. It also reaches family members without Telegram | 2 |
+| Invite a second person by link or QR code. Only the owner creates it. It works once, expires after a few days, can be cancelled, and the owner approves who joins before that person sees anything | 2 |
+| A card to share on WhatsApp. It shows the item name and the date, and nothing else. Private items cannot be put on a card. It also reaches family members without Telegram | 2 |
 | A vehicle tax page without login. It uses the same rules, shows the date and an estimated late fee from what the visitor types. The sum happens in the browser. It never asks for a plate or a name, and nothing typed reaches the address, logs or statistics | 3 |
 | An "open in your browser" hint on that page and at sign-in, because browsers inside other apps can get in the way | 3 |
 
@@ -167,7 +167,8 @@ The new data protection rule, PP 33/2026, [takes effect on 16 January 2027](http
 - [ ] Separate consent for document photos and for Telegram
 - [ ] Self-service download and "delete my data now"
 - [ ] Accounts for adults only
-- [ ] A lawyer's answer on hosting other families, and a privacy notice
+- [ ] A lawyer's answer on hosting other families, a privacy notice, and terms of use
+- [ ] A plan for incidents, including how we tell people
 - [ ] A tested restore from an off-server backup
 
 ## What we are not sure about
