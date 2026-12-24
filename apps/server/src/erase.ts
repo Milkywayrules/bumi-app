@@ -14,6 +14,8 @@ const filesOf = {
 };
 type Type = keyof typeof filesOf;
 const types = Object.keys(filesOf) as Type[];
+/** What the journal says about a row of `t`. */
+const line = (type: Type) => sql`jsonb_build_object('type', ${type}::text, 'id', t.id)`;
 const tableOf = (type: Type) => sql`app.${sql.identifier(type)}`;
 
 /** Thrown away 30 days ago, or erased by an owner, which is `-infinity`. */
@@ -25,7 +27,6 @@ const isOver = sql`t.deleted_at < now() - interval '30 days'`;
  */
 export async function emptyBins(pool: Pool, storage: FileStorage, stopped?: AbortSignal): Promise<void> {
   const db = drizzle(pool);
-  const line = (type: Type) => sql`jsonb_build_object('type', ${type}::text, 'id', t.id)`;
   for (const type of types) {
     await db.execute(sql`
       insert into app.journal (kind, object)
