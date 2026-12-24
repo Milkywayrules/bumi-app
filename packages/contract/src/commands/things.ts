@@ -49,5 +49,27 @@ export const changeThing = z.strictObject({
   note: values.note.optional(),
 });
 
+/**
+ * From the private space to a shared home. Nobody can take that back, because others may have seen it.
+ * `everything` moves the thing with its payments, proofs and history. `fresh_start` makes a copy that goes on
+ * from the open dates, and archives the private one.
+ */
+export const shareThing = z.discriminatedUnion("keep", [
+  z.strictObject({
+    keep: z.literal("everything"),
+    version,
+    to: id,
+    /** Erases first what is in the bin under this thing. Otherwise the answer is `bin_not_empty`. */
+    eraseBin: z.boolean().default(false),
+  }),
+  z.strictObject({ keep: z.literal("fresh_start"), version, to: id, clientId: id }),
+]);
+
+/** A copy of a shared thing for the person alone. The shared one stays as it is. */
+export const copyThing = z.strictObject({ clientId: id });
+
+/** Where the thing is now. */
+export const placeOfThing = z.object({ homeId: id, thingId: id });
+
 /** Sold or thrown away, or back again. */
 export const archiveThing = z.strictObject({ version, archived: z.boolean() });

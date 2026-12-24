@@ -14,7 +14,7 @@ import { dayIn } from "../time.ts";
 export type AtHome = {
   db: Db;
   person: Person;
-  home: { id: string; role: (typeof roles)[number] };
+  home: { id: string; role: (typeof roles)[number]; isPrivate: boolean };
   /** The day at that home, which decides what is late. */
   today: Day;
 };
@@ -38,28 +38,32 @@ export function homeCommands(
     changes: boolean,
     work: (at: AtHome) => Promise<T>,
   ): Promise<T> {
-    return asPerson(web, person.id, async (db) => {
-      const [found] = await db
-        .select({
-          timeZone: households.timeZone,
-          deletedAt: households.deletedAt,
-          role: memberships.role,
-        })
-        .from(households)
-        .innerJoin(memberships, eq(memberships.householdId, households.id))
-        .where(
-          and(
-            eq(households.id, homeId),
-            eq(memberships.personId, person.id),
-            isNotNull(memberships.approvedAt),
-            isNull(memberships.leftAt),
-          ),
-        );
-      if (!found) throw new Refusal("not_found");
-      if (changes && found.deletedAt) throw new Refusal("home_is_closing");
-      const home = { id: homeId, role: found.role };
-      return work({ db, person, home, today: dayIn(found.timeZone, now()) });
-    });
+    return asPerson(web, person.id, async (db) => work(await open(db, person, homeId, changes)));
+  }
+
+  /** The home itself, also a second one in the same step. */
+  async function open(db: Db, person: Person, homeId: string, changes: boolean): Promise<AtHome> {
+    const [found] = await db
+      .select({
+        personalOf: households.personalOf,
+        timeZone: households.timeZone,
+        deletedAt: households.deletedAt,
+        role: memberships.role,
+      })
+      .from(households)
+      .innerJoin(memberships, eq(memberships.householdId, households.id))
+      .where(
+        and(
+          eq(households.id, homeId),
+          eq(memberships.personId, person.id),
+          isNotNull(memberships.approvedAt),
+          isNull(memberships.leftAt),
+        ),
+      );
+    if (!found) throw new Refusal("not_found");
+    if (changes && found.deletedAt) throw new Refusal("home_is_closing");
+    const home = { id: homeId, role: found.role, isPrivate: found.personalOf !== null };
+    return { db, person, home, today: dayIn(found.timeZone, now()) };
   }
 
   async function countChange(person: Person): Promise<void> {
@@ -91,7 +95,7 @@ export function homeCommands(
       },
     );
   }
-  return { atHome, enter, countChange };
+  return { atHome, enter, open, countChange };
 }
 export type Homes = ReturnType<typeof homeCommands>;
 export type HomeCommands = Homes["atHome"];

@@ -14,7 +14,7 @@ const versioned = [
 
 type Kept = typeof things | typeof schedules | typeof entries | typeof files;
 /** Somebody who erased it, or left it there for 30 days, was told that it is gone. */
-const isKept = (table: Kept) => sql`${table.deletedAt} > now() - make_interval(days => ${binDays})`;
+export const isKept = (table: Kept) => sql`${table.deletedAt} > now() - make_interval(days => ${binDays})`;
 
 /** The bin. The database writes down when, and the worker empties it after 30 days. */
 export function binCommands(atHome: HomeCommands) {

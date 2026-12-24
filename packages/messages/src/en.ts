@@ -400,6 +400,38 @@ export const en = {
     deleted: "{thing} is deleted.",
     restored: "{thing} is back.",
   },
+  // What only one person sees. Nobody else at home learns that it exists.
+  private: {
+    title: "Only me",
+    onlyMe: "Only you can see this",
+    text: "Nobody at home can see the bills you keep under “Only me”.",
+    switch: "Nobody else at home can see it, and that includes the owner.",
+    share: {
+      action: "Share with a home",
+      title: "Share {thing}?",
+      text: "Everyone in {home} will be able to see and change it. This can’t be undone.",
+      where: "Which home?",
+      what: "What goes along?",
+      ways: { everything: "Everything", fresh_start: "A fresh start" },
+      texts: {
+        everything: "Payments, proofs, notes and history move too, and everyone there can see them.",
+        fresh_start:
+          "Only the name, the schedule and the usual amount are shared. Your payments, proofs and notes stay with you. Reminders for your old one stop.",
+      },
+      bin: "Part of {thing} is still in your bin. To keep others from finding it, it has to be erased for good first.",
+      full: "{home} is full. Delete something there first.",
+      go: "Share with {home}",
+      goAndErase: "Erase that and share",
+      done: "{thing} is now in {home}.",
+    },
+    copy: {
+      action: "Copy just for me",
+      title: "Copy {thing} just for you?",
+      text: "Only you will see the copy. It starts at the next date, without the earlier payments. The one at home stays as it is.",
+      go: "Make a copy",
+      done: "Your copy of {thing} is ready. Only you can see it.",
+    },
+  },
   history: {
     title: "History",
     more: "Show older ones",
@@ -419,6 +451,7 @@ export const en = {
       role_changed: "{person} changed the role of {about}",
       thing_added: "{person} added {thing}",
       thing_changed: "{person} changed {thing}",
+      thing_shared: "{person} shared {thing} with this home",
       thing_archived: "{person} archived {thing}",
       thing_unarchived: "{person} brought {thing} back into use",
       thing_deleted: "{person} deleted {thing}",

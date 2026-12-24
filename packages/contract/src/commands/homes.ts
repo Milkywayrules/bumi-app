@@ -24,6 +24,8 @@ export const homesOfPerson = listOf(home).extend({ waiting: z.array(z.object({ i
 export type HomesOfPerson = z.infer<typeof homesOfPerson>;
 
 export const addHome = z.strictObject({ name: shortText, timeZone: homeTimeZone });
+/** The zone counts only when the private space is new. */
+export const openPrivateSpace = z.strictObject({ timeZone: homeTimeZone });
 export const changeHome = z.strictObject({
   version,
   name: shortText.optional(),

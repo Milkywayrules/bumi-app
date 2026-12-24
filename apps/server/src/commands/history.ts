@@ -125,7 +125,9 @@ async function tell(at: AtHome, ids: string[]): Promise<Told[]> {
       canTakeBack.has(meaning.kind) &&
       when.getTime() > Date.now() - undoDays * 24 * 60 * 60 * 1000 &&
       // What was written before somebody came in is not theirs to bring back.
-      when >= context.joinedAt;
+      when >= context.joinedAt &&
+      // Nor what somebody did before they shared it.
+      when >= (context.sharedAt.get(its?.id ?? "") ?? when);
     const isHidden =
       (its?.isDeleted && meaning.kind !== "thing_deleted") ||
       (parts.some((part) => context.planOf(part)?.isDeleted) && meaning.kind !== "schedule_deleted");
@@ -296,6 +298,19 @@ async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inf
     .where(
       and(eq(things.householdId, home.id), inArray(things.id, [...new Set(its.flatMap((one) => one ?? []))])),
     );
+  const shared = await db
+    .select({ id: events.objectId, at: events.at })
+    .from(events)
+    .where(
+      and(
+        eq(events.householdId, home.id),
+        inArray(
+          events.objectId,
+          found.map((one) => one.id),
+        ),
+        sql`${events.after} ->> 'moved' = 'here'`,
+      ),
+    );
   const planOf = ({ type, id: own }: Part) =>
     scheduleOf.get(type === "schedule" ? own : (dateOf.get(own)?.scheduleId ?? ""));
   return {
@@ -315,7 +330,9 @@ async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inf
       const proof = proofOf.get(part.id);
       return proof?.isGone === true || entryOf.get(proof?.entryId ?? "")?.isGone === true;
     },
+    isPrivate: home.isPrivate,
     joinedAt: me!.joinedAt,
+    sharedAt: new Map(shared.map((one) => [one.id, one.at])),
   };
 }
 
@@ -341,7 +358,8 @@ const amount = (value: unknown) => (typeof value === "number" ? value : null);
 function meaningOf(parts: Part[], context: Context): Meaning | null {
   const of = (type: string) => parts.filter((part) => part.type === type);
 
-  const [house] = of("household");
+  // Nobody made the private space on purpose, so it is no news.
+  const [house] = context.isPrivate ? [] : of("household");
   if (house?.isNew) return { kind: "home_added" };
   for (const person of of("membership")) {
     const aboutId = person.id;
@@ -363,6 +381,9 @@ function meaningOf(parts: Part[], context: Context): Meaning | null {
   const [thing] = of("thing");
   if (thing) {
     const bin = binned(thing);
+    // Out of the private space. There it is just gone, and here everybody hears of it.
+    if (thing.after["moved"] === "away") return null;
+    if (thing.after["moved"] === "here") return { kind: "thing_shared" };
     if (bin) return { kind: `thing_${bin}` };
     if (thing.isNew) return { kind: "thing_added" };
     if (has(thing, "archived_at"))
@@ -472,7 +493,7 @@ function wouldLose(parts: Part[], kind: ChangeKind, context: Context): boolean {
   const known = new Set(parts.map((part) => part.id));
   // Something later on a date of this change is seen in the history itself.
   const isDealtWith = (date: Shown) =>
-    date.status !== "open" || date.isPaid || (date.isSaid && !known.has(date.id));
+    date.isPaid || (!known.has(date.id) && (date.status !== "open" || date.isSaid));
   const ids = (type: ObjectType) => parts.filter((part) => part.type === type).map((part) => part.id);
   const own = new Set(parts.filter(stood).map((part) => part.id));
   switch (kind) {

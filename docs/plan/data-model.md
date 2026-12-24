@@ -39,7 +39,8 @@ The rules are in [the decision](../decisions/2026-12-24-private-items.md). This 
 So the wall between households also protects private things. Totals, history, downloads and AI connections of the shared home cannot reveal them, because they are not there. When the person leaves, their private things stay with them.
 
 - **Private to shared:** the page asks what goes along. *Everything* moves the thing with its payments, notes, proofs and history. *A fresh start* makes a shared copy and archives the private one. The copy has the name, details and schedules. Payments, notes, proofs, history and the `note` of the thing stay behind. The page shows what others will see, and says that sharing cannot be undone. Before *everything* is shared, it offers to erase what is in the bin under it, so that nobody else finds it.
-- **Every copy** (fresh start, private copy, copy of a home) starts at the date that is open in the original, with the same `due_on`, `due_km`, `guess_on`, `moved_to`, `needs_date` and `billed_idr`. It also takes along the last closed day, so the planner adds nothing before it. A schedule without an open date is not copied, so a paid bill never opens again. Things in the bin are not copied.
+- **Every copy** (fresh start, private copy, copy of a home) starts at the date that is open in the original, with the same `due_on`, `due_km`, `guess_on`, `moved_to`, `needs_date` and `billed_idr`. It also takes along the last closed day, so the planner adds nothing before it. A schedule without an open date is not copied, so a paid bill never opens again. Things in the bin are not copied. The last closed day comes along as a skipped date, so nobody reads from it when something was paid.
+- **History of a shared thing:** the home reads that somebody shared it. What happened before can be read there and not undone. In the personal space it is gone.
 - **Shared to private:** never, because others may have seen it. The page offers a private copy, and the shared thing stays.
 - A message outside the app about a private thing only says that something is due, without its name.
 - The connection of a shared home never sees private things. A person can make a separate connection for their own personal space, and the page asks for that explicitly.
@@ -166,7 +167,7 @@ A broken channel shows a notice in the app, and the message goes to the next wor
 Rules for the worker that erases:
 
 - The stored file goes first, then its row, then the thing. The database refuses another order.
-- A refused upload counts as thrown away until the worker clears it after a day. The command that shares a thing (stage 2) has to leave such a file out, because `share_thing` refuses while something is in the bin.
+- A refused upload counts as thrown away until the worker clears it after a day. `share_thing` erases such a file instead of taking it along.
 - What is erased also leaves `event`, with everything under it. A trigger does this.
 - `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. `ops` copies each row to the storage for backups, and the worker erases only after that copy exists. A restore reads the list **from there** and repeats it before the server starts: what was erased goes to the bin as erased, and the worker does the rest. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
 - Backups end after 35 days, and the privacy text says so.
