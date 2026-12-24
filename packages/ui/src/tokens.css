@@ -1,0 +1,17 @@
+/* Every color, corner and font of the app. The final look replaces the values in this file,
+   and no component names a color itself. Text on its background reaches 4.5 to 1,
+   and the edge of a control 3 to 1. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#ffffff, #161616);
+  --raised: light-dark(#f5f5f5, #232323);
+  --ink: light-dark(#1a1a1a, #f2f2f2);
+  --ink-quiet: light-dark(#595959, #b3b3b3);
+  --line: light-dark(#767676, #8c8c8c);
+  --action: light-dark(#1a1a1a, #f2f2f2);
+  --action-hover: light-dark(#404040, #cccccc);
+  --on-action: light-dark(#ffffff, #161616);
+  --focus: light-dark(#0b57d0, #a8c7fa);
+  --corner: 0.5rem;
+  --font: system-ui, sans-serif;
+}

@@ -1,0 +1,28 @@
+import { spawnSync } from "node:child_process";
+import { expect, test } from "vitest";
+
+const run = (...words: string[]) => {
+  const main = new URL("../src/main.ts", import.meta.url).pathname;
+  const { status, stdout, stderr } = spawnSync(process.execPath, [main, ...words], { encoding: "utf8" });
+  return { status, stdout, stderr };
+};
+
+test("it prints its version", () => {
+  expect(run("--version")).toEqual({
+    status: 0,
+    stdout: expect.stringMatching(/^\d+\.\d+\.\d+\n$/),
+    stderr: "",
+  });
+});
+
+test("help is a result, so it goes to stdout", () => {
+  expect(run("--help")).toEqual({ status: 0, stdout: expect.stringContaining("Usage:"), stderr: "" });
+});
+
+test.each([["dance"], ["--dance"], []])("wrong use ends with 2 and leaves stdout empty: %s", (...words) => {
+  expect(run(...words.filter(Boolean))).toEqual({
+    status: 2,
+    stdout: "",
+    stderr: expect.stringMatching(/.+/),
+  });
+});

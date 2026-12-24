@@ -150,6 +150,5 @@ WCAG 2.2 AA is the target. The design rules for focus, contrast and motion apply
 | Telegram could be blocked in Indonesia, or a person may not use it | In-app and email must work alone |
 | A free email plan has a daily limit | One summary for each person and day, and capacity kept free for sign-in codes. An alarm at 70% |
 | better-auth had many security reports in 2026, all fixed | Only the paths we need are open. Security updates within a day |
-| Storybook 11 with TypeScript 7 is untested here | Try it in stage 0. Fallback: TypeScript 6 for that package |
 | Drizzle 1 changes its API | We use the part that stays. A monthly trial upgrade |
 | Tax rules change each year | Dated data with a source, checked every January |
