@@ -1,0 +1,319 @@
+schema_version: "1.0"
+research_slug: household-features
+source_boundary: public-extended
+sources:
+  - id: S1
+    url: "https://jdih.kemenkeu.go.id/download/06195e1e-c66b-4254-b3b0-877cfa443aa3/35TAHUN2023PP.pdf"
+    title: "PP 35/2023, regional taxes (text extract)"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C1", "C2"]
+  - id: S2
+    url: "https://jdih.jabarprov.go.id/page/eksekusi_download/32/2025pg00320003.pdf"
+    title: "West Java regulation on vehicle tax, 2025"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C2", "C3"]
+  - id: S3
+    url: "https://pasal.id/en/peraturan/pergub/pergub-prov-kalimantan-barat-no-41-tahun-2024"
+    title: "West Kalimantan Pergub 41/2024 (mirror)"
+    tier: T2
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C3", "C6"]
+  - id: S4
+    url: "https://peraturan.bpk.go.id/Download/368337/Pergub%20Jawa%20Timur%20Nomor%2034%20Tahun%202024.pdf"
+    title: "East Java Pergub 34/2024"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C1", "C2"]
+  - id: S5
+    url: "https://jakarta.go.id/e-samsat"
+    title: "Jakarta e-Samsat page (plate renewal from 40 days before)"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S6
+    url: "https://peraturan.go.id/files/bn476-2021.pdf"
+    title: "Police Regulation 7/2021"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C4"]
+  - id: S7
+    url: "https://cnnindonesia.com/otomotif/20261130093222-579-1433075/bahaya-membiarkan-stnk-mati-tak-diurus-2-tahun"
+    title: "CNN Indonesia, 30 Nov 2026, deletion of STNK data"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C4"]
+  - id: S8
+    url: "https://oto.detik.com/berita/d-8554640/sim-mati-telat-sehari-harus-bikin-baru-ini-aturannya"
+    title: "detikOto, late SIM"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S9
+    url: "https://www.hukumonline.com/klinik/a/sanksi-telat-bayar-listrik-pln-lt69fa4ce9ac3fb/"
+    title: "Hukumonline, late electricity payment"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C5"]
+  - id: S10
+    url: "https://finansial.bisnis.com/read/20260423/215/1968683/ini-rincian-iuran-bpjs-kesehatan-terbaru-2026"
+    title: "Bisnis, BPJS contributions, 23 Apr 2026"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C5"]
+  - id: S11
+    url: "https://peraturan.go.id/files/perpres-no-59-tahun-2024.pdf"
+    title: "Perpres 59/2024, art. 42"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C5"]
+  - id: S12
+    url: "https://peraturan.bpk.go.id/Download/206622/SLN%20PERWAL%2026%20TAHUN%202022.pdf"
+    title: "Bandung Perwal 26/2022, water"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C6"]
+  - id: S13
+    url: "https://aetratangerang.co.id/wp-content/uploads/2020/07/Informasi-Pelanggan.pdf"
+    title: "Aetra Tangerang customer leaflet, 2020"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C6"]
+  - id: S14
+    url: "https://www.telkomsel.com/indihome/infoperiodetagihan"
+    title: "IndiHome billing periods"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S15
+    url: "https://pasal.id/peraturan/permen/permenpkp-no-4-tahun-2025"
+    title: "Permen PKP 4/2025, apartments (mirror, marked unreviewed)"
+    tier: T2
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S16
+    url: "https://news.ddtc.co.id/berita/daerah/1823102/ringankan-beban-wp-jatuh-tempo-pbb-p2-diperpanjang-sampai-31-oktober"
+    title: "DDTC, PBB date moved, Semarang Regency"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S17
+    url: "https://dayaauto.co.id/wp-content/uploads/2022/01/BeAT.pdf"
+    title: "Honda BeAT service book (dealer copy)"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S18
+    url: "https://auto2000.co.id/berita-dan-tips/jangka-waktu-servis-mobil-tips"
+    title: "Auto2000, service interval"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S19
+    url: "https://www.midea.com/id/blog/2026/jadwal-service-ac"
+    title: "Midea Indonesia, AC service (maker's advice)"
+    tier: T2
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S20
+    url: "https://icalendar.org/iCalendar-RFC-5545/3-3-10-recurrence-rule.html"
+    title: "iCalendar recurrence rule, RFC 5545 text"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S21
+    url: "https://www.pmc.gov.au/sites/default/files/2025-06/credit-cards-final-report.pdf"
+    title: "Credit card reminder trial, Australian Government"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C7"]
+  - id: S22
+    url: "https://orca.cardiff.ac.uk/id/eprint/185455/1/chi26c-sub3668-cam-i16.pdf"
+    title: "CHI 2026 study of household tools, 50 UK adults"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C8"]
+  - id: S23
+    url: "https://www.technologyreview.com/2022/05/10/1051954/chore-apps/amp/"
+    title: "MIT Technology Review, chore apps"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C8"]
+  - id: S24
+    url: "https://data.goodstats.id/statistic/34-perempuan-sering-kewalahan-urus-rumah-tangga-bagaimana-dengan-laki-laki-pzpdf"
+    title: "GoodStats, Populix household survey 2026"
+    tier: T2
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S25
+    url: "https://esafety.gov.au/industry/safety-by-design/industry-guides/safety-by-design-guide-to-preventing-coercive-control-facilitated-by-technology/part-4-practical-measures-to-address-coercive-control"
+    title: "eSafety Commissioner, coercive control guide"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S26
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5428074"
+    title: "Why people abandon self-tracking, 2016"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S27
+    url: "https://www.nngroup.com/articles/mobile-tutorials/"
+    title: "Nielsen Norman Group, tutorials"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C9"]
+  - id: S28
+    url: "https://www.chameleon.io/blog/mastering-product-tours"
+    title: "Chameleon, tour completion (vendor data)"
+    tier: T2
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C9"]
+  - id: S29
+    url: "https://www.pwc.com/id/en/pwc-publications/services-publications/digital-publications/government-regulation-33-2026-personal-data-protection.html"
+    title: "PwC Indonesia on PP 33/2026"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C10"]
+  - id: S30
+    url: "https://siplawfirm.id/id/publikasi/pp-33-2026-pelindungan-data-pribadi-kewajiban-korporasi"
+    title: "SIP Law Firm on PP 33/2026"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C10", "C11"]
+  - id: S31
+    url: "https://eprints2.undip.ac.id/40970/3/S_AP_Auralia%20Zahra%20Dhia1.pdf"
+    title: "Samsat Semarang Regency survey, in an Undip thesis"
+    tier: T2
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C12"]
+  - id: S32
+    url: "https://news.ddtc.co.id/berita/daerah/41133/tunggakan-pajak-motor-daerah-ini-tembus-rp12-m-mayoritas-karena-lupa"
+    title: "DDTC, Samsat Blora survey, 2022"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C12"]
+  - id: S33
+    url: "https://mojok.co/liputan/harian/orang-desa-ogah-bayar-pajak-motor-perpanjang-stnk-di-samsat/"
+    title: "Mojok, why villagers skip vehicle tax"
+    tier: T2
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: ["C12"]
+  - id: S34
+    url: "https://datareportal.com/reports/digital-2027-indonesia"
+    title: "DataReportal Digital 2027 Indonesia (GWI, Q2 2026)"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S35
+    url: "https://inet.detik.com/law-and-policy/d-8219016/konten-negatif-tak-turun-whatsapp-telegram-discord-bisa-diblokir"
+    title: "detikInet, Nov 2025, possible blocking of chat apps"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S36
+    url: "https://support.1password.com/add-remove-family-members/"
+    title: "1Password, removed family members"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S37
+    url: "https://bitwarden.com/help/delete-your-account.md"
+    title: "Bitwarden, deleting an account"
+    tier: T0
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+  - id: S38
+    url: "https://www.metrotvnews.com/read/kWDCzMJ3-daftar-hari-libur-nasional-dan-cuti-bersama-2027"
+    title: "Metro TV, public holidays and collective leave 2027"
+    tier: T1
+    fetch_status: verified
+    accessed_date: "2026-12-24"
+    claim_ids: []
+claims:
+  - id: C1
+    text: "Vehicle tax interest is 1% a month, at most 24 months"
+    source_ids: ["S1", "S4"]
+    confidence: {"headline": 83, "SQ": 90, "EC": 80, "CG": 92, "CO": 75, "VR": 82}
+  - id: C2
+    text: "The yearly vehicle tax date stays the same after a late payment"
+    source_ids: ["S1", "S2", "S4"]
+    confidence: {"headline": 55, "SQ": 75, "EC": 45, "CG": 45, "CO": 50, "VR": 60}
+  - id: C3
+    text: "The window for paying vehicle tax early differs by province"
+    source_ids: ["S2", "S3"]
+    confidence: {"headline": 67, "SQ": 75, "EC": 55, "CG": 90, "CO": 45, "VR": 75}
+  - id: C4
+    text: "STNK data can be deleted two years after the five-year expiry, after three warnings"
+    source_ids: ["S6", "S7"]
+    confidence: {"headline": 81, "SQ": 90, "EC": 70, "CG": 92, "CO": 75, "VR": 80}
+  - id: C5
+    text: "Electricity is due on the 20th. BPJS is due on the 10th and cover stops on the 1st"
+    source_ids: ["S9", "S10", "S11"]
+    confidence: {"headline": 80, "SQ": 82, "EC": 65, "CG": 90, "CO": 80, "VR": 82}
+  - id: C6
+    text: "Holiday rules differ by biller"
+    source_ids: ["S3", "S12", "S13"]
+    confidence: {"headline": 69, "SQ": 75, "EC": 60, "CG": 92, "CO": 50, "VR": 70}
+  - id: C7
+    text: "Messages a week ahead can raise payment, and text messages beat email"
+    source_ids: ["S21"]
+    confidence: {"headline": 61, "SQ": 90, "EC": 30, "CG": 75, "CO": 35, "VR": 82}
+  - id: C8
+    text: "One named person per task works better than reminding everyone"
+    source_ids: ["S22", "S23"]
+    confidence: {"headline": 48, "SQ": 65, "EC": 30, "CG": 35, "CO": 35, "VR": 75}
+  - id: C9
+    text: "Short, optional tours are the safer design"
+    source_ids: ["S27", "S28"]
+    confidence: {"headline": 61, "SQ": 65, "EC": 50, "CG": 65, "CO": 45, "VR": 82}
+  - id: C10
+    text: "PP 33/2026 applies from 16 January 2027"
+    source_ids: ["S29", "S30"]
+    confidence: {"headline": 82, "SQ": 75, "EC": 75, "CG": 95, "CO": 85, "VR": 80}
+  - id: C11
+    text: "Its household exemption does not cover hosting other families"
+    source_ids: ["S30"]
+    confidence: {"headline": 49, "SQ": 60, "EC": 30, "CG": 45, "CO": 45, "VR": 65}
+  - id: C12
+    text: "Forgetting is a leading reason for late vehicle tax"
+    source_ids: ["S31", "S32", "S33"]
+    confidence: {"headline": 55, "SQ": 50, "EC": 50, "CG": 80, "CO": 35, "VR": 65}
