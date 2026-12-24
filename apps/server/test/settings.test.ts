@@ -36,6 +36,7 @@ test.each([
   "postgres://postgres:secret@db/app",
   "postgres://app_worker:secret@db/app",
   "postgres://app_web@db/app",
+  "postgres://app_web:se/cret@db/app",
   "postgres://app_web:secret@db/app?user=postgres",
 ])("the server refuses another login: %s", (url) => {
   expect(() => readSettings("server", { ...good, DATABASE_WEB_URL: url })).toThrow(/: DATABASE_WEB_URL$/);

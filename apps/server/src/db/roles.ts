@@ -15,7 +15,7 @@ export type LoginUrls = Record<Login, string>;
 
 /**
  * Makes the logins, gives each the password from its URL, and closes what PostgreSQL
- * leaves open for everybody. Can run at every start.
+ * leaves open for everybody in this database. Can run at every start.
  */
 export async function prepareRoles(db: ClientBase, urls: LoginUrls): Promise<void> {
   await db.query("begin");

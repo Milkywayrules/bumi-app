@@ -60,7 +60,11 @@ test("no SQL is put together from text", () => {
   assert.equal(server("db.query({ text: `select ${id}` });"), 1);
   assert.equal(server('db.query(start + "select");'), 1);
   assert.equal(server("db.query(/* x */ `${id}`);"), 1);
-  assert.equal(server("db.query?.(`${id}`);"), 1);
+  for (const odd of ["db.query?.", "db.query!", 'db["query"]', "db.query /* x */", "db.query.call"]) {
+    assert.equal(server(`${odd}(\`\${id}\`);`), 1, odd);
+  }
+  assert.equal(server("const { query } = db;"), 1);
+  assert.equal(server("sql?.raw(id)"), 1);
   assert.equal(server("db.query<{ a: () => Map<string, number> }>(`${id}`);"), 1);
   assert.equal(server("db.query<{ a: Map<string, number> }>(`costs $1 and $$`, [id]);"), 0);
   assert.equal(server("db.execute(sql`select 1 where id = ${id}`);"), 0);

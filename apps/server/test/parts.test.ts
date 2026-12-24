@@ -71,6 +71,25 @@ test("worker and server start on an empty database, give signs of life and stop 
   expect(worker.output() + server.output()).not.toContain(password);
 });
 
+test("the server stops at once, also while it waits for a site that never answers", async () => {
+  const { urls } = await newDatabase();
+  let asked = false;
+  const silent = createServer(() => void (asked = true)).listen(0, "127.0.0.1");
+  await once(silent, "listening");
+  const { child } = run("api", {
+    APP_ENV: "local",
+    PUBLIC_URL: `http://127.0.0.1:${(silent.address() as AddressInfo).port}`,
+    PORT: "0",
+    DATABASE_WEB_URL: urls.app_web,
+  });
+  await until(() => asked);
+  const started = performance.now();
+  expect(await stopped(child)).toBe(0);
+  expect(performance.now() - started).toBeLessThan(3_000);
+  silent.closeAllConnections();
+  silent.close();
+});
+
 test("a part without its settings ends at once and says which are missing", async () => {
   const { child, output } = run("worker", { APP_ENV: "staging" });
   expect((await once(child, "exit"))[0]).toBe(1);

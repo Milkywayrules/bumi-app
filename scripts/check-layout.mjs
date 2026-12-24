@@ -33,7 +33,7 @@ function builtSql(path, text) {
   const starts = [];
   for (const call of text.matchAll(/\.(?:query|execute)\b/g)) {
     let at = call.index + call[0].length;
-    if (text.startsWith("?.", at)) at += 2;
+    at += /^(?:\s|!|\?\.)*/.exec(text.slice(at, at + 50))[0].length;
     if (text[at] === "<") {
       let depth = 0;
       do {
@@ -41,13 +41,15 @@ function builtSql(path, text) {
         if (!arrow) depth += { "<": 1, ">": -1 }[text[at]] ?? 0;
       } while (++at < text.length && depth > 0);
     }
-    if (text[at] !== "(") continue; // not a call
-    const rest = text.slice(at + 1);
+    // Without a call right here, the function could be handed on and called where nobody looks.
+    const rest = text[at] === "(" ? text.slice(at + 1) : "";
     const plain = /^\s*(?:"[^"\n]*"|'[^'\n]*'|sql`[^`]*`|`(?:[^`$]|\$(?!\{))*`)?\s*[,)]/.test(rest);
     const known = knownSql[path]?.some((name) => rest.startsWith(`${name})`));
     if (!plain && !known) starts.push(call.index);
   }
-  for (const raw of text.matchAll(/\bsql\s*\.\s*raw\b/g)) starts.push(raw.index);
+  const hidden =
+    /\bsql\s*\??\.\s*raw\b|\[\s*["'`](?:query|execute|raw)["'`]\s*\]|\{[^{}]{0,200}\b(?:query|execute)\b[^{}]{0,200}\}\s*=[^=]/g;
+  for (const { index } of text.matchAll(hidden)) starts.push(index);
   return starts.map((start) => text.slice(0, start).split("\n").length);
 }
 
@@ -84,7 +86,7 @@ export function problems(files, name) {
       }
     }
     if (!/\.(m|c)?[jt]sx?$|\.css$/.test(path)) continue;
-    if (!/(^|\/)tests?\//.test(path)) {
+    if (path.startsWith("apps/server/src/")) {
       for (const line of builtSql(path, text)) {
         found.push(`${path}:${line} runs SQL that is not one plain text. Write it there and use parameters`);
       }

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { StartError } from "./process.ts";
 
-const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
+// `abort`, because the check of the login below cannot read an address that is not one.
+const databaseUrl = z.url({ protocol: /^postgres(ql)?$/, abort: true });
 // Each door has its own login. With the administrator here, every wall would be gone without a word.
 const databaseUrlOf = (login: string) =>
   databaseUrl.refine((text) => {
@@ -23,7 +24,7 @@ const everyPart = z.object({
 
 const parts = {
   server: everyPart.extend({
-    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    PORT: z.coerce.number().int().min(0).max(65535).default(3000),
     DATABASE_WEB_URL: databaseUrlOf("app_web"),
   }),
   worker: everyPart.extend({
