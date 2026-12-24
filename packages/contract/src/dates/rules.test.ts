@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { changeRule, dateAt, fixedDays, giveDate, plan, settle, undo } from "./index.ts";
-import type { PlannedDate, Rule, StoredDate } from "./index.ts";
+import type { How, PlannedDate, Rule, StoredDate } from "./index.ts";
 
 const rule = (changes: Partial<Rule>): Rule => ({
   mode: "fixed",
@@ -35,7 +35,7 @@ function press(
   now: Rule,
   dates: StoredDate[],
   index: number,
-  how: Parameters<typeof settle>[2],
+  how: How,
   today: string,
 ): { rule: Rule; dates: StoredDate[] } {
   const date = dates[index];
@@ -80,7 +80,13 @@ test("a date that comes once has no second one", () => {
   const [first, ...rest] = plan(once, [], "2027-01-01");
   expect(first?.dueOn).toBe("2027-05-01");
   expect(rest).toEqual([]);
-  const after = press(once, [stored(first!)], 0, { type: "done", settledOn: "2027-04-01" }, "2027-04-01");
+  const after = press(
+    once,
+    [stored(first!)],
+    0,
+    { type: "done", today: "2027-04-01", settledOn: "2027-04-01" },
+    "2027-04-01",
+  );
   expect(after.rule).toEqual(once);
   expect(open(after.dates)).toEqual([]);
 });
@@ -132,15 +138,15 @@ test("a worker that slept for months skips no bill", () => {
 });
 
 test("one run adds at most 100 dates, and the next run goes on without a gap", () => {
-  const daily = rule({ everyUnit: "day", anchorDate: "2020-01-01" });
-  const first = plan(daily, [], "2027-01-01", { from: "2020-01-01" });
+  const daily = rule({ everyUnit: "day", anchorDate: "2026-01-01" });
+  const first = plan(daily, [], "2027-01-01", { from: "2026-01-01" });
   expect(first).toHaveLength(100);
   const second = plan(
     daily,
     first.map((date) => stored(date)),
     "2027-01-01",
   );
-  expect(second[0]).toMatchObject({ seq: 100, dueOn: "2020-04-10" });
+  expect(second[0]).toMatchObject({ seq: 100, dueOn: "2026-04-11" });
 });
 
 test.each([
@@ -149,7 +155,7 @@ test.each([
 ])("vehicle tax paid %s keeps its yearly day", (_, settledOn) => {
   const tax = rule({ everyUnit: "year", anchorDate: "2027-05-14" });
   const dates = plan(tax, [], "2027-04-01").map((date) => stored(date));
-  const after = press(tax, dates, 0, { type: "done", settledOn }, settledOn);
+  const after = press(tax, dates, 0, { type: "done", today: settledOn, settledOn }, settledOn);
   expect(after.rule).toEqual(tax);
   expect(days(open(after.dates))).toEqual(["2028-05-14"]);
 });
@@ -159,7 +165,13 @@ test("a bill that is paid months ahead always gets a next one", () => {
   now.dates = plan(now.rule, [], "2027-01-01").map((date) => stored(date));
   for (const expected of ["2027-02-20", "2027-03-20", "2027-04-20"]) {
     const index = now.dates.findIndex((date) => date.status === "open");
-    now = press(now.rule, now.dates, index, { type: "done", settledOn: "2027-01-01" }, "2027-01-01");
+    now = press(
+      now.rule,
+      now.dates,
+      index,
+      { type: "done", today: "2027-01-01", settledOn: "2027-01-01" },
+      "2027-01-01",
+    );
     expect(open(now.dates)[0]?.dueOn).toBe(expected);
   }
 });
@@ -167,7 +179,13 @@ test("a bill that is paid months ahead always gets a next one", () => {
 test("a property tax date that moves for one year returns the next year", () => {
   const tax = rule({ everyUnit: "year", anchorDate: "2026-09-30" });
   const dates = [stored(dateAt(tax, 0)!, { movedTo: "2026-10-31" })];
-  const after = press(tax, dates, 0, { type: "done", settledOn: "2026-10-30" }, "2026-10-30");
+  const after = press(
+    tax,
+    dates,
+    0,
+    { type: "done", today: "2026-10-30", settledOn: "2026-10-30" },
+    "2026-10-30",
+  );
   expect(days(open(after.dates))).toEqual(["2027-09-30"]);
 });
 
@@ -175,7 +193,13 @@ test("the AC is counted from the day it was cleaned", () => {
   const ac = rule({ mode: "from_completion", everyN: 3, anchorDate: "2027-03-01" });
   const dates = plan(ac, [], "2027-03-02").map((date) => stored(date));
   expect(days(dates)).toEqual(["2027-06-01"]);
-  const after = press(ac, dates, 0, { type: "done", settledOn: "2027-06-11" }, "2027-06-11");
+  const after = press(
+    ac,
+    dates,
+    0,
+    { type: "done", today: "2027-06-11", settledOn: "2027-06-11" },
+    "2027-06-11",
+  );
   expect(after.rule).toMatchObject({ anchorDate: "2027-06-11", ruleVersion: 2 });
   expect(open(after.dates)).toMatchObject([{ seq: 1, ruleVersion: 2, dueOn: "2027-09-11" }]);
 });
@@ -189,7 +213,13 @@ test("work done two weeks late leaves one open date", () => {
   });
   const dates = plan(filter, [], "2027-01-05").map((date) => stored(date));
   expect(days(dates)).toEqual(["2027-01-18"]);
-  const after = press(filter, dates, 0, { type: "done", settledOn: "2027-02-01" }, "2027-02-01");
+  const after = press(
+    filter,
+    dates,
+    0,
+    { type: "done", today: "2027-02-01", settledOn: "2027-02-01" },
+    "2027-02-01",
+  );
   expect(days(open(after.dates))).toEqual(["2027-02-15"]);
 });
 
@@ -202,7 +232,13 @@ test("work done early gets a next date, even one before the old date", () => {
   });
   const dates = plan(filter, [], "2027-01-06").map((date) => stored(date));
   expect(days(dates)).toEqual(["2027-01-20"]);
-  const after = press(filter, dates, 0, { type: "done", settledOn: "2027-01-03" }, "2027-01-03");
+  const after = press(
+    filter,
+    dates,
+    0,
+    { type: "done", today: "2027-01-03", settledOn: "2027-01-03" },
+    "2027-01-03",
+  );
   expect(days(open(after.dates))).toEqual(["2027-01-17"]);
 });
 
@@ -216,12 +252,14 @@ test("oil is due by kilometres or by date", () => {
 
 test("a service without the odometer is refused, and with it both counters start again", () => {
   const date = stored(dateAt(oil, 1)!);
-  expect(settle(oil, date, { type: "done", settledOn: "2027-03-01" })).toEqual({
+  expect(settle(oil, date, { type: "done", today: "2027-03-01", settledOn: "2027-03-01" })).toEqual({
     ok: false,
     path: "odometerKm",
     code: "odometer_required",
   });
-  expect(settle(oil, date, { type: "done", settledOn: "2027-03-01", odometerKm: 11_900 })).toMatchObject({
+  expect(
+    settle(oil, date, { type: "done", today: "2027-03-01", settledOn: "2027-03-01", odometerKm: 11_900 }),
+  ).toMatchObject({
     ok: true,
     rule: { anchorDate: "2027-03-01", anchorKm: 11_900, ruleVersion: 2 },
     next: { seq: 1, dueOn: "2027-06-01", dueKm: 13_900 },
@@ -236,17 +274,54 @@ test("skipping counts from the date that was due, and gives one after today", ()
     next: { seq: 1, dueOn: "2027-03-28" },
   });
   expect(settle(ac, date, { type: "skip", today: "2027-05-28" })).toMatchObject({
-    rule: { anchorDate: "2027-02-28", ruleVersion: 2 },
-    next: { seq: 4, dueOn: "2027-06-28" },
+    rule: { anchorDate: "2027-05-28", ruleVersion: 2 },
+    next: { seq: 1, dueOn: "2027-06-28" },
   });
 });
 
-test("skipping an oil change also passes the kilometres that are on the clock", () => {
-  const date = stored(dateAt(oil, 1)!);
-  expect(settle(oil, date, { type: "skip", today: "2027-04-11", odometerKm: 14_500 })).toMatchObject({
-    rule: { anchorDate: "2027-04-10", anchorKm: 12_000 },
-    next: { seq: 2, dueOn: "2027-10-10", dueKm: 16_000 },
+test("skipping passes the date and the kilometres each on its own", () => {
+  const date = stored(dateAt(oil, 1)!); // 10 April 2027 or 12,000 km
+  const skip = (today: string, odometerKm?: number) => {
+    const result = settle(oil, date, { type: "skip", today, odometerKm });
+    return result.ok && [result.next?.seq, result.next?.dueOn, result.next?.dueKm];
+  };
+  expect(skip("2027-04-11")).toEqual([1, "2027-07-10", 14_000]);
+  expect(skip("2027-04-11", 14_500)).toEqual([1, "2027-07-10", 16_000]);
+  expect(skip("2028-01-11", 12_100)).toEqual([1, "2028-04-10", 14_000]);
+  expect(skip("2027-04-11", 20_100)).toEqual([1, "2027-07-10", 22_000]);
+  // A mistyped odometer cannot push the date away.
+  expect(skip("2027-04-11", 9_999_999)).toEqual([1, "2027-07-10", 9_999_999]);
+});
+
+test("a skipped 31st is still after today when a short month cuts it", () => {
+  const ac = rule({ mode: "from_completion", anchorDate: "2026-12-31" });
+  const date = stored(dateAt(ac, 1)!);
+  expect(date.dueOn).toBe("2027-01-31");
+  expect(settle(ac, date, { type: "skip", today: "2027-03-30" })).toMatchObject({
+    next: { dueOn: "2027-04-30" },
   });
+});
+
+test("changing a rule after a late skip does not bring an old date back", () => {
+  const ac = rule({ mode: "from_completion", everyN: 3, anchorDate: "2027-01-10" });
+  const dates = plan(ac, [], "2027-01-11").map((date) => stored(date));
+  const after = press(ac, dates, 0, { type: "skip", today: "2028-01-11" }, "2028-01-11");
+  expect(days(open(after.dates))).toEqual(["2028-04-10"]);
+  const changed = changeRule(after.rule, { endsOn: "2030-01-01" }, after.dates, "2028-01-12");
+  const kept = after.dates.map((date): StoredDate =>
+    changed.replace.includes(date) ? { ...date, status: "replaced" } : date,
+  );
+  expect(days(plan(changed.rule, kept, "2028-01-12"))).toEqual(["2028-04-10"]);
+});
+
+test("a day in the future cannot be the day when it was done", () => {
+  const how = { type: "done", today: "2027-04-10", settledOn: "2062-04-10" } as const;
+  for (const each of [oil, rule({}), token])
+    expect(settle(each, stored(dateAt(each, 1)!), how)).toEqual({
+      ok: false,
+      path: "settledOn",
+      code: "date_in_future",
+    });
 });
 
 const licence = rule({ mode: "from_document", everyN: 5, everyUnit: "year", anchorDate: "2027-05-14" });
@@ -254,7 +329,7 @@ const licence = rule({ mode: "from_document", everyN: 5, everyUnit: "year", anch
 test("a licence takes its next date from the new card", () => {
   const dates = plan(licence, [], "2027-01-01").map((date) => stored(date));
   expect(dates).toMatchObject([{ seq: 0, dueOn: "2027-05-14" }]);
-  const how = { type: "done", settledOn: "2027-05-02", newDueOn: "2032-05-02" } as const;
+  const how = { type: "done", today: "2027-05-02", settledOn: "2027-05-02", newDueOn: "2032-05-02" } as const;
   const after = press(licence, dates, 0, how, "2027-05-02");
   expect(after.rule).toMatchObject({ anchorDate: "2032-05-02", ruleVersion: 2 });
   expect(open(after.dates)).toMatchObject([{ seq: 0, dueOn: "2032-05-02", needsDate: false }]);
@@ -262,10 +337,16 @@ test("a licence takes its next date from the new card", () => {
 
 test("a licence without the new date stays on the list until somebody gives it", () => {
   const dates = plan(licence, [], "2027-01-01").map((date) => stored(date));
-  const after = press(licence, dates, 0, { type: "done", settledOn: "2027-05-02" }, "2027-05-02");
+  const after = press(
+    licence,
+    dates,
+    0,
+    { type: "done", today: "2027-05-02", settledOn: "2027-05-02" },
+    "2027-05-02",
+  );
   expect(open(after.dates)).toMatchObject([{ ruleVersion: 2, seq: 0, dueOn: null, needsDate: true }]);
   expect(plan(after.rule, after.dates, "2028-01-01")).toEqual([]);
-  const given = giveDate(after.rule, open(after.dates)[0]!, "2032-05-02");
+  const given = giveDate(after.rule, open(after.dates)[0]!, "2032-05-02", after.dates);
   expect(given).toMatchObject({
     ok: true,
     rule: { anchorDate: "2032-05-02", ruleVersion: 2 },
@@ -279,7 +360,7 @@ test("the date on the new card must be later than the old one and the day of ren
     ["2027-05-02", "2027-05-14"],
     ["2028-06-01", "2028-06-01"],
   ] as const)
-    expect(settle(licence, date, { type: "done", settledOn, newDueOn })).toEqual({
+    expect(settle(licence, date, { type: "done", today: settledOn, settledOn, newDueOn })).toEqual({
       ok: false,
       path: "newDueOn",
       code: "date_in_past",
@@ -293,6 +374,7 @@ test("a token is estimated from the last purchases", () => {
   expect(days(dates)).toEqual(["2027-01-31"]);
   const how = {
     type: "done",
+    today: "2027-01-21",
     settledOn: "2027-01-21",
     purchases: ["2026-12-12", "2027-01-01", "2027-01-21"],
   } as const;
@@ -302,12 +384,21 @@ test("a token is estimated from the last purchases", () => {
 });
 
 test("the first purchase keeps the gap that the person gave", () => {
-  const result = settle(token, stored(dateAt(token, 1)!), { type: "done", settledOn: "2027-01-28" });
+  const result = settle(token, stored(dateAt(token, 1)!), {
+    type: "done",
+    today: "2027-01-28",
+    settledOn: "2027-01-28",
+  });
   expect(result).toMatchObject({ rule: { everyN: 30 }, next: { dueOn: "2027-02-27" } });
 });
 
 test("a purchase that is written down later does not move the count back", () => {
-  const how = { type: "done", settledOn: "2027-01-11", purchases: ["2027-01-01", "2027-01-21"] } as const;
+  const how = {
+    type: "done",
+    today: "2027-01-22",
+    settledOn: "2027-01-11",
+    purchases: ["2027-01-01", "2027-01-21"],
+  } as const;
   expect(settle(token, stored(dateAt(token, 1)!), how)).toMatchObject({
     rule: { anchorDate: "2027-01-21", everyN: 10 },
   });
@@ -329,7 +420,7 @@ test.each([
   ["estimated", token, { purchases: ["2027-01-01", "2027-04-10"] }],
 ] as const)("%s: done, undone and done again gives the same next date, once", (_, start, more) => {
   const today = "2027-04-10";
-  const how = { type: "done", settledOn: today, ...more } as const;
+  const how = { type: "done", today, settledOn: today, ...more } as const;
   const dates = plan(start, [], start.anchorDate!).map((date) => stored(date));
   const first = press(start, dates, 0, how, today);
 
@@ -428,11 +519,65 @@ test("an oil change that the kilometres made late stays after a change of the ru
   expect(changeRule(oil, { everyKm: 3000 }, [date], "2027-02-19").replace).toEqual([date]);
 });
 
-test("a missing date cannot be filled in with the old one", () => {
-  const asked: PlannedDate = { ruleVersion: 2, seq: 0, dueOn: null, dueKm: null, needsDate: true };
-  expect(giveDate(licence, asked, "2027-05-14")).toEqual({
-    ok: false,
-    path: "newDueOn",
+test("a missing date must be later than the old date and the day of renewal", () => {
+  const how = { type: "done", today: "2028-06-01", settledOn: "2028-06-01" } as const;
+  const after = press(licence, [stored(dateAt(licence, 0)!)], 0, how, "2028-06-01");
+  const asked = open(after.dates)[0]!;
+  for (const wrong of ["2027-05-14", "2028-01-01", "2028-06-01"])
+    expect(giveDate(after.rule, asked, wrong, after.dates)).toEqual({
+      ok: false,
+      path: "newDueOn",
+      code: "date_in_past",
+    });
+  // The rule may hold any anchor by now. Only what was closed counts.
+  const edited = { ...after.rule, anchorDate: "2033-06-01" };
+  expect(giveDate(edited, asked, "2033-06-01", after.dates)).toMatchObject({ ok: true });
+});
+
+test("a licence that waits for its date still waits after a change of the rule", () => {
+  const how = { type: "done", today: "2027-05-02", settledOn: "2027-05-02" } as const;
+  const after = press(licence, [stored(dateAt(licence, 0)!)], 0, how, "2027-05-02");
+  const changed = changeRule(after.rule, { everyN: 4 }, after.dates, "2027-05-03");
+  expect(changed.replace).toHaveLength(1);
+  const kept = after.dates.map((date): StoredDate =>
+    changed.replace.includes(date) ? { ...date, status: "replaced" } : date,
+  );
+  expect(plan(changed.rule, kept, "2027-05-03")).toEqual([
+    { ruleVersion: 3, seq: 0, dueOn: null, dueKm: null, needsDate: true },
+  ]);
+});
+
+test("a licence can be skipped with its new date, and not with an old one", () => {
+  const date = stored(dateAt(licence, 0)!);
+  expect(settle(licence, date, { type: "skip", today: "2027-05-20", newDueOn: "2027-05-20" })).toMatchObject({
     code: "date_in_past",
   });
+  expect(settle(licence, date, { type: "skip", today: "2027-05-20", newDueOn: "2032-05-20" })).toMatchObject({
+    next: { dueOn: "2032-05-20" },
+  });
+});
+
+test("a purchase day in the future does not count", () => {
+  const how = {
+    type: "done",
+    today: "2027-01-21",
+    settledOn: "2027-01-21",
+    purchases: ["2027-01-01", "2062-01-01"],
+  } as const;
+  expect(settle(token, stored(dateAt(token, 1)!), how)).toMatchObject({
+    rule: { anchorDate: "2027-01-21", everyN: 20 },
+  });
+});
+
+test("a mistyped year makes no thousand open bills", () => {
+  const bill = rule({ anchorDate: "1926-12-20" });
+  const dates = plan(bill, [], "2026-12-24", { from: "1926-12-20" });
+  expect(dates[0]?.dueOn).toBe("2026-01-20");
+  expect(dates).toHaveLength(14);
+});
+
+test("undo brings the old gap back only where doing it had changed the gap", () => {
+  const before = { anchorDate: "2027-01-10", anchorKm: 10_000, everyN: 3 };
+  expect(undo({ ...oil, everyN: 90, everyUnit: "day" }, before).rule.everyN).toBe(90);
+  expect(undo({ ...token, everyN: 20 }, { ...before, everyN: 30 }).rule.everyN).toBe(30);
 });

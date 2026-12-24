@@ -41,6 +41,15 @@ export const isClosedDay = maybeClosed;
 export const workDayBefore = (day: Day, calendar: Calendar): Day =>
   walk(addDays(day, -1), -1, (at) => maybeClosed(at, calendar));
 
+/** The earliest and the latest day that can be the last one to pay in time. */
+function payRange(dueOn: Day, onClosedDay: OnClosedDay | null, calendar: Calendar): { from: Day; to: Day } {
+  const step = onClosedDay === "earlier" ? -1 : 1;
+  const strict = walk(dueOn, step, (at) => maybeClosed(at, calendar));
+  const loose = walk(dueOn, step, (at) => surelyClosed(at, calendar));
+  if (onClosedDay === null) return { from: dueOn, to: strict };
+  return strict < loose ? { from: strict, to: loose } : { from: loose, to: strict };
+}
+
 /**
  * The last day on which this bill can be paid in time. When it is not `sure`, the day is the
  * earliest that is possible, so that nobody pays late because of us. `null` means that the rule
@@ -51,19 +60,21 @@ export function lastDayToPay(
   onClosedDay: OnClosedDay | null,
   calendar: Calendar,
 ): { day: Day; sure: boolean } {
-  if (onClosedDay === null)
-    return { day: dueOn, sure: known(dueOn, calendar) && !maybeClosed(dueOn, calendar) };
-  const step = onClosedDay === "later" ? 1 : -1;
-  const strict = walk(dueOn, step, (at) => maybeClosed(at, calendar));
-  const loose = walk(dueOn, step, (at) => surelyClosed(at, calendar));
-  const day = strict < loose ? strict : loose;
-  return { day, sure: strict === loose && known(dueOn, calendar) && known(day, calendar) };
+  const { from, to } = payRange(dueOn, onClosedDay, calendar);
+  return { day: from, sure: from === to && known(dueOn, calendar) && known(from, calendar) };
 }
 
-/** True when it was paid after the last day that the rule allows. */
-export const paidLate = (
+const longestHoliday = 14;
+
+/** Whether it was paid after the last day that the rule allows. Null means that we cannot tell. */
+export function paidLate(
   dueOn: Day,
   settledOn: Day,
   onClosedDay: OnClosedDay | null,
   calendar: Calendar,
-): boolean => settledOn > dueOn && settledOn > lastDayToPay(dueOn, onClosedDay, calendar).day;
+): boolean | null {
+  const { from, to } = payRange(dueOn, onClosedDay, calendar);
+  if (settledOn <= from) return false;
+  const latest = known(dueOn, calendar) && known(to, calendar) ? to : addDays(to, longestHoliday);
+  return settledOn > latest ? true : null;
+}

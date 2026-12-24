@@ -31,8 +31,8 @@ export type Template = {
   checkNext: "always" | "when_late" | null;
   /** First day of the rule, or null when the source does not say it. */
   validFrom: Day | null;
-  /** Null means that the interval is our own suggestion. */
-  source: Source | null;
+  /** Empty means that the interval is our own suggestion. */
+  sources: readonly Source[];
 };
 
 const monthly = [-7, -1, 0, 1, 8, 15, 22];
@@ -55,7 +55,7 @@ const monthlyBill = {
   consequence: null,
   checkNext: null,
   validFrom: null,
-  source: null,
+  sources: [],
 } as const satisfies Omit<Template, "id">;
 
 const yearlyBill = { ...monthlyBill, everyUnit: "year", remindDays: yearly } as const;
@@ -73,11 +73,13 @@ const indihome = {
   ...monthlyBill,
   askFor: null,
   consequence: { code: "blocked", when: "next_day" },
-  source: {
-    title: "Telkomsel, periode tagihan IndiHome",
-    url: "https://www.telkomsel.com/indihome/infoperiodetagihan",
-    checkedOn,
-  },
+  sources: [
+    {
+      title: "Telkomsel, periode tagihan IndiHome",
+      url: "https://www.telkomsel.com/indihome/infoperiodetagihan",
+      checkedOn,
+    },
+  ],
 } as const;
 
 export const templates = [
@@ -86,11 +88,13 @@ export const templates = [
     id: "electricity",
     dueDay: 20,
     askFor: null,
-    source: {
-      title: "Hukumonline, sanksi telat bayar listrik PLN",
-      url: "https://www.hukumonline.com/klinik/a/sanksi-telat-bayar-listrik-pln-lt69fa4ce9ac3fb/",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "Hukumonline, sanksi telat bayar listrik PLN",
+        url: "https://www.hukumonline.com/klinik/a/sanksi-telat-bayar-listrik-pln-lt69fa4ce9ac3fb/",
+        checkedOn,
+      },
+    ],
   },
   {
     ...monthlyBill,
@@ -110,21 +114,25 @@ export const templates = [
     askFor: null,
     onClosedDay: "later",
     validFrom: "2022-03-18",
-    source: {
-      title: "Perwal Bandung 26/2022, pasal 32",
-      url: "https://peraturan.bpk.go.id/Download/206622/SLN%20PERWAL%2026%20TAHUN%202022.pdf",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "Perwal Bandung 26/2022, pasal 32",
+        url: "https://peraturan.bpk.go.id/Download/206622/SLN%20PERWAL%2026%20TAHUN%202022.pdf",
+        checkedOn,
+      },
+    ],
   },
   {
     ...monthlyBill,
     id: "water-aetra-tangerang",
     onClosedDay: "earlier",
-    source: {
-      title: "Aetra Tangerang, informasi pelanggan 2020",
-      url: "https://aetratangerang.co.id/wp-content/uploads/2020/07/Informasi-Pelanggan.pdf",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "Aetra Tangerang, informasi pelanggan 2020",
+        url: "https://aetratangerang.co.id/wp-content/uploads/2020/07/Informasi-Pelanggan.pdf",
+        checkedOn,
+      },
+    ],
   },
   { ...monthlyBill, id: "piped-gas" },
   { ...monthlyBill, id: "internet" },
@@ -137,11 +145,18 @@ export const templates = [
     kind: "document",
     dueDay: 10,
     askFor: null,
-    source: {
-      title: "Bisnis, rincian iuran BPJS Kesehatan 2026",
-      url: "https://finansial.bisnis.com/read/20260423/215/1968683/ini-rincian-iuran-bpjs-kesehatan-terbaru-2026",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "Bisnis, rincian iuran BPJS Kesehatan 2026",
+        url: "https://finansial.bisnis.com/read/20260423/215/1968683/ini-rincian-iuran-bpjs-kesehatan-terbaru-2026",
+        checkedOn,
+      },
+      {
+        title: "Perpres 59/2024, pasal 42",
+        url: "https://peraturan.go.id/files/perpres-no-59-tahun-2024.pdf",
+        checkedOn,
+      },
+    ],
     consequence: { code: "cover_stops", when: "next_month" },
   },
   {
@@ -149,11 +164,13 @@ export const templates = [
     id: "property-tax",
     kind: "home",
     checkNext: "always",
-    source: {
-      title: "DDTC, jatuh tempo PBB-P2 Kabupaten Semarang diperpanjang",
-      url: "https://news.ddtc.co.id/berita/daerah/1823102/ringankan-beban-wp-jatuh-tempo-pbb-p2-diperpanjang-sampai-31-oktober",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "DDTC, jatuh tempo PBB-P2 Kabupaten Semarang diperpanjang",
+        url: "https://news.ddtc.co.id/berita/daerah/1823102/ringankan-beban-wp-jatuh-tempo-pbb-p2-diperpanjang-sampai-31-oktober",
+        checkedOn,
+      },
+    ],
   },
   { ...yearlyBill, id: "rent", kind: "home", askFor: "agreed_day" },
   { ...yearlyBill, id: "insurance", kind: "document" },
@@ -165,32 +182,38 @@ export const templates = [
     kind: "vehicle",
     askFor: "period_end",
     checkNext: "when_late",
-    source: {
-      title: "PP 35/2023, pajak daerah",
-      url: "https://jdih.kemenkeu.go.id/download/06195e1e-c66b-4254-b3b0-877cfa443aa3/35TAHUN2023PP.pdf",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "PP 35/2023, pajak daerah",
+        url: "https://jdih.kemenkeu.go.id/download/06195e1e-c66b-4254-b3b0-877cfa443aa3/35TAHUN2023PP.pdf",
+        checkedOn,
+      },
+    ],
   },
   {
     ...paper,
     id: "vehicle-plate",
     kind: "vehicle",
-    source: {
-      title: "Peraturan Kepolisian 7/2021",
-      url: "https://peraturan.go.id/files/bn476-2021.pdf",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "Peraturan Kepolisian 7/2021",
+        url: "https://peraturan.go.id/files/bn476-2021.pdf",
+        checkedOn,
+      },
+    ],
   },
   {
     ...paper,
     id: "driving-licence",
     kind: "document",
     consequence: { code: "apply_again", when: "next_day" },
-    source: {
-      title: "detikOto, SIM mati telat sehari harus bikin baru",
-      url: "https://oto.detik.com/berita/d-8554640/sim-mati-telat-sehari-harus-bikin-baru-ini-aturannya",
-      checkedOn,
-    },
+    sources: [
+      {
+        title: "detikOto, SIM mati telat sehari harus bikin baru",
+        url: "https://oto.detik.com/berita/d-8554640/sim-mati-telat-sehari-harus-bikin-baru-ini-aturannya",
+        checkedOn,
+      },
+    ],
   },
 ] as const satisfies readonly Template[];
 

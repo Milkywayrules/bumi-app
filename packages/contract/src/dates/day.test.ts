@@ -74,3 +74,8 @@ test("a day that does not exist is a mistake of ours", () => {
   expect(() => addDays("2027-02-30", 1)).toThrow(RangeError);
   expect(() => addDays("20 January", 1)).toThrow(RangeError);
 });
+
+test("a day outside our calendar is refused, because it no longer sorts as text", () => {
+  expect(() => addDays("2027-01-20", 20_270_120)).toThrow(RangeError);
+  expect(() => addDays("2027-01-20", -800_000)).toThrow(RangeError);
+});

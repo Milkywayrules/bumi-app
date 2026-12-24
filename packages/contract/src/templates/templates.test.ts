@@ -24,16 +24,16 @@ test.each(all.map((template) => [template.id, template] as const))("%s is comple
   expect(template.dueDay === null).toBe(template.askFor !== null);
   if (template.dueDay !== null) {
     expect(template.dueDay).toBeLessThanOrEqual(28);
-    expect(template.source, "a day that we claim to know needs a source").not.toBeNull();
+    expect(template.sources, "a day that we claim to know needs a source").not.toEqual([]);
   }
   if (template.onClosedDay || template.consequence || template.validFrom)
-    expect(template.source).not.toBeNull();
+    expect(template.sources).not.toEqual([]);
   if (template.mode === "estimated") expect(template.everyUnit).toBe("day");
 });
 
 test("every source has an address and the day when it was checked", () => {
   const sources = [
-    ...all.flatMap((template) => template.source ?? []),
+    ...all.flatMap((template) => template.sources),
     ...provinceRules.map((rule) => rule.source),
     ...holidaySources,
   ];
@@ -120,4 +120,25 @@ test("the holidays of 2027 fall on the weekdays that the decree names", () => {
   expect([...calendar.collectiveLeave].map(weekday)).toEqual([5, 2, 5, 1, 4, 2, 3, 5]);
   for (const day of [...calendar.holidays, ...calendar.collectiveLeave])
     expect(calendar.years).toContain(Number(localDate.parse(day).slice(0, 4)));
+});
+
+test("the rules that a biller publishes are the ones that we copied", () => {
+  const facts = all
+    .filter((template) => template.dueDay !== null || template.onClosedDay || template.consequence)
+    .map((template) => [
+      template.id,
+      template.dueDay,
+      template.onClosedDay,
+      template.consequence?.code ?? null,
+    ]);
+  expect(facts).toEqual([
+    ["electricity", 20, null, null],
+    ["water-bandung", 20, "later", null],
+    ["water-aetra-tangerang", null, "earlier", null],
+    ["internet-indihome-20", 20, null, "blocked"],
+    ["internet-indihome-10", 10, null, "blocked"],
+    ["bpjs-kesehatan", 10, null, "cover_stops"],
+    ["driving-licence", null, null, "apply_again"],
+  ]);
+  expect(consequenceDay(templateOn("internet-indihome-10", "2027-01-01")!, "2027-02-10")).toBe("2027-02-11");
 });

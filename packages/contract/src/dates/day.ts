@@ -11,7 +11,15 @@ export type Every = { n: number; unit: EveryUnit };
 
 const oneDay = 86_400_000;
 
-const toDay = (time: number): Day => new Date(time).toISOString().slice(0, 10);
+/** The contract knows no later day. */
+export const lastDay: Day = "2199-12-31";
+
+function toDay(time: number): Day {
+  const text = new Date(time).toISOString();
+  // Years before 0 and after 9999 get a sign in front, and then text no longer sorts by date.
+  if (text.length !== 24) throw new RangeError("a day outside our calendar");
+  return text.slice(0, 10);
+}
 
 function toTime(day: Day): number {
   const time = Date.parse(`${day}T00:00:00Z`);
@@ -34,8 +42,8 @@ export function addInterval(day: Day, every: Every, times = 1): Day {
   if (every.unit === "week") return addDays(day, count * 7);
   const date = new Date(toTime(day));
   const month = date.getUTCMonth() + (every.unit === "year" ? count * 12 : count);
-  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), month + 1, 0)).getUTCDate();
-  return toDay(Date.UTC(date.getUTCFullYear(), month, Math.min(date.getUTCDate(), lastDay)));
+  const longest = new Date(Date.UTC(date.getUTCFullYear(), month + 1, 0)).getUTCDate();
+  return toDay(Date.UTC(date.getUTCFullYear(), month, Math.min(date.getUTCDate(), longest)));
 }
 
 /** The smallest number of intervals, 0 or more, that reaches `target` or a later day. */

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { calendar } from "../templates/index.ts";
-import { guessDay, reminderDays, usualGap } from "./index.ts";
+import { addDays, guessDay, reminderDays, usualGap } from "./index.ts";
 import type { RemindedDate } from "./index.ts";
 
 const monthly = { remindDays: [-7, -1, 0, 1, 8, 15, 22], thenWeekly: false, beforeClosedDay: false };
@@ -10,7 +10,7 @@ const due = (dueOn: string | null, changes: Partial<RemindedDate> = {}): Reminde
   movedTo: null,
   guessOn: null,
   snoozedUntil: null,
-  askedSince: null,
+  createdOn: "2026-12-24",
   ...changes,
 });
 
@@ -61,7 +61,6 @@ test("of a date and a guess from the kilometres, the earlier one counts", () => 
   expect(reminderDays(due(null, { guessOn: "2027-03-08" }), service, "2027-03-01", calendar)).toEqual([
     "2027-03-01",
   ]);
-  expect(reminderDays(due(null), service, "2027-03-01", calendar)).toEqual([]);
 });
 
 test("nothing comes before the end of a snooze, and that day itself reminds", () => {
@@ -71,7 +70,7 @@ test("nothing comes before the end of a snooze, and that day itself reminds", ()
 });
 
 test("a missing date is asked for every week", () => {
-  const asked = due(null, { askedSince: "2027-05-02" });
+  const asked = due(null, { createdOn: "2027-05-02" });
   expect(reminderDays(asked, { ...monthly, remindDays: [-90] }, "2027-05-20", calendar)).toEqual([
     "2027-05-09",
     "2027-05-16",
@@ -94,6 +93,15 @@ test("the day for the kilometres comes from the last readings", () => {
   expect(guessDay(12_000, readings)).toBe("2027-04-11");
   expect(guessDay(10_600, readings)).toBe("2027-01-31");
   expect(guessDay(10_300, readings)).toBe("2027-01-31");
+});
+
+test("a service that is overdue keeps its day while the car drives on", () => {
+  const readings = Array.from({ length: 15 }, (_, week) => ({
+    day: addDays("2027-01-01", week * 7),
+    km: 10_000 + week * 300,
+  }));
+  expect(guessDay(12_000, readings.slice(0, 7))).toBe("2027-02-16");
+  for (const known of [8, 12, 15]) expect(guessDay(12_000, readings.slice(0, known))).toBe("2027-02-19");
 });
 
 test("without two useful readings there is no guess", () => {
@@ -125,3 +133,32 @@ test("the usual gap is the middle one of the last purchases", () => {
   );
   expect(usualGap(["2020-01-01", "2027-01-01"])).toBe(730);
 });
+
+test("kilometres without a guess ask for a reading every week, and are never silent", () => {
+  const days = reminderDays(due(null), service, "2027-01-08", calendar);
+  expect(days).toEqual(["2026-12-31", "2027-01-07"]);
+  expect(reminderDays(due(null), service, "2030-01-01", calendar).at(-1)! > "2029-12-24").toBe(true);
+});
+
+test("no reminders means none, also before a holiday", () => {
+  const none = { remindDays: [], thenWeekly: false, beforeClosedDay: true };
+  expect(reminderDays(due("2027-01-10"), none, "2027-02-01", calendar)).toEqual([]);
+});
+
+test("a date from long ago gives a short list", () => {
+  const days = reminderDays(due("1926-01-20"), service, "2027-01-20", calendar);
+  expect(days).toHaveLength(10);
+  expect(days.at(-1)! > "2027-01-13").toBe(true);
+});
+
+test.each([20_270_120, 2_920_000, -800_000, 2_147_483_647, -2_147_483_648])(
+  "%i days is no reason to run forever",
+  (offset) => {
+    for (const thenWeekly of [true, false]) {
+      const rule = { remindDays: [offset], thenWeekly, beforeClosedDay: true };
+      const days = reminderDays(due("2027-01-20"), rule, "2029-01-20", calendar);
+      expect(days.length).toBeLessThan(12);
+      for (const day of days) expect(day).toMatch(/^\d{4}-\d\d-\d\d$/);
+    }
+  },
+);
