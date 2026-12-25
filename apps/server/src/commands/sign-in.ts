@@ -81,8 +81,10 @@ export function signInCommands(
   const cookie = secure ? "__Host-asked-code" : "asked-code";
   const attributes = { httpOnly: true, secure, sameSite: "Strict", path: "/" } as const;
   const endSession = async (person: Person, sessionId: string) => {
-    const ended = "delete from auth.session where id = $1 and user_id = $2";
-    const { rowCount } = await auth.query(ended, [sessionId, person.id]);
+    const { rowCount } = await auth.query("delete from auth.session where id = $1 and user_id = $2", [
+      sessionId,
+      person.id,
+    ]);
     await asPerson(web, person.id, (db) => endPush(db, person.id, sessionId));
     return rowCount === 1;
   };
