@@ -242,7 +242,7 @@ test("somebody who is removed while they look starts again with what they have",
   expect(mistakes).toEqual([]);
 });
 
-test("somebody who is removed while they type a bill still saves it, at their own home", async ({
+test("somebody who is removed while they type a bill can still save it, at a home that they choose", async ({
   page,
   browser,
 }) => {
@@ -260,6 +260,9 @@ test("somebody who is removed while they type a bill still saves it, at their ow
   await press(phone, "Simpan pengingat");
   await message(phone, "Ini tidak ada, atau kamu tidak punya akses.");
   await press(phone, "Tutup");
+  // Another home can have other people, so the bill does not go there without a word.
+  await expect(phone.getByRole("button", { name: "Simpan pengingat" })).toBeDisabled();
+  await press(phone, "Catat di Rumah");
   await press(phone, "Simpan pengingat");
   await message(phone, "Arisan sudah dicatat.");
   await expect(phone.getByText(/^Berikutnya Arisan/)).toBeVisible();

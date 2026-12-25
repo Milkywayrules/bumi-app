@@ -201,8 +201,17 @@ test("kilometres that nobody has, and kilometres that fail after the vehicle is 
   await page.getByLabel("Kilometer sekarang").fill("109000000");
   await button(page, "Simpan pengingat").click();
   await expect(page.getByText("Angkanya terlalu besar.")).toBeVisible();
-  // An odometer can show a tenth.
-  await page.getByLabel("Kilometer sekarang").fill("10.900,6");
+  const km = page.getByLabel("Kilometer sekarang");
+  // An odometer can show a tenth, and a zero that is deleted is no tenth.
+  for (const [typed, shown] of [
+    ["10.900,6", "10.900"],
+    ["10900.6", "10.900"],
+    ["109.00", "10.900"],
+  ] as const) {
+    await km.fill(typed);
+    await km.blur();
+    await expect(km).toHaveValue(shown);
+  }
   await page.route("**/entries", (route) => route.abort(), { times: 1 });
   await button(page, "Simpan pengingat").click();
   await expect(page.getByText("Mobil sudah dicatat, tapi kilometernya belum.")).toBeVisible();
@@ -210,28 +219,33 @@ test("kilometres that nobody has, and kilometres that fail after the vehicle is 
   expect(mistakes.splice(0)).toHaveLength(1);
 });
 
-test("a home that is gone while somebody types is not swapped for another one", async ({ page }) => {
-  const { ask } = await signedIn(page);
-  await newHome(ask, january);
-  const other = await ask("POST", "/homes", { name: "Kos", timeZone: "Asia/Jakarta" });
-  await page.goto("/add/vehicle/car");
-  await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
-  await page.route("**/homes", async (route) => {
-    const answer = await route.fetch();
-    const body = await answer.json();
-    const items = body.items.filter(({ id }: { id: string }) => id === other.id);
-    await route.fulfill({ response: answer, json: { ...body, items } });
+for (const how of ["taken out", "closing"])
+  test(`a home that is gone while somebody types is not swapped for another one (${how})`, async ({
+    page,
+  }) => {
+    const { ask } = await signedIn(page);
+    const { home } = await newHome(ask, january);
+    const other = await ask("POST", "/homes", { name: "Kos", timeZone: "Asia/Jakarta" });
+    await page.goto("/add/vehicle/car");
+    await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
+    await page.route("**/homes", async (route) => {
+      const answer = await route.fetch();
+      const body = await answer.json();
+      const items = body.items
+        .filter(({ id }: { id: string }) => how === "closing" || id === other.id)
+        .map((one: { id: string }) => (one.id === home.id ? { ...one, erasedOn: "2027-02-12" } : one));
+      await route.fulfill({ response: answer, json: { ...body, items } });
+    });
+    await page.clock.setFixedTime(new Date(now.getTime() + 5 * 60_000));
+    await page.evaluate(() => dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText("Kamu sudah tidak bisa mencatat di Rumah Sari & Bagas.")).toBeVisible();
+    await expect(button(page, "Simpan pengingat")).toBeDisabled();
+    await looksRight(page);
+    await button(page, "Catat di Kos").click();
+    await button(page, "Simpan pengingat").click();
+    await expect.poll(async () => (await ask("GET", `/homes/${other.id}/things`)).items.length).toBe(1);
+    expect((await ask("GET", `/homes/${home.id}/things`)).items).toHaveLength(january.length);
   });
-  await page.clock.setFixedTime(new Date(now.getTime() + 5 * 60_000));
-  await page.evaluate(() => dispatchEvent(new Event("visibilitychange")));
-  await expect(page.getByText("Kamu sudah tidak bisa mencatat di Rumah Sari & Bagas.")).toBeVisible();
-  await expect(button(page, "Simpan pengingat")).toBeDisabled();
-  await looksRight(page);
-  await button(page, "Catat di Kos").click();
-  await button(page, "Simpan pengingat").click();
-  await expect(title(page)).toHaveText("Mobil");
-  expect((await ask("GET", `/homes/${other.id}/things`)).items).toHaveLength(1);
-});
 
 test("an estimate moves to the official day, and late oil goes on reminding", async ({ page }) => {
   const { ask } = await signedIn(page);

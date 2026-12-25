@@ -510,7 +510,7 @@ export const id = {
     litres: "Berapa liter?",
     litresWrong: "Tulis angkanya saja, misalnya 3,5.",
     cost: "Berapa biayanya?",
-    needsAny: "Isi paling sedikit satu dari kilometer, biaya, atau liter.",
+    needsAny: "Isi paling sedikit satu.",
     kmMissed: "{name} sudah dicatat, tapi kilometernya belum. Catat lagi dari sini.",
     noted: "Dicatat untuk {thing}.",
     litresShort: "{litres} liter",
@@ -624,7 +624,9 @@ export const id = {
     onlyMe: "Hanya kamu yang lihat",
     text: "Tagihan yang kamu tandai “Hanya saya” tidak terlihat oleh siapa pun di rumah.",
     switch: "Orang serumah tidak bisa melihatnya, pemilik rumah juga tidak.",
-    settled: "Yang tadi mungkin sudah tersimpan, jadi tempatnya tidak bisa diganti lagi di sini.",
+    settled:
+      "Yang tadi mungkin sudah tersimpan, jadi tempatnya tidak bisa diganti lagi di sini. Kalau ragu, lihat dulu di Semua.",
+    leftIn: "Yang tadi mungkin sudah tersimpan di {home}, dan bisa dilihat orang di sana.",
     placeGone: "Kamu sudah tidak bisa mencatat di {home}.",
     placeInstead: "Catat di {home}",
     share: {

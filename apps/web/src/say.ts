@@ -72,12 +72,14 @@ export const soonDays = 7;
 export const isLate = ({ day, status }: Pick<DueDate, "day" | "status">, today: Day) =>
   status === "open" && day !== null && day < today;
 
-/** Kilometres or months: "12.345", "12,345" and "12.345,6" are all twelve thousand and a bit. */
-export function readWhole(typed: string): number | null {
-  const digits = typed
-    .trim()
-    .replace(/[.,]\d{1,2}$/, "")
-    .replace(/\D/g, "");
+/**
+ * Kilometres or months. An odometer can show a tenth, and it does not count: "12.345,6" and "12345.6" are 12,345.
+ * As with an amount, "109.00" is "109.000" with one zero just deleted, so that stays 10,900.
+ */
+export function readWhole(typed: string, locale: Locale): number | null {
+  const tenth =
+    locale === "id" ? /^([\d.]*),\d{1,2}$|^(\d{4,})\.\d{1,2}$/ : /^([\d,]*)\.\d{1,2}$|^(\d{4,}),\d{1,2}$/;
+  const digits = typed.trim().replace(tenth, "$1$2").replace(/\D/g, "");
   return digits === "" ? null : Number(digits);
 }
 

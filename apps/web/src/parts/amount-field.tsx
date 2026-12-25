@@ -48,7 +48,7 @@ export function useAmounts() {
   const locale = useLocale() as Locale;
   return {
     read: (typed: string) => readAmount(typed, locale),
-    readWhole,
+    readWhole: (typed: string) => readWhole(typed, locale),
     write: (amount: number | null) => (amount === null ? "" : format.number(amount)),
   };
 }

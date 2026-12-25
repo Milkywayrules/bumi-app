@@ -504,7 +504,7 @@ export const en = {
     litres: "How many litres?",
     litresWrong: "Only the number, such as 3.5.",
     cost: "What did it cost?",
-    needsAny: "Fill in at least one: kilometres, cost or litres.",
+    needsAny: "Fill in at least one of these.",
     kmMissed: "{name} is saved, but the kilometres are not. You can note them here.",
     noted: "Noted for {thing}.",
     litresShort: "{litres} litres",
@@ -618,7 +618,9 @@ export const en = {
     onlyMe: "Only you can see this",
     text: "Nobody at home can see the bills you keep under “Only me”.",
     switch: "Nobody else at home can see it, and that includes the owner.",
-    settled: "The first try may have been saved already, so its place can't change here any more.",
+    settled:
+      "The first try may have been saved already, so its place can't change here any more. If in doubt, look under Everything first.",
+    leftIn: "The first try may have been saved in {home}, where the others can see it.",
     placeGone: "You can't add anything to {home} any more.",
     placeInstead: "Add it to {home}",
     share: {

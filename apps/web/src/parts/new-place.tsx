@@ -25,7 +25,11 @@ export function useNewPlace() {
   const onlyMe = settled?.onlyMe ?? wantsOnlyMe;
   // The home closed, or somebody took this person out of it. Who lives in the next one is another question.
   const isGone = startedAt !== null && !isOpen(startedAt.id) && !onlyMe && settled === null;
-  const other = session.home && isOpen(session.home.id) ? session.home : null;
+  // The same choice as in `homeOfPerson`, so that the button names the home that it means.
+  const mine = session.homes.find(({ role, erasedOn }) => role === "owner" && !erasedOn);
+  const other = session.home && isOpen(session.home.id) ? session.home : (mine ?? null);
+  // The home that may have the first try, when this person cannot go there any more.
+  const [leftIn, setLeftIn] = useState<string | null>(null);
 
   return {
     onlyMe,
@@ -49,12 +53,15 @@ export function useNewPlace() {
       } catch (error) {
         // A clear no to the first try means that nothing is there. Later, the first one can still be there.
         const isNo = error instanceof ApiError && !unsure.includes(error.code);
-        if (isNo && (settled === null || error.code === "not_found")) setSettled(null);
+        const isShut = isNo && ["not_found", "home_is_closing"].includes(error.code);
+        if (isNo && (settled === null || isShut)) setSettled(null);
+        if (isShut && settled !== null && !onlyMe) setLeftIn(startedAt?.name ?? homeName);
         throw error;
       }
     },
     question: (busy: boolean) => (
       <>
+        {leftIn && <p role="alert">{t("leftIn", { home: leftIn })}</p>}
         {isGone && (
           <div role="alert" className="grid justify-items-start gap-2">
             <p className="font-semibold">{t("placeGone", { home: startedAt.name })}</p>
