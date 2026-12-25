@@ -59,7 +59,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Done, skip | `POST …/occurrences/{id}/done`, `…/skip` | ✓ | ✓ | ✓ |
 | Move, snooze, "Saya urus", the amount of this bill, the date on a new paper | `PATCH …/occurrences/{id}` | ✓ | ✓ | ✓ |
 | Entries: payment, fuel, service, odometer | `GET POST …/entries`, `PATCH …/entries/{id}` | ✓ | ✓ | ✓ |
-| Costs | `GET …/costs?by=month\|thing` | ✓ | ✓ | ✓ |
+| Costs | `GET …/costs?by=month\|thing&from=&to=` | ✓ | ✓ | ✓ |
 | Proof | `POST …/files`, `GET …/files?thingId=`, `POST GET …/files/{id}/content`, which carry the file itself | ✓ | | |
 | History, undo | `GET …/history`, `POST …/history/{id}/undo` | ✓ | read | read |
 | Bin | `POST …/{type}/{id}/delete`, `…/restore`, `…/erase`, `GET …/bin` | ✓ | | |
@@ -131,10 +131,13 @@ The answer holds the closed date, the next date and the entry, so that the page 
 
 ## Command line tool
 
-`login`, `logout`, `status`, `due`, `things`, `thing`, `add`, `done`, `log`, `costs`, `history`, `request-delete`.
+`login`, `logout`, `status`, `due`, `things`, `thing`, `templates`, `add`, `done`, `log`, `costs`, `history`. `request-delete` comes with the AI connection, in stage 4a.
 
 - `--json` prints exactly what the API returned. Without it, a table for people.
 - Results go to stdout, everything else to stderr. Exit codes: 0 fine, 1 failed, 2 wrong use, 3 sign in again, 4 not found, 5 changed by someone else.
 - It never asks a question when no person is at the keyboard, and it has no switch that skips a confirmation.
-- Sign-in opens the browser and returns to a local address. Without a browser it prints the link, and the person pastes the final address back.
-- The key is stored in the keychain of the system, or in a file that only the user can read.
+- Sign-in opens the browser and returns to a local address. The browser starts with an address that works once, because other users of the computer can see it. Without a browser it prints the link, and the person pastes the final address back.
+- A thing is named by its name, a part of it, or the code at the end of its line. When two fit, the tool writes nothing and lists both. `done` says which day it closed. When the last one was paid at most 14 days before, or half the time between two, and the next one is still ahead, it asks for the code of that date. For a purchase with a guessed day that counts only on the same day.
+- Names lose the letters that nobody sees, such as those that move the cursor. In `--json` they are escaped.
+- An option that the schedule or entry cannot hold ends with 2, and is never left out quietly.
+- The key is stored in a file that only the user can read. It opens one home, and it can be switched off on the settings page.

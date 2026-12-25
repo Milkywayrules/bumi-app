@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./cli": "./src/cli.ts",
     "./server": "./src/server.ts"
   },
   "dependencies": {

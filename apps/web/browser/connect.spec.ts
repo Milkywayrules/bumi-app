@@ -96,7 +96,7 @@ test("somebody lets the command line tool into one home, and puts it out again",
   expect(program.heard[0]!.get("state")).toBe("abc");
   // Going back does not ask again, because a "no" would then not take the "yes" back.
   await page.goBack();
-  await expect(title(page)).toBeHidden();
+  await expect(page).toHaveURL("about:blank");
   expect(await program.redeem()).toMatchObject({ canWrite: true, home: { id: home.id } });
   await expect
     .poll(async () => (await mailsTo(email)).map(({ subject }) => subject))
@@ -198,10 +198,11 @@ test("a home that closes meanwhile cannot be chosen any more, and an owner sees 
   await bagas.ask("PATCH", "/me", { name: "Bagas" });
   await bagas.ask("POST", "/invitations/accept", { token });
   const { id: me } = await bagas.ask("GET", "/me");
-  await ask("POST", `/homes/${home.id}/members/${me}/approve`);
-
   const program = await newProgram();
   await phone.goto(program.address);
+  await expect(phone.getByText("Pemilik rumah belum mengizinkanmu masuk")).toBeVisible();
+  await ask("POST", `/homes/${home.id}/members/${me}/approve`);
+  await phone.reload();
   await expect(phone.getByText("Pemilik rumah bisa melihat")).toBeVisible();
   await looksRight(phone);
   await press(phone, "Izinkan");

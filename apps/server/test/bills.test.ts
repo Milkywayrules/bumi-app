@@ -621,6 +621,52 @@ test("only somebody who lives here now can be in charge, and somebody who left c
   ]);
 });
 
+test("costs count both days, say what is unknown, and leave the bin and private things out", async () => {
+  const { sari, ok, send, bill } = await newHome();
+  const { thing } = await bill(monthly);
+  const { thing: water } = await bill(monthly, { title: "Air" });
+  const pay = (thingId: string, happenedOn: string, amountIdr: number | null, kind = "payment") =>
+    ok("POST", "/entries", { clientId: uuid(), thingId, content: { kind, happenedOn, amountIdr } });
+  await pay(thing.id, "2026-11-30", 1);
+  await pay(thing.id, "2026-12-01", 200_000);
+  await pay(thing.id, "2026-12-31", null);
+  await pay(water.id, "2027-01-02", 300_000, "service");
+  await pay(water.id, "2027-01-03", 7);
+  await ok("POST", "/entries", {
+    clientId: uuid(),
+    thingId: water.id,
+    content: { kind: "note", happenedOn: "2027-01-01", note: "Meteran diganti" },
+  });
+  const gone = await pay(water.id, "2027-01-02", 5);
+  await ok("POST", `/entries/${gone.id}/delete`, { version: gone.version });
+  const { body: mine } = await sari.send("POST", "/api/v1/private-space", { timeZone: "Asia/Jakarta" });
+  const secret = await sari.send("POST", `/api/v1/homes/${mine.id}/things`, {
+    clientId: uuid(),
+    kind: "other",
+    name: "Kado",
+  });
+  await sari.send("POST", `/api/v1/homes/${mine.id}/entries`, {
+    clientId: uuid(),
+    thingId: secret.body.id,
+    content: { kind: "payment", happenedOn: "2027-01-02", amountIdr: 9 },
+  });
+
+  const range = "from=2026-12-01&to=2027-01-02";
+  expect(await ok("GET", `/costs?${range}`)).toEqual({
+    items: [
+      { month: "2026-12", thing: null, paidIdr: 200_000, unknown: 1 },
+      { month: "2027-01", thing: null, paidIdr: 300_000, unknown: 0 },
+    ],
+  });
+  expect(await ok("GET", `/costs?${range}&by=thing`)).toEqual({
+    items: [
+      { month: null, thing: { id: water.id, name: "Listrik" }, paidIdr: 300_000, unknown: 0 },
+      { month: null, thing: { id: thing.id, name: "Listrik" }, paidIdr: 200_000, unknown: 1 },
+    ],
+  });
+  expect((await send("GET", "/costs?from=2027-01-02&to=2027-01-01")).status).toBe(400);
+});
+
 test("what is in the bin or sold asks for nothing", async () => {
   const { ok, send, bill, days } = await newHome();
   const { thing, schedule } = await bill(monthly);
@@ -739,6 +785,7 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     [`POST /occurrences/${dateId}/done`]: { clientId: uuid(), version: 1, settledOn: "2027-01-01" },
     [`POST /occurrences/${dateId}/skip`]: change,
     "GET /entries": undefined,
+    "GET /costs?from=2027-01-01&to=2027-12-31": undefined,
     "POST /entries": { clientId: uuid(), thingId: thing.id, content: entry.content },
     [`PATCH /entries/${entry.id}`]: { ...change, content: { note: "x" } },
     [`GET /files?thingId=${thing.id}`]: undefined,
