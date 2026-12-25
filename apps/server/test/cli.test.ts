@@ -234,6 +234,9 @@ test("a name cannot play tricks with the terminal", async () => {
   expect((await run("things")).stdout).not.toMatch(tricks);
   expect((await run("things", "--json")).stdout).not.toMatch(tricks);
   expect((await json("things")).items[0].name).toBe(name);
+  const nothing = await run("done", "air");
+  expect(nothing).toMatchObject({ code: 4, stderr: expect.stringContaining("ku: tidak ada") });
+  expect(nothing.stderr).not.toMatch(tricks);
   expect((await run("log", "air", "--amount", "1")).stderr).toContain("cuma boleh melihat");
 });
 
@@ -265,6 +268,14 @@ test("done never closes something else than what was named, or the next bill by 
   expect(again).toMatchObject({ code: 2, stderr: expect.stringContaining("baru saja ditandai beres") });
   const [code] = /[\da-f]{6}$/.exec(again.stderr.trim())!;
   expect((await run("done", code)).code).toBe(0);
+  // Also with a day in the past, which says nothing about when somebody typed it.
+  await json("add", "Air", "--date", day(-20), "--every", "1m");
+  const late = ["done", "air", "--amount", "90000", "--on", day(-18)];
+  expect([(await run(...late)).code, (await run(...late)).code]).toEqual([0, 2]);
+  // Water is often bought before the guessed day.
+  await json("add", "Galon", "--mode", "estimated", "--every", "7d", "--date", day(-6));
+  expect((await run("done", "galon", "--on", day(-5))).code).toBe(0);
+  expect([(await run("done", "galon")).code, (await run("done", "galon")).code]).toEqual([0, 2]);
   // The code of the schedule, as "thing" shows it, means its oldest open date.
   const [, schedule] = /Cuci .*([\da-f]{6})/.exec((await run("thing", "avanza")).stdout)!;
   expect((await run("done", schedule!)).stderr).toMatch(/^Avanza, Cuci tanggal /);

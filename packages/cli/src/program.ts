@@ -7,6 +7,7 @@ import {
   type Change,
   type Costs,
   type Day,
+  daysBetween,
   type DueDate,
   type Entry,
   entryKinds,
@@ -406,6 +407,10 @@ async function addSomething(name: string, asked: NewThing): Promise<void> {
   say(t("added", { thing: clean(saved.name) }));
 }
 
+/** A vehicle or an appliance has several things to do, so its name alone does not say which one. */
+const whatIs = ({ thing: { kind, name }, schedule }: DueDate) =>
+  clean(titleFor(kind) === null ? `${name}, ${schedule.title}` : name);
+
 /** A bill says enough with its name. On a vehicle or an appliance several things have to be done. */
 const titleFor = (kind: Thing["kind"]) =>
   kind === "vehicle" || kind === "appliance" ? null : words("add.billTitle.once");
@@ -431,6 +436,7 @@ function ruleOf(asked: NewThing, template: ReturnType<typeof templateOn>) {
     everyN: template?.everyN ?? null,
     everyUnit: template?.everyUnit ?? null,
   };
+  if (mode !== "from_completion" && template?.everyKm) say(t("onlyTime"));
   if (mode !== "from_completion") return { mode, anchorDate: asked.date, ...time };
   // Without the last kilometres nobody can count them, so then only the time counts.
   const everyKm = asked.everyKm ?? (asked.atKm === undefined ? null : (template?.everyKm ?? null));
@@ -467,14 +473,17 @@ async function finish(which: string, { json, on, amount, part, note, km, newDate
       status: "done",
       thingId: date.thing.id,
     });
-    const justNow = before.find(
-      ({ schedule: { id }, settledOn }) =>
-        id === date.schedule.id && settledOn !== null && settledOn >= addDays(today, -14),
-    );
+    const justNow = before.find(({ schedule: { id }, settledOn, day: last }) => {
+      if (id !== date.schedule.id || settledOn === null) return false;
+      // Weekly work comes back soon, and a guessed day is often too late. Only the same day is then the same.
+      const gap = last === null ? 28 : daysBetween(last, date.day!);
+      const most = date.schedule.mode === "estimated" ? 0 : Math.min(14, Math.floor(gap / 2));
+      return settledOn >= addDays(on ?? today, -most);
+    });
     if (justNow)
       throw new Stop(
         "wrongUse",
-        t("justDone", { thing: clean(date.thing.name), day: longDay(date.day), code: codeOf(date) }),
+        t("justDone", { thing: whatIs(date), day: longDay(date.day), code: codeOf(date) }),
       );
   }
   const done = await api.inHome<Settled>(
@@ -493,10 +502,7 @@ async function finish(which: string, { json, on, amount, part, note, km, newDate
     true,
   );
   if (json) return outJson(done);
-  const { thing: about, schedule } = done.date;
-  // A vehicle or an appliance has several things to do, so its name alone does not say which one.
-  const name = clean(titleFor(about.kind) === null ? `${about.name}, ${schedule.title}` : about.name);
-  const thing = t("ofDay", { thing: name, day: longDay(date.day) });
+  const thing = t("ofDay", { thing: whatIs(done.date), day: longDay(date.day) });
   if (done.date.status === "open") return say(t("donePart", { thing }));
   if (!done.next) return say(t("done", { thing }));
   say(done.next.day ? t("doneNext", { thing, day: longDay(done.next.day) }) : t("doneAsks", { thing }));

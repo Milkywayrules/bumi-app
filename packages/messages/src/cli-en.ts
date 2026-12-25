@@ -102,7 +102,10 @@ export const cliEn: Sentences<typeof cliId> = {
     notInFuture: "That day hasn't come yet. Pick today or an earlier day.",
     notWithTo: "{option} doesn't go with --to. The name in front already says what has to be done.",
     notForMode: "{option} doesn't go with {mode}.",
-    onlyTime: "Without --at-km this schedule counts only the time, not the kilometres.",
+    onlyTime:
+      "This schedule counts only the time, not the kilometres. For those, use from_completion with --at-km.",
+    newStays:
+      "This computer isn't connected yet, but the connection may already stand in the settings of the app. Switch it off there and try again.",
     cut: "The list is too long to show all of it.",
     openedTwice: "The link for the browser was opened twice, so we stopped to be safe. Run login again.",
     oldStays: "The connection from before couldn't be switched off. Do that in the settings of the app.",

@@ -69,7 +69,8 @@ async function askPerson(server: string, withBrowser: boolean) {
   })}`;
 
   // Everybody on this computer can read with which address a program was started. So the browser gets one that
-  // leads to the link only once. If somebody else was faster, the browser of the person comes second.
+  // leads to the link only once, and a second visit ends the login. Somebody who is quicker than the browser and
+  // also answers before it arrives is not stopped. What they gain is that this computer opens a home of theirs.
   const first = `/${randomBytes(16).toString("base64url")}`;
   let isOpened = false;
 
@@ -79,7 +80,7 @@ async function askPerson(server: string, withBrowser: boolean) {
   try {
     const said = await new Promise<Said>((done, wrong) => {
       waiting.on("request", (request, answer) => {
-        if (request.url === first && !isOpened) {
+        if (request.url === first && request.method === "GET" && !isOpened) {
           isOpened = true;
           answer
             .writeHead(302, {
@@ -90,7 +91,8 @@ async function askPerson(server: string, withBrowser: boolean) {
             .end();
           return;
         }
-        if (request.url === first) wrong(new Stop("failed", t("openedTwice")));
+        const isSecond = request.url === first && request.method === "GET";
+        if (isSecond) wrong(new Stop("failed", t("openedTwice")));
         const found = read(request.url ?? "", returnTo, state!);
         answer.writeHead(found ? 200 : 404, {
           "Content-Type": "text/plain; charset=utf-8",
@@ -99,7 +101,7 @@ async function askPerson(server: string, withBrowser: boolean) {
           "X-Content-Type-Options": "nosniff",
           Connection: "close",
         });
-        answer.end(found ? t(found.code ? "pageDone" : "pageRefused") : "");
+        answer.end(found ? t(found.code ? "pageDone" : "pageRefused") : isSecond ? t("openedTwice") : "");
         if (found) answer.once("close", () => done(found));
       });
       typed?.on("line", (line) => {
@@ -132,7 +134,10 @@ export async function signIn(server: string, withBrowser: boolean) {
   });
   if (!keys) throw new Stop("failed", t("tooLate"));
   const before = kept();
-  const me = await new Api({ server, connectionId: "", ...keys }).me();
+  const me = await new Api({ server, connectionId: "", ...keys }).me().catch((error: unknown) => {
+    say(t("newStays")); // without its id nobody can switch it off from here
+    throw error;
+  });
   // Nobody could end the one before from here later. It comes first, because it can write its own new keys.
   if (before)
     await new Api(before).ask("POST", `/connections/${before.connectionId}/off`).catch((error: unknown) => {

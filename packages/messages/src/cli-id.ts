@@ -100,7 +100,10 @@ export const cliId = {
     notInFuture: "Tanggalnya belum lewat. Pilih hari ini atau sebelumnya.",
     notWithTo: "{option} tidak bisa dipakai bersama --to. Nama di depan sudah berarti yang harus dilakukan.",
     notForMode: "{option} tidak bisa dipakai untuk {mode}.",
-    onlyTime: "Tanpa --at-km, jadwal ini cuma menghitung waktu, bukan kilometer.",
+    onlyTime:
+      "Jadwal ini cuma menghitung waktu, bukan kilometer. Untuk kilometer, pakai from_completion dengan --at-km.",
+    newStays:
+      "Komputer ini belum tersambung, tapi sambungannya mungkin sudah muncul di pengaturan aplikasi. Putuskan di sana, lalu coba lagi.",
     cut: "Daftarnya terlalu panjang, jadi tidak semuanya tampil.",
     openedTwice:
       "Link untuk browser dibuka dua kali, jadi kami berhenti supaya aman. Jalankan lagi perintah login.",

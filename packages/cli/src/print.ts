@@ -4,7 +4,7 @@ export const out = (text: string) => void process.stdout.write(`${text}\n`);
 export const say = (text: string) => void process.stderr.write(`${text}\n`);
 
 /** Letters that nobody sees. They can move the cursor, or hold a sentence that only an AI reads. */
-const unseen = /[\p{Cc}\p{Cf}\u2028\u2029]|(?!\ufe0f)\p{Variation_Selector}/gu; // \ufe0f only makes an emoji colourful
+const unseen = /(?!\ufe0f)[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]/gu; // \ufe0f only makes an emoji colourful
 /** For a line in a terminal. Somebody at home typed it, so it can hold anything. */
 export const clean = (text: string) => text.replaceAll(/\s+/g, " ").replaceAll(unseen, "");
 

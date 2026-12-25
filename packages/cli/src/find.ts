@@ -1,5 +1,5 @@
 import type { DueDate, Thing } from "@app/contract";
-import { codeOf } from "./print.ts";
+import { clean, codeOf } from "./print.ts";
 import { Stop } from "./stop.ts";
 import { t } from "./words.ts";
 
@@ -92,6 +92,6 @@ export function oneDate(
   if (found.length === 0) throw new Stop("notFound", t("noMatch", { which }));
   if (found.length > 1) throw new Several(which, found.map(rowOf));
   const [{ thing, date }] = found as [Row];
-  if (!date) throw new Stop("notFound", `${thing.name}: ${t("nothingOpen")}`);
+  if (!date) throw new Stop("notFound", `${clean(thing.name)}: ${t("nothingOpen")}`);
   return { date, byCode: false };
 }
