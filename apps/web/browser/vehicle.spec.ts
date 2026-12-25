@@ -245,6 +245,8 @@ for (const how of ["taken out", "closing"])
     await button(page, "Simpan pengingat").click();
     await expect.poll(async () => (await ask("GET", `/homes/${other.id}/things`)).items.length).toBe(1);
     expect((await ask("GET", `/homes/${home.id}/things`)).items).toHaveLength(january.length);
+    // The page can still ask for its homes when the test ends, and then that answer is gone.
+    await page.unrouteAll({ behavior: "wait" });
   });
 
 test("an estimate moves to the official day, and late oil goes on reminding", async ({ page }) => {
