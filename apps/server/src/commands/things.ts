@@ -107,7 +107,7 @@ export function thingsCommands(atHome: HomeCommands) {
     },
     async (at, { params, body: { version, ...values } }) => {
       const row = sameVersion(await thingRow(at, params.thingId, true), version);
-      return toThing(await save(at, row, changesOf(row, values)));
+      return toThing(await save(at, row, changesOf({ ...row, details: detailsOf(row) }, values)));
     },
   );
 
@@ -135,10 +135,16 @@ async function save({ db }: AtHome, row: ThingRow, changes: Partial<ThingRow> | 
   return saved!;
 }
 
+/** The database has none for a thing from before there were any, or for a copy. */
+const detailsOf = (row: ThingRow): Thing["details"] => ({
+  plate: null,
+  province: null,
+  ...(row.details as Partial<Thing["details"]>),
+});
+
 const toThing = (row: ThingRow): z.input<typeof thing> => ({
   ...row,
-  // The database has none for a thing from before there were any.
-  details: { plate: null, province: null, ...(row.details as Partial<Thing["details"]>) },
+  details: detailsOf(row),
   createdAt: row.createdAt.toISOString(),
   archivedAt: row.archivedAt?.toISOString() ?? null,
 });

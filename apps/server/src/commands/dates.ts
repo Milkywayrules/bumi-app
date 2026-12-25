@@ -121,6 +121,7 @@ export function datesCommands(atHome: HomeCommands) {
         odometerKm,
         newDueOn,
       });
+      await guessDays(at.db, at.home.id);
       return answer(at, schedule, date.id, null);
     },
   );

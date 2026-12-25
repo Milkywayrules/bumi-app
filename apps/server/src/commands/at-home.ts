@@ -40,6 +40,9 @@ export function homeCommands(
     work: (at: AtHome) => Promise<T>,
   ): Promise<T> {
     return asPerson(web, person.id, async (db) => {
+      // One change at a time in a home. Each ends with the guesses for the whole home, and two at once would
+      // wait for each other, or miss the reading of the other.
+      if (changes) await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${homeId}, 0))`);
       const answer = await work(await open(db, person, homeId, changes));
       if (changes) await guessDays(db, homeId);
       return answer;

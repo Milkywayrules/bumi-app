@@ -6,6 +6,15 @@ const { newBrowser } = await newApp({ now: () => new Date(clock) });
 const uuid = () => crypto.randomUUID();
 let people = 0;
 
+const oil = {
+  mode: "from_completion",
+  anchorDate: "2027-01-01",
+  everyN: 3,
+  everyUnit: "month",
+  everyKm: 2000,
+  anchorKm: 10_000,
+};
+
 /** Somebody with a motorbike that wants new oil every 2,000 km or 3 months, whichever comes first. */
 async function newBike() {
   clock = "2027-01-10T03:00:00Z";
@@ -21,14 +30,6 @@ async function newBike() {
     change = answer.headers.get("Change-Id") ?? change;
     return answer.body;
   };
-  const oil = {
-    mode: "from_completion",
-    anchorDate: "2027-01-01",
-    everyN: 3,
-    everyUnit: "month",
-    everyKm: 2000,
-    anchorKm: 10_000,
-  };
   const bike = await ok("POST", "/things", {
     clientId: uuid(),
     kind: "vehicle",
@@ -43,7 +44,7 @@ async function newBike() {
     });
   const next = async () =>
     (await ok("GET", "/occurrences?from=2026-01-01&to=2028-12-31&status=open")).items[0];
-  return { ok, bike, read, next, lastChange: () => change };
+  return { sari, ok, bike, read, next, lastChange: () => change };
 }
 
 test("a reading moves the day of the next oil, and no page becomes old by that", async () => {
@@ -102,4 +103,55 @@ test("a service starts both counters again", async () => {
   });
   // The answer has the new guess already: 500 km in 5 days.
   expect(after).toMatchObject({ dueOn: "2027-04-10", dueKm: 13_000, guessOn: "2027-01-30" });
+});
+
+test("oil and service that are done at the same moment both count", async () => {
+  const { ok, bike, read, next } = await newBike();
+  await ok("POST", `/things/${bike.id}/schedules`, {
+    clientId: uuid(),
+    title: "Servis",
+    rule: { ...oil, everyN: 4 },
+  });
+  await read("2027-01-05", 10_500);
+  const { items } = await ok("GET", "/occurrences?from=2026-01-01&to=2028-12-31&status=open");
+  expect(items).toHaveLength(2);
+  const finish = ({ id, version }: { id: string; version: number }) =>
+    ok("POST", `/occurrences/${id}/done`, {
+      clientId: uuid(),
+      version,
+      settledOn: "2027-01-10",
+      odometerKm: 11_000,
+    });
+  await Promise.all(items.map(finish));
+  expect(await next()).toMatchObject({ dueKm: 13_000, guessOn: "2027-01-30" });
+});
+
+test("two readings at the same moment both count, and make no page old", async () => {
+  const { read, next } = await newBike();
+  await Promise.all([read("2027-01-05", 10_100), read("2027-01-10", 11_800)]);
+  // 1,800 km in 9 days, with the kilometres that came with the rule.
+  expect(await next()).toMatchObject({ guessOn: "2027-01-11", version: 1 });
+});
+
+test("a copy keeps its guess until it has a reading of its own", async () => {
+  const { ok, bike, read, sari } = await newBike();
+  await read("2027-01-10", 10_900);
+  const { body: own } = await sari.send("POST", "/api/v1/private-space", { timeZone: "Asia/Jakarta" });
+  await ok("POST", `/things/${bike.id}/copy`, { clientId: uuid() });
+  const mine = `/api/v1/homes/${own.id}`;
+  await sari.send("POST", `${mine}/things`, { clientId: uuid(), kind: "other", name: "Lain" });
+  const { body } = await sari.send("GET", `${mine}/occurrences?from=2026-01-01&to=2028-12-31&status=open`);
+  expect(body.items).toMatchObject([{ guessOn: "2027-01-21" }]);
+});
+
+test("after skipping, only real readings count", async () => {
+  const { ok, read, next } = await newBike();
+  clock = "2027-04-05T03:00:00Z";
+  const { id, version } = await next();
+  await ok("POST", `/occurrences/${id}/skip`, { version, odometerKm: 13_400 });
+  await read("2027-04-05", 13_400);
+  await read("2027-04-10", 13_500);
+  // 20 km a day.
+  const { dueKm, guessOn } = await next();
+  expect({ dueKm, guessOn }).toEqual({ dueKm: 14_000, guessOn: "2027-05-05" });
 });

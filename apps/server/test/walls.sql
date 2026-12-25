@@ -36,6 +36,14 @@ create function test.id(what text) returns uuid language sql stable as $$ select
 create function test.as_ai() returns void language sql as $$
   select set_config('app.person_id', test.id('bagas')::text, true), set_config('app.connection_id', test.id('connection')::text, true)
 $$;
+-- A guess for kilometres is no change by a person, and nothing can hide beside it.
+create function test.guess(label text, more text, versions int) returns void language plpgsql as $$
+declare was int := (select version from app.occurrence); events bigint := (select count(*) from app.event);
+begin
+  execute 'update app.occurrence set ' || more;
+  perform test.equal(label, (select version from app.occurrence) - was, versions);
+  perform test.equal(label || ', in the history', (select count(*) from app.event) - events, versions::bigint);
+end $$;
 -- 1 Sari owns the home, 2 Bagas is a member, 3 Wayan lives elsewhere.
 insert into ids select unnest(array['sari', 'bagas', 'wayan']), ('00000000-0000-0000-0000-00000000000' || generate_series(1, 3))::uuid;
 
@@ -108,6 +116,11 @@ select test.equal('done says who did it', (select settled_by from app.occurrence
 update app.occurrence set status = 'open', settled_on = null;
 select test.equal('an edit raises the version', (select version from app.occurrence), 3);
 select test.equal('one command is one change', (select count(distinct change_id) from app.event), 1::bigint);
+select test.guess('a guess on a date without kilometres', $$guess_on = '2027-01-19'$$, 1);
+select test.guess('kilometres', $$due_km = 12000$$, 1);
+select test.guess('a guess alone', $$guess_on = '2027-01-18'$$, 0);
+select test.guess('a guess beside something else', $$guess_on = '2027-01-17', billed_idr = 1$$, 1);
+select test.guess('back again', $$guess_on = null, due_km = null, billed_idr = 450000$$, 1);
 select test.refused('the same date is planned once', $$insert into app.occurrence (household_id, schedule_id, rule_version, seq, due_on) select household_id, id, 1, 0, '2027-01-20' from app.schedule$$, '23505');
 select test.refused('no row in another household', $$insert into app.thing (household_id, kind, name) values (test.id('other'), 'other', 'x')$$, '42501');
 select test.refused('no link into another household', $$insert into app.schedule (household_id, thing_id, title, mode, anchor_date) values (test.id('home'), test.id('motor wayan'), 'x', 'once', '2027-01-01')$$, '23503');
