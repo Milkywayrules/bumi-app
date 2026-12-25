@@ -7,7 +7,7 @@ import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { AddForm, RuleSwitches, useAdded } from "../parts/add-form.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
-import { type HomeThing, isPurchase } from "../parts/choose-bill.tsx";
+import { type HomeThing, isPurchase } from "../parts/names.ts";
 import { DetailFields, detailsOf, noDetails } from "../parts/detail-fields.tsx";
 import {
   hasBrand,

@@ -1,6 +1,6 @@
 import { brand, locales } from "@app/contract";
-import { Logo, MainMenu, Messages, PicturePackProvider } from "@app/ui";
-import { Link, Outlet, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { Icon, Logo, MainMenu, Messages, PicturePackProvider } from "@app/ui";
+import { Link, Outlet, useLocation, useMatch, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useLanguage } from "./language.tsx";
@@ -40,16 +40,18 @@ export function Frame() {
 }
 
 function Outside() {
+  // The scene of the first page needs room beside its picture.
+  const width = useLocation().pathname === "/" ? "max-w-5xl" : "max-w-2xl";
   return (
     <>
-      <header className="mx-auto flex max-w-2xl items-center justify-between gap-4 p-4">
+      <header className={`mx-auto flex ${width} items-center justify-between gap-4 p-4`}>
         <Link to="/" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold">
           <Logo className="size-10" />
           {brand.name}
         </Link>
         <LanguageChoice />
       </header>
-      <main id="content" tabIndex={-1} className="mx-auto max-w-2xl p-4">
+      <main id="content" tabIndex={-1} className={`mx-auto ${width} p-4`}>
         <Outlet />
       </main>
     </>
@@ -74,7 +76,8 @@ function Inside({ session: { me, home } }: { session: Session }) {
       <div className="min-w-0 flex-1 pb-[calc(min(7rem,30vw)+env(safe-area-inset-bottom))] md:pb-10">
         <header className="mx-auto flex max-w-5xl items-center gap-2.5 px-4 pt-3 md:px-8 md:pt-6">
           <Logo look={me.logo} extra={me.logoExtra ?? undefined} className="size-9" />
-          <p className="min-w-0 font-bold wrap-anywhere">{home?.name ?? brand.name}</p>
+          <p className="min-w-0 flex-1 font-bold wrap-anywhere">{home?.name ?? brand.name}</p>
+          <ToReminders />
         </header>
         <main id="content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-3 md:px-8 md:py-5">
           {home?.erasedOn && <Closing on={home.erasedOn} />}
@@ -82,6 +85,20 @@ function Inside({ session: { me, home } }: { session: Session }) {
         </main>
       </div>
     </div>
+  );
+}
+
+/** Only on the first page. Somebody who was removed from their only home finds the reason there. */
+function ToReminders() {
+  const t = useTranslations("overview");
+  const data = useMatch({ from: "/", shouldThrow: false })?.loaderData;
+  // Somebody new has nothing to read yet.
+  if (!data || (!data.overview && data.unread === 0)) return null;
+  return (
+    <Link to="/reminders" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 font-bold">
+      <Icon name="bell" />
+      {t("reminders", { count: data.unread })}
+    </Link>
   );
 }
 

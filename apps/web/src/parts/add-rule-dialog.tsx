@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslations } from "use-intl";
 import { api, lastChange } from "../api.ts";
 import { Trouble, useFieldError, useSave } from "../work.tsx";
-import { type HomeThing, homeThings, type VehicleName, vehicles } from "./choose-bill.tsx";
+import { type HomeThing, homeThings, type VehicleName, vehicles } from "./names.ts";
 import {
   type HomeRule,
   HomeRuleFields,

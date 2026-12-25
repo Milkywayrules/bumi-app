@@ -29,7 +29,7 @@ export function BillRow({ item, name, detail, state, amount, onlyMe, action, lin
       <span className="w-14 shrink-0 rounded-control bg-tint p-0.5">
         <ItemPicture item={item} />
       </span>
-      <span className="grid flex-[1_1_8rem] leading-snug">
+      <span className="grid flex-[1_1_7rem] leading-snug">
         <CardLink link={link} className="rounded-card text-lg font-bold wrap-anywhere">
           {name}
         </CardLink>

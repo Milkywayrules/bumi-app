@@ -1,5 +1,5 @@
 import type { Message, Notice } from "@app/contract";
-import { BillRow, ButtonLink, itemOf } from "@app/ui";
+import { BillRow, ButtonLink, Empty, itemOf } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslations } from "use-intl";
@@ -31,8 +31,13 @@ export function Reminders() {
   };
   return (
     <Page title={t("title")}>
-      <p className="mt-3 text-ink-quiet">{t(items.length > 0 ? "text" : "none")}</p>
+      {items.length > 0 && <p className="mt-3 text-ink-quiet">{t("text")}</p>}
       {notices.length > 0 && <News notices={notices} />}
+      {items.length === 0 && (
+        <div className="mt-6">
+          <Empty face="asleep">{t("none")}</Empty>
+        </div>
+      )}
       <div className="mt-6 grid max-w-2xl gap-8">
         {items.map(({ id, day, readAt, dates }) => (
           <section key={id} className="grid gap-3">

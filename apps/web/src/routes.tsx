@@ -9,7 +9,7 @@ import {
 import { api, ApiError } from "./api.ts";
 import { Frame } from "./frame.tsx";
 import { Start } from "./pages/start.tsx";
-import { billNames, homeThings, vehicles } from "./parts/choose-bill.tsx";
+import { billNames, homeThings, vehicles } from "./parts/names.ts";
 import { hasRules } from "./parts/date-name.ts";
 import { byDay, fromAll, overviewOfAll } from "./parts/together.ts";
 import { isDay, todayIn } from "./say.ts";
