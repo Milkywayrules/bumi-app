@@ -84,10 +84,11 @@ function Form() {
           <ul className="list-none">
             {things
               .toSorted((a, b) => a.name.localeCompare(b.name))
-              .map(({ id, name: thing }) => (
+              .map(({ id, name: thing, details: { room, plate, brand }, forWhom }) => (
                 <li key={id} className="border-t border-hairline first:border-t-0">
                   <SwitchRow
                     label={thing}
+                    detail={[room, plate, brand, forWhom].filter(Boolean).join(", ")}
                     checked={!leftOut.has(id)}
                     disabled={busy}
                     onChange={(on) => turn(id, on)}

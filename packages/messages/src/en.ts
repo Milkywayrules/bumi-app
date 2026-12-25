@@ -224,8 +224,8 @@ export const en = {
     name: "Name of the new home",
     what: "What to copy",
     comes:
-      "Dates, details and the note of each thing come along, number plates too. Payments, receipts and history don't. A bill that is only partly paid counts in full again.",
-    stay: "You still live in {home}, so its reminders keep coming. You can turn them off in Settings, or leave that home.",
+      "Dates, details and the note of each thing come along, also number plates and who a thing is for. Payments, receipts and history don't. A bill that is only partly paid counts in full again.",
+    stay: "You still live in {home}, so its reminders keep coming. You can turn them off in Settings.",
     stayClosing: "You can do this until {home} is deleted.",
     none: "There is nothing to copy from {home} yet.",
     needsOne: "Turn on at least one.",

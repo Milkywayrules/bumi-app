@@ -1,8 +1,8 @@
 import { copyHome, copyThing, home as homeAnswer, id, limits, placeOfThing, shareThing } from "@app/contract";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
-import { entries, events, files, households, schedules, things } from "../db/tables.ts";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { entries, events, files, households, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
-import { addDates, type DateRow, datesOf, type ScheduleRow } from "../planning.ts";
+import type { DateRow, ScheduleRow } from "../planning.ts";
 import {
   type AtHome,
   type Homes,
@@ -16,7 +16,7 @@ import {
 import { filesMustFit } from "./files.ts";
 import { isKept } from "./bin.ts";
 import { homesOf, mustFitOneMore, privateSpace } from "./homes.ts";
-import { columnsOf, schedulesOf } from "./schedules.ts";
+import { columnsOf } from "./schedules.ts";
 
 const inThing = inHome.extend({ thingId: id });
 
@@ -46,9 +46,12 @@ export function shareCommands({ atHome, open }: Homes) {
         // A lost answer is asked for again.
         if (before) return { homeId: to.home.id, thingId: before };
         sameVersion(row, body.version);
-        const copy = await copyTo(at, to, row, body.clientId);
+        const { id: from, kind, template, name } = row;
+        const copy = await copyTo(at, to, [
+          { from, thing: { clientId: body.clientId, kind, template, name } },
+        ]);
         await db.update(things).set({ archivedAt: new Date() }).where(eq(things.id, row.id));
-        return { homeId: to.home.id, thingId: copy };
+        return { homeId: to.home.id, thingId: copy.get(row.id)! };
       }
       sameVersion(row, body.version);
       if (body.eraseBin) await eraseBinOf(at, row.id);
@@ -87,7 +90,8 @@ export function shareCommands({ atHome, open }: Homes) {
         .from(households)
         .where(eq(households.id, home.id));
       const to = await open(db, person, await privateSpace(db, person.id, here!.timeZone), true);
-      const copy = (await copyOf(to, clientId)) ?? (await copyTo(at, to, row, clientId, alongWith(row)));
+      const copy =
+        (await copyOf(to, clientId)) ?? (await copyTo(at, to, [wholeCopy(row, clientId)])).get(row.id)!;
       return { homeId: to.home.id, thingId: copy };
     },
   );
@@ -102,6 +106,7 @@ export function shareCommands({ atHome, open }: Homes) {
       answer: homeAnswer,
       refuses: ["not_allowed", "full"],
       alsoWhileClosing: true,
+      heavy: { perDay: limits.homeCopiesPerDay },
     },
     async (at, { body: { clientId, name, thingIds } }) => {
       const { db, person } = at;
@@ -132,15 +137,21 @@ export function shareCommands({ atHome, open }: Homes) {
       );
       const to = await open(db, person, id.parse(made[0]?.id), true);
       // The first one carries the id of the request, so that a repeated request finds this home.
-      for (const [nr, row] of rows.entries())
-        await copyTo(at, to, row, nr === 0 ? clientId : crypto.randomUUID(), alongWith(row));
+      await copyTo(
+        at,
+        to,
+        rows.map((row, nr) => wholeCopy(row, nr === 0 ? clientId : crypto.randomUUID())),
+      );
       return (await homesOf(db, person.id, to.home.id))[0]!;
     },
   );
 }
 
-/** What everybody at home could read already, so it goes along for somebody who lives there. */
-const alongWith = ({ note, forWhom, details }: ThingRow) => ({ note, forWhom, details });
+/** With what everybody at home could read already, for somebody who lives there. */
+const wholeCopy = (
+  { id: from, kind, template, name, note, forWhom, details }: ThingRow,
+  clientId: string,
+): Copy => ({ from, thing: { clientId, kind, template, name, note, forWhom, details } });
 
 /** True when this person moved the thing there already, and only the answer was lost. */
 async function cameFrom({ db, person }: AtHome, homeId: string, thingId: string): Promise<boolean> {
@@ -162,58 +173,107 @@ async function copyOf({ db, home }: AtHome, clientId: string): Promise<string | 
   return row?.id;
 }
 
+type Copy = {
+  from: string;
+  thing: Pick<ThingRow, "clientId" | "kind" | "template" | "name"> &
+    Partial<Pick<ThingRow, "note" | "forWhom" | "details">>;
+};
+
+/** One statement can hold only so many values. */
+const inParts = <T>(rows: T[]): T[][] =>
+  Array.from({ length: Math.ceil(rows.length / 1000) }, (_, nr) => rows.slice(nr * 1000, (nr + 1) * 1000));
+
 /**
- * Makes a thing in the other home that goes on where this one stands. What was paid, who does it and its
- * history stay behind.
+ * Makes things in the other home that go on where these stand, and gives the new id for each old one. What was
+ * paid, who does it and their history stay behind. A whole home comes at once, so it asks the database a few
+ * times and not once for each thing.
  */
-async function copyTo(
-  { db }: AtHome,
-  to: AtHome,
-  { kind, template, name, id: from }: ThingRow,
-  clientId: string,
-  more: Partial<Pick<ThingRow, "note" | "forWhom" | "details">> = {},
-): Promise<string> {
+async function copyTo({ db }: AtHome, to: AtHome, copies: Copy[]): Promise<Map<string, string>> {
   const householdId = to.home.id;
-  const [thing] = await db
+  const made = await db
     .insert(things)
-    .values({ clientId, kind, template, name, ...more, householdId })
-    .returning({ id: things.id });
+    .values(copies.map(({ thing }) => ({ ...thing, householdId })))
+    .returning({ id: things.id, clientId: things.clientId });
   await mustFit(to, things, limits.things);
-  for (const schedule of await schedulesOf(db, from)) {
-    const dates = await datesOf(db, schedule);
-    const ahead = dates.filter(({ status }) => status === "open");
-    // Paid for good, and a copy would ask for it once more.
-    if (ahead.length === 0) continue;
-    const { title, mode, expectedIdr, remindDays, thenWeekly, ruleVersion } = schedule;
-    const [copy] = await db
+  const idOf = new Map(made.map((row) => [row.clientId, row.id]));
+  const newId = new Map(copies.map(({ from, thing }) => [from, idOf.get(thing.clientId)!]));
+
+  const before = await db
+    .select()
+    .from(schedules)
+    .where(and(inArray(schedules.thingId, [...newId.keys()]), isNull(schedules.deletedAt)))
+    .orderBy(asc(schedules.id));
+  const old = before.map((schedule) => schedule.id);
+  const dates = Map.groupBy(
+    await db
+      .select(columnsToCopy)
+      .from(occurrences)
+      .where(and(inArray(occurrences.scheduleId, old), ne(occurrences.status, "replaced"))),
+    ({ scheduleId }) => scheduleId,
+  );
+  // Without an open date it is paid for good, and a copy would ask for it once more.
+  const going = before
+    .filter((schedule) => dates.get(schedule.id)?.some(isOpen))
+    .map((schedule) => ({ schedule, clientId: crypto.randomUUID() }));
+  const scheduleIds = new Map<string, string>();
+  for (const part of inParts(going)) {
+    const rows = await db
       .insert(schedules)
-      .values({
-        ...columnsOf(schedule),
-        title,
-        mode,
-        expectedIdr,
-        remindDays,
-        thenWeekly,
-        ruleVersion,
-        template: schedule.template,
-        clientId: crypto.randomUUID(),
-        householdId,
-        thingId: thing!.id,
-      })
-      .returning();
-    await addDates(db, copy!, [
-      ...lastClosed(schedule.mode, dates),
-      ...ahead.map(({ guessOn, movedTo, billedIdr, ...date }) => ({
-        ...planned(date),
-        guessOn,
-        movedTo,
-        billedIdr,
-      })),
-    ]);
+      .values(
+        part.map(({ schedule, clientId }) => ({
+          ...columnsOf(schedule),
+          title: schedule.title,
+          mode: schedule.mode,
+          expectedIdr: schedule.expectedIdr,
+          remindDays: schedule.remindDays,
+          thenWeekly: schedule.thenWeekly,
+          ruleVersion: schedule.ruleVersion,
+          template: schedule.template,
+          clientId,
+          householdId,
+          thingId: newId.get(schedule.thingId)!,
+        })),
+      )
+      .returning({ id: schedules.id, clientId: schedules.clientId });
+    for (const row of rows) scheduleIds.set(row.clientId, row.id);
   }
   await mustFit(to, schedules, limits.schedules);
-  return thing!.id;
+
+  const goingOn = going.flatMap(({ schedule, clientId }) => {
+    const all = dates.get(schedule.id)!;
+    const ahead = all.filter(isOpen).map(({ guessOn, movedTo, billedIdr, ...date }) => ({
+      ...planned(date),
+      guessOn,
+      movedTo,
+      billedIdr,
+      status: "open" as const,
+    }));
+    const scheduleId = scheduleIds.get(clientId)!;
+    return [...lastClosed(schedule.mode, all), ...ahead].map((date) => ({
+      ...date,
+      householdId,
+      scheduleId,
+    }));
+  });
+  for (const part of inParts(goingOn)) await db.insert(occurrences).values(part);
+  return newId;
 }
+
+const columnsToCopy = {
+  scheduleId: occurrences.scheduleId,
+  ruleVersion: occurrences.ruleVersion,
+  seq: occurrences.seq,
+  dueOn: occurrences.dueOn,
+  dueKm: occurrences.dueKm,
+  guessOn: occurrences.guessOn,
+  movedTo: occurrences.movedTo,
+  needsDate: occurrences.needsDate,
+  billedIdr: occurrences.billedIdr,
+  settledOn: occurrences.settledOn,
+  status: occurrences.status,
+};
+type CopiedDate = Pick<DateRow, keyof typeof columnsToCopy>;
+const isOpen = ({ status }: CopiedDate) => status === "open";
 
 const planned = ({
   ruleVersion,
@@ -221,7 +281,7 @@ const planned = ({
   dueOn,
   dueKm,
   needsDate,
-}: Omit<DateRow, "guessOn" | "movedTo" | "billedIdr">) => ({
+}: Pick<CopiedDate, "ruleVersion" | "seq" | "dueOn" | "dueKm" | "needsDate">) => ({
   ruleVersion,
   seq,
   dueOn,
@@ -234,7 +294,7 @@ const planned = ({
  * says nothing about a payment, because that stays behind. Upkeep counts from the day of the work, as `plan`
  * does, so there it is that day.
  */
-function lastClosed(mode: ScheduleRow["mode"], dates: DateRow[]) {
+function lastClosed(mode: ScheduleRow["mode"], dates: CopiedDate[]) {
   const fromTheWork = mode === "from_completion" || mode === "estimated";
   const closed = dates
     .filter(({ status }) => status === "done" || status === "skipped")

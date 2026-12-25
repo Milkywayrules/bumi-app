@@ -226,8 +226,8 @@ export const id = {
     name: "Nama rumah baru",
     what: "Yang ikut disalin",
     comes:
-      "Jadwal, keterangan, dan catatan tiap barang ikut, juga nomor platnya. Pembayaran, bukti, dan riwayat tidak ikut. Tagihan yang baru dibayar sebagian dihitung penuh lagi.",
-    stay: "Kamu tetap jadi penghuni {home}, jadi pengingat dari sana tetap datang. Kamu bisa mematikannya di Pengaturan, atau keluar dari rumah itu.",
+      "Jadwal, keterangan, dan catatan tiap barang ikut, juga nomor plat dan untuk siapa barangnya. Pembayaran, bukti, dan riwayat tidak ikut. Tagihan yang baru dibayar sebagian dihitung penuh lagi.",
+    stay: "Kamu tetap jadi penghuni {home}, jadi pengingat dari sana tetap datang. Kamu bisa mematikannya di Pengaturan.",
     stayClosing: "Ini masih bisa sampai {home} dihapus.",
     none: "Belum ada yang bisa disalin dari {home}.",
     needsOne: "Nyalakan paling sedikit satu.",

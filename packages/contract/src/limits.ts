@@ -27,6 +27,7 @@ export const limits = {
   changesPerDay: 1000,
   // Each one can copy a gigabyte of proofs.
   downloadsPerDay: 10,
+  homeCopiesPerDay: 20,
   periodDays: 400, // a year in a calendar, with the days around it
   fileName: 200,
   pageSize: 50,

@@ -249,9 +249,12 @@ test("two people go separate ways, and neither can touch what the other has", as
   );
   await ok(sari, "POST", `${shared}/things/${kos.id}/archive`, { version: 1, archived: true });
   const make = { clientId: uuid(), name: "Kos Bagas", thingIds: [listrik.id, air.id, air.id] };
-  expect(await codeOf(bagas, "POST", `${shared}/copy`, { ...make, thingIds: [air.id, kos.id] })).toBe(
-    "not_found",
-  );
+  const old = await add(shared);
+  await ok(sari, "POST", `${shared}/things/${old.id}/delete`, { version: 1 });
+  for (const gone of [kos, old])
+    expect(await codeOf(bagas, "POST", `${shared}/copy`, { ...make, thingIds: [air.id, gone.id] })).toBe(
+      "not_found",
+    );
   // The same request twice at once, as when an answer is lost, makes one home.
   const [made, again] = await Promise.all([
     ok(bagas, "POST", `${shared}/copy`, make),
@@ -292,8 +295,12 @@ test("a private space makes no home, and nobody has more than 20", async () => {
   const [mine, ours] = [await add(own), await add(shared)];
   expect(await codeOf(sari, "POST", `${own}/copy`, homeWith(mine.id))).toBe("not_allowed");
   expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(mine.id))).toBe("not_found");
-  for (let i = 0; i < 19; i++) await ok(sari, "POST", `${shared}/copy`, homeWith(ours.id));
-  expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(ours.id))).toBe("full");
+  for (let i = 0; i < 18; i++)
+    await ok(sari, "POST", "/homes", { name: `Kos ${i}`, timeZone: "Asia/Jakarta" });
+  await ok(sari, "POST", `${shared}/copy`, homeWith(ours.id));
+  for (let i = 0; i < limits.homeCopiesPerDay - 3; i++)
+    expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(ours.id))).toBe("full");
+  expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(ours.id))).toBe("too_many");
 });
 
 test("the same client id in both homes does not stop a thing from moving", async () => {
