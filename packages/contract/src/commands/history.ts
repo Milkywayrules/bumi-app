@@ -43,7 +43,7 @@ export const changeKinds = [
 ] as const;
 export type ChangeKind = (typeof changeKinds)[number];
 
-/** One command is one change, and everything that it did is taken back together. */
+/** One command is one change, taken back as a whole. Only a yes to several deletions is one for each item. */
 export const changeId = z.string().regex(/^\d{1,20}-\d{1,12}(\.\d{1,8})?$/);
 
 export const change = z.object({

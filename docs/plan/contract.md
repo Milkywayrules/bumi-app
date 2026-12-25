@@ -75,7 +75,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 
 Without a session work only: `GET /api/health`, the sign-in paths, the addresses that OAuth needs, `POST /telegram` and `POST /mail/events` (bounces), each with its own secret, and `POST /mail/unsubscribe` with a signed link that can do nothing else.
 
-**Undo** works on one change, which is everything that one command did (`change_id`). It is refused when somebody changed the same rows later, when a payment already hangs on the date that would go away, and after 30 days. It covers edits, done, skip, move, snooze and the bin, and not people, homes, sharing or erasing. The answer to every change names it in the header `Change-Id`, so the page can offer "undo" right away.
+**Undo** works on one change, which is everything that one command did (`change_id`). Only a yes to a deletion of several items is several changes, one for each item, so that each can come back alone. It is refused when somebody changed the same rows later, when a payment already hangs on the date that would go away, and after 30 days. It covers edits, done, skip, move, snooze and the bin, and not people, homes, sharing or erasing. The answer to a command names its change in the header `Change-Id`, except after such a yes, so the page can offer "undo" right away.
 
 The history shows one line for each change. It leaves out dates that the app planned by itself, somebody who muted the home or only asked to come in, and everything about a thing that is gone for good.
 

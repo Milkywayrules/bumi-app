@@ -1000,9 +1000,9 @@ export const id = {
     confirmedText: "Masih bisa dikembalikan dari tempat sampah selama 30 hari.",
     refused: "Tidak jadi dihapus",
     refusedText: "Semuanya tetap ada. Programnya tidak bisa menghapus tanpa izin dari sini.",
-    outdated: "Isinya sudah berubah",
+    outdated: "Permintaan ini sudah batal",
     outdatedText:
-      "Ada yang diubah atau dihapus setelah program memintanya, jadi permintaan ini batal dan tidak menghapus apa pun. Kalau masih perlu, minta programnya sekali lagi.",
+      "Ada yang diubah atau dihapus setelah program memintanya, atau programnya sudah diputus. Jadi permintaan ini batal dan tidak menghapus apa pun. Kalau masih perlu, minta programnya sekali lagi.",
     expired: "Permintaan ini sudah lewat",
     expiredText:
       "Permintaan hapus cuma berlaku 30 menit. Permintaan ini tidak menghapus apa pun. Kalau masih perlu, minta programnya sekali lagi.",

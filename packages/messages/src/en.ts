@@ -997,9 +997,9 @@ export const en = {
     confirmedText: "You can still bring it back from the bin for 30 days.",
     refused: "Nothing was deleted",
     refusedText: "Everything is still there. The program can't delete anything without a yes on this page.",
-    outdated: "This has changed since",
+    outdated: "This request no longer counts",
     outdatedText:
-      "Something here was changed or deleted after the program asked, so this request no longer counts and deleted nothing. Ask the program again if you still need it.",
+      "Something here was changed or deleted after the program asked, or the program was switched off. So this request no longer counts and deleted nothing. Ask the program again if you still need it.",
     expired: "This request is too old",
     expiredText:
       "A request to delete something lasts 30 minutes. This one deleted nothing. Ask the program again if you still need it.",

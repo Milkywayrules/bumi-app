@@ -54,7 +54,7 @@ async function show(at: AtHome, { type, id: wanted }: Target): Promise<DeletionI
       .where(and(eq(entries.thingId, wanted), isNull(entries.deletedAt)));
     return {
       ...nothing,
-      ...(await changedByProgram(at, [wanted])),
+      ...(await changedByProgram(at, [wanted], [row!.name])),
       thing: row!,
       schedules: await inIt(schedules),
       entries: await inIt(entries),
@@ -67,7 +67,11 @@ async function show(at: AtHome, { type, id: wanted }: Target): Promise<DeletionI
       .from(schedules)
       .innerJoin(things, eq(things.id, schedules.thingId))
       .where(eq(schedules.id, wanted));
-    return { ...nothing, ...(await changedByProgram(at, [wanted, row!.thing.id])), ...row! };
+    return {
+      ...nothing,
+      ...(await changedByProgram(at, [wanted, row!.thing.id], [row!.title, row!.thing.name])),
+      ...row!,
+    };
   }
   const [row] = await db
     .select({
@@ -84,32 +88,40 @@ async function show(at: AtHome, { type, id: wanted }: Target): Promise<DeletionI
     .where(eq(entries.id, wanted));
   return {
     ...nothing,
-    ...(await changedByProgram(at, [wanted, row!.thing.id])),
+    ...(await changedByProgram(at, [wanted, row!.thing.id], [row!.thing.name])),
     ...row!,
     proofs: await proofs(eq(files.entryId, wanted)),
   };
 }
 
-/** A program that was tricked could give a bill a harmless name, and then ask to delete it. */
-async function changedByProgram({ db, home }: AtHome, ids: string[]) {
-  const changes = await db
-    .select({ before: events.before })
+/**
+ * A program that was tricked could give a bill a harmless name, and then ask to delete it. `now` are the names
+ * of today. What happened before somebody shared the thing stays private.
+ */
+async function changedByProgram({ db, home }: AtHome, ids: string[], now: (string | null)[]) {
+  const isShared = sql<boolean>`${events.after} ->> 'moved' = 'here'`;
+  const updates = await db
+    .select({ before: events.before, isShared })
     .from(events)
     .where(
       and(
         eq(events.householdId, home.id),
         inArray(events.objectId, ids),
         eq(events.action, "update"),
-        isNotNull(events.connectionId),
+        or(isNotNull(events.connectionId), isShared),
         gt(events.at, sql`now() - interval '30 days'`),
       ),
     )
     .orderBy(events.id);
+  const changes = updates.slice(updates.findLastIndex((one) => one.isShared) + 1);
   const names = changes.flatMap(({ before }) => {
     const { name, title } = before as { name?: string; title?: string };
     return name ?? title ?? [];
   });
-  return { byProgram: changes.length > 0, formerNames: [...new Set(names)] };
+  return {
+    byProgram: changes.length > 0,
+    formerNames: [...new Set(names)].filter((name) => !now.includes(name)),
+  };
 }
 
 const step = (db: Db, nr: string) => db.execute(sql`select set_config('app.step', ${nr}, true)`);

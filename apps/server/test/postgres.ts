@@ -76,10 +76,14 @@ export function loginUrls(adminUrl: string, password: string): LoginUrls {
 }
 
 /** Runs it as the administrator. Gives back the rows, of the last statement if there are several. */
-export async function query(url: string, text: string): Promise<Record<string, unknown>[]> {
+export async function query(
+  url: string,
+  text: string,
+  values?: unknown[],
+): Promise<Record<string, unknown>[]> {
   const db = new Client({ connectionString: url });
   await db.connect();
-  const result = await db.query(text).finally(() => db.end());
+  const result = await db.query(text, values).finally(() => db.end());
   return (Array.isArray(result) ? result.at(-1) : result).rows;
 }
 
