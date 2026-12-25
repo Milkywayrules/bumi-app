@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   allowProgram,
   backToProgram,
+  brand,
   connection,
   id,
   limits,
@@ -9,18 +10,23 @@ import {
   refuseProgram,
   thisConnection,
 } from "@app/contract";
+import { allMessages } from "@app/messages/server";
 import { isAPIError } from "better-auth/api";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import type { Pool } from "pg";
+import { createTranslator } from "use-intl/core";
 import { z } from "zod";
 import { asPerson } from "../db/as-person.ts";
-import { aiConnections, households, people } from "../db/tables.ts";
+import { aiConnections, households, people, personSettings } from "../db/tables.ts";
 import type { App, commands, Env, Person, WhoAsks } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
+import { inTurn } from "../http/turns.ts";
 import { errorKind, log } from "../log.ts";
+import { takeEmail } from "../mail-of-today.ts";
 import { apiOf, type storedKey, withConnection } from "../sign-in/library.ts";
 import { networkOf, secondsToWait } from "../sign-in/limit.ts";
+import { plain } from "../telegram/dates.ts";
 import type { Homes } from "./at-home.ts";
 import type { MustBeFresh, SignInNeeds } from "./sign-in.ts";
 
@@ -31,7 +37,10 @@ export const oauthPaths = {
   token: "/api/auth/oauth2/token",
 } as const;
 
-type Needs = Pick<SignInNeeds, "auth" | "library" | "seal" | "ipHeader" | "web"> & {
+type Needs = Pick<
+  SignInNeeds,
+  "auth" | "library" | "seal" | "ipHeader" | "web" | "sendMail" | "mailPerDay" | "inBackground"
+> & {
   ai: Pool;
   publicUrl: string;
   /** Hides keys before they go into the database. The library writes them the same way. */
@@ -46,6 +55,8 @@ export const programOf = ({ auth, ai, publicUrl, storedKey: stored }: Needs): Wh
   async function whoAsks(c) {
     const [, key] = /^Bearer ([\w-]{1,200})$/i.exec(c.req.header("Authorization") ?? "") ?? [];
     if (!key) return null;
+    // Without the scope a key only looks, also when its connection may do more. Whoever left and came back is
+    // new here, so a connection from before stays over.
     const { rows } = await auth.query<{
       personId: string;
       connectionId: string;
@@ -55,14 +66,15 @@ export const programOf = ({ auth, ai, publicUrl, storedKey: stored }: Needs): Wh
       isNews: boolean;
     }>(
       `select c.person_id as "personId", c.id as "connectionId", c.household_id as "homeId",
-         c.can_write as "canWrite", h.deleted_at is not null as "isClosing",
+         c.can_write and 'write' = any (t.scopes) as "canWrite", h.deleted_at is not null as "isClosing",
          coalesce(c.last_used_at < now() - interval '5 minutes', true) as "isNews"
        from auth.oauth_access_token t
        join app.ai_connection c on c.id = t.reference_id and c.person_id = t.user_id and c.oauth_client = t.client_id
        join app.household h on h.id = c.household_id
        join app.membership m on m.household_id = c.household_id and m.person_id = c.person_id
        where t.token = $1 and t.expires_at > now() and t.revoked is null and $2 = any (t.resources)
-         and c.revoked_at is null and m.approved_at is not null and m.left_at is null`,
+         and c.revoked_at is null and m.approved_at is not null and m.left_at is null
+         and c.created_at >= m.joined_at`,
       [stored(key, "access_token"), apiOf(publicUrl)],
     );
     const [found] = rows;
@@ -87,6 +99,7 @@ export function connectionsCommands(
   mustBeFresh: MustBeFresh,
 ) {
   const { auth, web, ai, library, seal, ipHeader, publicUrl, storedKey: stored } = needs;
+  const { sendMail, mailPerDay, inBackground } = needs;
 
   async function limit(c: Context<Env>, what: string) {
     const network = networkOf(c.req.header(ipHeader));
@@ -109,25 +122,34 @@ export function connectionsCommands(
     if (!/^application\/x-www-form-urlencoded\s*(;|$)/i.test(c.req.header("Content-Type") ?? ""))
       throw new Refusal("wrong_type");
     const body = await c.req.text();
-    const renewing = new URLSearchParams(body).get("refresh_token");
-    if (renewing !== null && !(await mayRenew(renewing))) return c.json({ error: "invalid_grant" }, 400);
-    return library.handler(
-      new Request(new URL(oauthPaths.token, publicUrl), {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-        body,
-      }),
-    );
+    const form = new URLSearchParams(body);
+    // OAuth forbids it, and of two keys we would look at one and the library at the other.
+    const names = [...form.keys()].filter((name) => name !== "resource");
+    if (new Set(names).size < names.length) return c.json({ error: "invalid_request" }, 400);
+    const ask = async () =>
+      library.handler(
+        new Request(new URL(oauthPaths.token, publicUrl), {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+          body,
+        }),
+      );
+    const key = form.get("refresh_token");
+    if (key === null) return ask();
+    // One after the other, or the second would come before the answer of the first is there to repeat.
+    const renew = async () => ((await mayRenew(key)) ? ask() : c.json({ error: "invalid_grant" }, 400));
+    return inTurn(`renew ${stored(key, "refresh_token")}`, renew, { atOnce: 1, waiting: 30 });
   });
 
   /**
    * A key to renew works once. Whoever uses it again later has a copy, or lost theirs to somebody, and we
-   * cannot know which. So the connection ends. The library would end every connection of the same program.
+   * cannot know which. So the connection ends. The library would end every connection of the same program, so
+   * we say no 10 seconds before it does, because its clock is another one.
    */
   async function mayRenew(key: string): Promise<boolean> {
     const { rows } = await auth.query<{ id: string; isOn: boolean; isUsed: boolean }>(
       `select t.reference_id as id, c.id is not null as "isOn",
-         t.revoked is not null and coalesce(t.rotation_replay_expires_at < now(), true) as "isUsed"
+         t.revoked is not null and coalesce(t.rotation_replay_expires_at < now() + interval '10 seconds', true) as "isUsed"
        from auth.oauth_refresh_token t
        left join app.ai_connection c on c.id = t.reference_id and c.revoked_at is null
        where t.token = $1`,
@@ -170,6 +192,32 @@ export function connectionsCommands(
     }
   }
 
+  /** Somebody else can have done it on an open phone. */
+  async function tellByEmail(person: Person, home: string, canWrite: boolean): Promise<void> {
+    // As a code, because it is about who gets into the account.
+    if (!(await takeEmail(web, "code", mailPerDay))) return log("no emails left to say what connected");
+    const [settings] = await asPerson(web, person.id, (db) =>
+      db
+        .select({ locale: personSettings.locale })
+        .from(personSettings)
+        .where(eq(personSettings.personId, person.id)),
+    );
+    const { locale } = settings!;
+    const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.program" });
+    const values = {
+      name: brand.name,
+      home: plain(home),
+      canWrite: String(canWrite),
+      url: `${publicUrl}/settings`,
+    };
+    await sendMail({
+      to: person.email,
+      subject: t("subject", values),
+      text: t("text", values),
+      key: randomUUID(),
+    });
+  }
+
   forPerson(
     {
       method: "post",
@@ -186,9 +234,16 @@ export function connectionsCommands(
       if (asked.get("client_id") !== cli || asked.getAll("resource").join(" ") !== apiOf(publicUrl))
         throw new Refusal("gone");
       if (canWrite && !wants.includes("write")) throw new Refusal("invalid");
-      if (canWrite) await mustBeFresh(person);
+      // Also to look. Somebody with an open phone could otherwise read private things for a long time.
+      await mustBeFresh(person);
       // Only a home where they live now, and one that stays.
-      await enter(person, homeId, true, async () => undefined);
+      const home = await enter(person, homeId, true, async ({ db }) => {
+        const [{ name } = { name: "" }] = await db
+          .select({ name: households.name })
+          .from(households)
+          .where(eq(households.id, homeId));
+        return name;
+      });
       const { rows } = await auth.query<{ on: number }>(
         `select count(*)::int as "on" from app.ai_connection where person_id = $1 and revoked_at is null`,
         [person.id],
@@ -198,11 +253,15 @@ export function connectionsCommands(
       const connectionId = randomUUID();
       const scope = wants.filter((one) => canWrite || one !== "write").join(" ");
       const back = await withConnection(connectionId, () => answer(c, request, true, scope));
-      await auth.query(
+      // They can have left in the meantime, and then nothing would switch this off again.
+      const { rowCount } = await auth.query(
         `insert into app.ai_connection (id, household_id, person_id, via, oauth_client, client_name, can_write)
-         values ($1, $2, $3, 'cli', $4, '', $5)`,
+         select $1, m.household_id, m.person_id, 'cli', $4, '', $5 from app.membership m
+         where m.household_id = $2 and m.person_id = $3 and m.approved_at is not null and m.left_at is null`,
         [connectionId, homeId, person.id, cli, canWrite],
       );
+      if (rowCount === 0) throw new Refusal("not_found");
+      inBackground("say that a program is connected", tellByEmail(person, home, canWrite));
       return back;
     },
   );

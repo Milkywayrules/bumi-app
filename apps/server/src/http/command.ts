@@ -76,7 +76,9 @@ export function commands(app: App, whoAsks: WhoAsks) {
       ...(params || search || body ? (["invalid"] as const) : []),
       ...(findPerson ? (["sign_in_needed", "too_many"] as const) : []),
       ...(method === "get" ? [] : (["wrong_origin"] as const)),
-      ...(programs && method !== "get" ? (["only_reads"] as const) : []),
+      ...(programs === true && method !== "get" ? (["only_reads"] as const) : []),
+      // Of a program, which hears it for every command that is not for programs.
+      ...(findPerson ? [programs ? ("home_is_closing" as const) : ("not_allowed" as const)] : []),
       ...(body || takesBytes ? (["wrong_type", "too_large"] as const) : []),
       ...refuses,
       "broken",

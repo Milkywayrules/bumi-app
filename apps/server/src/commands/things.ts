@@ -88,7 +88,9 @@ export function thingsCommands(atHome: HomeCommands) {
             .select()
             .from(things)
             .where(and(eq(things.householdId, home.id), eq(things.clientId, values.clientId)));
-      return whole(at, row!);
+      // It is in the bin, where a program does not see it.
+      if (!row) throw new Refusal("not_found");
+      return whole(at, row);
     },
   );
 

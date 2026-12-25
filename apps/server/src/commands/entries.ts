@@ -159,7 +159,12 @@ export async function saveEntry(
     .values({ ...columns, clientId, thingId, occurrenceId, householdId: home.id })
     .onConflictDoNothing({ target: [entries.householdId, entries.clientId] })
     .returning();
-  if (!added) return (await entryOfClient(at, clientId))!;
+  if (!added) {
+    const before = await entryOfClient(at, clientId);
+    // It is in the bin, where a program does not see it.
+    if (!before) throw new Refusal("not_found");
+    return before;
+  }
   await mustFit(at, entries, limits.entries);
   return added;
 }

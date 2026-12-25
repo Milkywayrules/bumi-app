@@ -5,6 +5,17 @@ export async function tidy(pool: Pool): Promise<void> {
   await pool.query("delete from auth.code where expires_at < now()");
   await pool.query("delete from auth.session where expires_at < now()");
   await pool.query("delete from auth.verification where expires_at < now()");
+  // A connection that nobody fetched a key for, or whose last key ran out, is over. A code lasts 10 minutes.
+  await pool.query(`
+    update app.ai_connection c set revoked_at = now()
+    where revoked_at is null and created_at < now() - interval '15 minutes'
+      and not exists (select from auth.oauth_refresh_token t where t.reference_id = c.id and t.expires_at > now())
+      and not exists (select from auth.oauth_access_token t where t.reference_id = c.id and t.expires_at > now())
+  `);
+  // The newest keys stand here for a moment, for a program that has to ask again.
+  await pool.query(`
+    update auth.oauth_refresh_token set rotation_replay_response = null where rotation_replay_expires_at < now()
+  `);
   // Keys of programs, with those of a connection that is off or went away with its home.
   await pool.query(`
     with alive as (select id from app.ai_connection where revoked_at is null),

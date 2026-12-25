@@ -8,7 +8,7 @@ The plan named the `jwt` plugin of the sign-in library. We leave it out.
 ## Why
 
 - Switching a connection off has to work on the next call, so every call asks the database anyway. A signed token saves that question, and we could not use the saving.
-- A signing key is one more secret: somebody has to make it, change it, keep it out of backups, and act when it leaks. Here a stolen copy of the database opens nothing, because it holds only seals.
+- A signing key is one more secret: somebody has to make it, change it, keep it out of backups, and act when it leaks. Here a stolen copy of the database opens nothing, because it holds only seals. For up to an hour it also holds the last answer to a program that renews, encrypted with a secret that is not in the database.
 - The same tables and the same code serve AI apps later. OAuth and MCP do not say what a key looks like.
 
 ## What we rejected

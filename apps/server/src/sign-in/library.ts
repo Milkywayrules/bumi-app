@@ -80,7 +80,8 @@ export function openLibrary(pool: Pool, { publicUrl, secret }: { publicUrl: stri
     telemetry: { enabled: false },
     // Its messages can hold an address.
     logger: { level: "error", log: () => log("sign-in library reports a mistake") },
-    onAPIError: { errorURL: `${publicUrl}/connect` },
+    // What breaks inside goes to our own log. The library would print it whole, with the seals of keys.
+    onAPIError: { throw: true, errorURL: `${publicUrl}/connect` },
     plugins: [
       { id: "ours", endpoints: { openSession } },
       oauthProvider({
@@ -102,7 +103,8 @@ export function openLibrary(pool: Pool, { publicUrl, secret }: { publicUrl: stri
         accessTokenExpiresIn: 10 * 60,
         refreshTokenExpiresIn: 30 * days,
         // Two commands at the same moment, or a line that broke. After that, a second use ends the connection.
-        refreshTokenReuseInterval: 30,
+        // `connections.ts` says no after 30.
+        refreshTokenReuseInterval: 40,
         storeTokens: { hash: async (key, kind) => storedKey(secret)(key, kind) },
         schema: { oauthClient: { fields: { requirePKCE: "requirePkce" } } },
       }),

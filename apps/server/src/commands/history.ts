@@ -60,7 +60,8 @@ export function historyCommands(atHome: HomeCommands) {
       );
       // A change that says nothing to people is left out, so a page can be shorter.
       return {
-        items: told.map(({ answer }) => answer),
+        // A program cannot take anything back, so it does not hear that it could.
+        items: told.map(({ answer }) => (at.person.program ? { ...answer, canUndo: false } : answer)),
         next: isMore ? (shown.at(-1)?.last ?? newest.at(-1)!.id) : null,
       };
     },

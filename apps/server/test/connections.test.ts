@@ -11,7 +11,9 @@ const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 afterEach(() => void (lines.length = 0));
 
-const { app, newBrowser, adminUrl, urls } = await newApp({ now: () => new Date("2027-01-10T03:00:00Z") });
+const { app, newBrowser, adminUrl, urls, mails, finished } = await newApp({
+  now: () => new Date("2027-01-10T03:00:00Z"),
+});
 const uuid = () => crypto.randomUUID();
 let people = 0;
 const newPerson = () => newBrowser().signIn(`orang${++people}@example.com`);
@@ -204,6 +206,87 @@ test("a program does everything with bills that its person can, under its own na
   const { items } = await at("GET", "/history");
   expect(items.length).toBeGreaterThan(6);
   expect(items[0]).toMatchObject({ byAi: true, personId: await idOf(sari) });
+  expect(items.filter((one: { canUndo: boolean }) => one.canUndo)).toEqual([]);
+});
+
+test("a program also keeps kilometres and purchases, with the same guesses", async () => {
+  const { sari, homeId } = await newHome();
+  const { call } = await connect(sari, homeId);
+  const here = `/homes/${homeId}`;
+  const { body: car } = await call("POST", `${here}/things`, {
+    clientId: uuid(),
+    kind: "vehicle",
+    name: "Avanza",
+    schedules: [
+      {
+        clientId: uuid(),
+        title: "Ganti oli",
+        rule: {
+          mode: "from_completion",
+          anchorDate: "2027-01-01",
+          everyN: 3,
+          everyUnit: "month",
+          everyKm: 2000,
+          anchorKm: 10_000,
+        },
+      },
+    ],
+  });
+  const reading = await call("POST", `${here}/entries`, {
+    clientId: uuid(),
+    thingId: car.id,
+    content: { kind: "odometer", happenedOn: "2027-01-10", odometerKm: 10_900 },
+  });
+  expect([reading.status, reading.body.fields]).toEqual([200, undefined]);
+  const { body: power } = await call("POST", `${here}/things`, {
+    clientId: uuid(),
+    kind: "utility",
+    name: "Token listrik",
+    schedules: [
+      {
+        clientId: uuid(),
+        title: "Beli token",
+        rule: { mode: "estimated", anchorDate: "2027-01-12", everyN: 10, everyUnit: "day" },
+      },
+    ],
+  });
+  const { body } = await call("GET", `${here}/occurrences?from=2027-01-01&to=2027-03-31&status=open`);
+  const oil = body.items.find((one: { thing: { id: string } }) => one.thing.id === car.id);
+  expect(oil).toMatchObject({ day: "2027-01-21", guessOn: "2027-01-21" });
+  const next = body.items.find((one: { thing: { id: string } }) => one.thing.id === power.id);
+  const bought = await call("POST", `${here}/occurrences/${next.id}/done`, {
+    clientId: uuid(),
+    version: next.version,
+    settledOn: "2027-01-10",
+    payment: { amountIdr: 100_000, paidBy: null },
+  });
+  expect([bought.status, bought.body.code]).toEqual([200, undefined]);
+});
+
+test("a request that comes again after its thing went into the bin says so", async () => {
+  const { sari, homeId } = await newHome();
+  const { call } = await connect(sari, homeId);
+  const here = `/homes/${homeId}`;
+  const thing = { clientId: uuid(), kind: "other", name: "Kompor" };
+  const { body: added } = await call("POST", `${here}/things`, thing);
+  const content = { kind: "note", happenedOn: "2027-01-10", note: "Dibersihkan" };
+  const entry = { clientId: uuid(), thingId: added.id, content };
+  const { body: note } = await call("POST", `${here}/entries`, entry);
+  expect((await call("POST", `${here}/entries`, entry)).body.id).toBe(note.id);
+  await sari.send("POST", `/api/v1${here}/entries/${note.id}/delete`, { version: note.version });
+  expect(await call("POST", `${here}/entries`, entry)).toMatchObject({ body: { code: "not_found" } });
+  await sari.send("POST", `/api/v1${here}/things/${added.id}/delete`, { version: added.version });
+  expect(await call("POST", `${here}/things`, thing)).toMatchObject({ body: { code: "not_found" } });
+});
+
+test("a home that is closing says so, and works again when it opens", async () => {
+  const { sari, homeId } = await newHome();
+  const { call } = await connect(sari, homeId);
+  const { status, body } = await sari.send("POST", `/api/v1/homes/${homeId}/close`, { atOnce: false });
+  expect([status, body?.code]).toEqual([expect.any(Number), undefined]);
+  expect(await call("GET", "/connection")).toMatchObject({ status: 409, body: { code: "home_is_closing" } });
+  await sari.send("POST", `/api/v1/homes/${homeId}/reopen`);
+  expect((await call("GET", "/connection")).status).toBe(200);
 });
 
 test("a program sees one home, and no proof, bin, setting or other home", async () => {
@@ -328,7 +411,54 @@ test("a key to renew works once, and somebody with an old copy ends only that co
   expect((await callWith(first.body.access_token)("GET", "/connection")).status).toBe(401);
   expect((await renew(first.body.refresh_token)).status).toBe(400);
   expect((await two.call("GET", "/connection")).status).toBe(200);
+  // Hidden behind a good key, the old one does not get as far as the library.
+  const both = await app.request("/api/auth/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=refresh_token&client_id=cli&refresh_token=${two.keys.refresh_token}&refresh_token=${one.keys.refresh_token}`,
+  });
+  expect([both.status, await both.json()]).toEqual([400, { error: "invalid_request" }]);
   expect((await renew(two.keys.refresh_token)).status).toBe(200);
+});
+
+test("several commands that renew at the same moment get the same keys", async () => {
+  const { sari, homeId } = await newHome();
+  const { keys } = await connect(sari, homeId);
+  const all = await Promise.all(Array.from({ length: 5 }, () => renew(keys.refresh_token)));
+  expect(all.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200]);
+  expect(new Set(all.map(({ body }) => body.refresh_token)).size).toBe(1);
+});
+
+test("a key that was asked for less can do less, and one for another address nothing", async () => {
+  const { sari, homeId } = await newHome();
+  const { keys, id } = await connect(sari, homeId);
+  const { body } = await token({
+    grant_type: "refresh_token",
+    refresh_token: keys.refresh_token,
+    scope: "read",
+  });
+  const call = callWith(body.access_token);
+  expect((await call("GET", "/connection")).body.canWrite).toBe(false);
+  const thing = { clientId: uuid(), kind: "other", name: "x" };
+  expect((await call("POST", `/homes/${homeId}/things`, thing)).body.code).toBe("only_reads");
+  await query(
+    adminUrl,
+    `update auth.oauth_access_token set resources = '{${publicUrl}/mcp}' where reference_id = '${id}'`,
+  );
+  expect((await call("GET", "/connection")).status).toBe(401);
+});
+
+test("what breaks inside the library stands in our log without a key or its seal", async () => {
+  const { sari, homeId } = await newHome();
+  const { keys } = await connect(sari, homeId);
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  await query(adminUrl, "revoke insert on auth.oauth_access_token from app_auth");
+  const { status, body } = await renew(keys.refresh_token);
+  await query(adminUrl, "grant insert on auth.oauth_access_token to app_auth");
+  expect([status, body]).toEqual([500, expect.objectContaining({ code: "broken" })]);
+  expect(errors).not.toHaveBeenCalled();
+  expect(lines.join("")).toContain("request failed");
+  expect(lines.join("")).not.toMatch(/insert into|oauth_/);
 });
 
 test("renewing outlives the browser, and a key ends after ten minutes", async () => {
@@ -369,6 +499,38 @@ test("the connection of somebody who left is over, and an owner can end that of 
   await bagas.send("POST", `/api/v1/homes/${homeId}/members/${me}/leave`, {});
   expect((await two.call("GET", `/homes/${homeId}/things`)).status).toBe(401);
   expect((await renew(two.keys.refresh_token)).status).toBe(400);
+
+  // Back at home, an old program stays outside, even if nothing had switched it off.
+  const { body: second } = await sari.send("POST", `/api/v1/homes/${homeId}/invitations`);
+  await bagas.send("POST", "/api/v1/invitations/accept", { token: second.token });
+  await sari.send("POST", `/api/v1/homes/${homeId}/members/${me}/approve`);
+  const three = await connect(bagas, homeId);
+  await query(
+    adminUrl,
+    `update app.ai_connection set created_at = now() - interval '1 day' where id = '${three.id}'`,
+  );
+  expect((await three.call("GET", "/connection")).status).toBe(401);
+});
+
+test("somebody who has to leave while they connect a program connects nothing", async () => {
+  const { sari, homeId } = await newHome();
+  const bagas = await newPerson();
+  const me = await idOf(bagas);
+  const { body: invitation } = await sari.send("POST", `/api/v1/homes/${homeId}/invitations`);
+  await bagas.send("POST", "/api/v1/invitations/accept", { token: invitation.token });
+  await sari.send("POST", `/api/v1/homes/${homeId}/members/${me}/approve`);
+  const { request } = await newProgram().ask(bagas);
+  // Between the look at the home and the connection, the library writes down the consent.
+  await query(
+    adminUrl,
+    `create function auth.leave() returns trigger language plpgsql security definer as $$ begin
+       update app.membership set left_at = now() where person_id = '${me}'; return new; end $$;
+     create trigger leave after insert on auth.oauth_consent for each row execute function auth.leave()`,
+  );
+  const { body } = await allow(bagas, request, homeId);
+  await query(adminUrl, "drop function auth.leave cascade");
+  expect(body.code).toBe("not_found");
+  expect(await query(adminUrl, `select from app.ai_connection where person_id = '${me}'`)).toEqual([]);
 });
 
 test("the home of others and private things stay closed", async () => {
@@ -441,12 +603,18 @@ test("somebody says no, and the program hears it", async () => {
   expect((await sari.send("GET", "/api/v1/connections")).body.items).toEqual([]);
 });
 
-test("changing things needs a fresh code, looking does not", async () => {
+test("connecting a program needs a fresh code, and an email says that it happened", async () => {
   const { sari, homeId } = await newHome();
   await query(adminUrl, "update auth.session set created_at = now() - interval '1 hour'");
   const { request } = await newProgram().ask(sari);
-  expect((await allow(sari, request, homeId)).body.code).toBe("fresh_code_needed");
+  for (const canWrite of [true, false])
+    expect((await allow(sari, request, homeId, canWrite)).body.code).toBe("fresh_code_needed");
+  await query(adminUrl, "update auth.session set created_at = now()");
+  mails.length = 0;
   expect((await allow(sari, request, homeId, false)).status).toBe(200);
+  await finished();
+  expect(mails).toMatchObject([{ subject: "Ada program yang tersambung ke Rumah Sari" }]);
+  expect(mails[0]!.text).toContain("cuma bisa melihat");
   // A program that asked only to look cannot get more.
   const asked = await newProgram().ask(await newPerson(), { scope: "read offline_access" });
   expect((await allow(sari, asked.request, homeId)).body.code).toBe("invalid");
@@ -507,4 +675,32 @@ test("the worker clears away keys that open nothing", async () => {
     );
     expect(kept).toHaveLength(1);
   }
+});
+
+test("the worker ends connections without a key, and forgets the answers it kept for renewing", async () => {
+  const { sari, homeId } = await newHome();
+  // Nobody ever fetched the key of the first one.
+  await allow(sari, (await newProgram().ask(sari)).request, homeId);
+  const two = await connect(sari, homeId);
+  await query(
+    adminUrl,
+    `update app.membership set joined_at = now() - interval '1 day';
+     update app.ai_connection set created_at = now() - interval '1 hour'`,
+  );
+  await connect(sari, homeId);
+  await renew(two.keys.refresh_token);
+  const answers = `select from auth.oauth_refresh_token
+    where reference_id = '${two.id}' and rotation_replay_response is not null`;
+  expect(await query(adminUrl, answers)).toHaveLength(1);
+  await query(
+    adminUrl,
+    `update auth.oauth_refresh_token set rotation_replay_expires_at = now() - interval '1 second'
+     where rotation_replay_expires_at is not null`,
+  );
+  const worker = openPool(urls.app_worker, "test worker");
+  await tidy(worker).finally(() => worker.end());
+  expect(await query(adminUrl, answers)).toEqual([]);
+  const { body } = await sari.send("GET", "/api/v1/connections");
+  expect(body.items).toHaveLength(2);
+  expect((await two.call("GET", "/connection")).status).toBe(200);
 });

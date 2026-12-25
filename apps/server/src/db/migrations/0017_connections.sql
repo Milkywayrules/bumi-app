@@ -73,7 +73,8 @@ create table auth.oauth_client_resource (
 );
 create index on auth.oauth_client_resource (resource_id);
 
--- The keys themselves are never here, only what our secret makes of them.
+-- The keys themselves are never here, only what our secret makes of them. For a program whose line broke, the
+-- answer with the newest keys stays for a moment, encrypted. The worker clears it away.
 create table auth.oauth_refresh_token (
   id                         uuid primary key default uuidv7(),
   token                      text not null unique,
@@ -88,7 +89,7 @@ create table auth.oauth_refresh_token (
   created_at                 timestamptz not null default now(),
   revoked                    timestamptz,
   rotated_at                 timestamptz,
-  rotation_replay_response   text,                  -- encrypted. For a program whose line broke while it renewed
+  rotation_replay_response   text,
   rotation_replay_expires_at timestamptz,
   auth_time                  timestamptz,
   confirmation               jsonb,
@@ -149,7 +150,12 @@ grant select, insert, update, delete on auth.oauth_client, auth.oauth_resource, 
   auth.oauth_refresh_token, auth.oauth_access_token, auth.oauth_consent, auth.oauth_client_assertion to app_auth;
 -- The worker clears away what is over, and never sees a key.
 grant select (reference_id, expires_at), delete on auth.oauth_refresh_token, auth.oauth_access_token to app_worker;
+grant select (rotation_replay_expires_at), update (rotation_replay_response) on auth.oauth_refresh_token to app_worker;
 grant select (reference_id), delete on auth.oauth_consent to app_worker;
 grant select (expires_at), delete on auth.verification to app_worker;
 grant select on auth.oauth_client, auth.oauth_resource, auth.oauth_client_resource,
   auth.oauth_refresh_token, auth.oauth_access_token, auth.oauth_consent, auth.oauth_client_assertion to app_backup;
+
+-- A program hears that its home is closing, and not that its key is wrong.
+drop policy sign_in on app.household;
+create policy sign_in on app.household for select to app_auth using (true);

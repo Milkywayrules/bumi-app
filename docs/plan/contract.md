@@ -127,7 +127,7 @@ The answer holds the closed date, the next date and the entry, so that the page 
 - Text that people typed comes back in fields marked as data from the household, never mixed into our own sentences.
 - `readOnlyHint` and `destructiveHint` are set, but nothing depends on them.
 - 60 changes an hour for each connection, also of the command line tool, then `429`.
-- An AI sees that a proof exists. It does not get the file or its name.
+- A program gets no proofs. Its answers leave them out.
 
 ## Command line tool
 
