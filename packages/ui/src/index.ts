@@ -12,6 +12,7 @@ export { MainMenu, type MenuPlace } from "./main-menu.tsx";
 export { type Message, Messages, useMessage } from "./message.tsx";
 export { MoneyPanel } from "./money-panel.tsx";
 export { type DayMark, MonthCalendar } from "./month-calendar.tsx";
+export { PictureCard } from "./picture-card.tsx";
 export { Scene } from "./scene.tsx";
 export { SoftCard } from "./soft-card.tsx";
 export { type State, Status } from "./status.tsx";

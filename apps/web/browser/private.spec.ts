@@ -60,6 +60,8 @@ test("a bill of one's own is added and stands among the others", async ({ page }
   await row.getByRole("link", { name: "Cicilan" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cicilan");
   await expect(page.getByText("Senin, 8 Februari", { exact: true })).toBeVisible();
+  await expect(button(page, "Geser atau tunda")).toBeVisible();
+  await expect(button(page, "Kirim lewat WhatsApp")).toHaveCount(0); // that card is for others
   await looksRight(page);
 });
 
