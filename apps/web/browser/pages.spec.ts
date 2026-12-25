@@ -70,7 +70,7 @@ for (const [locale, pages] of Object.entries(titles) as [Locale, Record<string, 
       }
     });
 
-test("a small phone shows the next date without scrolling, and large text still fits", async ({ page }) => {
+test("under a short title a small phone shows the next date, and large text still fits", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   const { ask } = await signedIn(page);
   await newHome(ask, january);
