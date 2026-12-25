@@ -5,6 +5,7 @@ import { z } from "zod";
 import { asPerson, type Db } from "../db/as-person.ts";
 import { type entries, events, households, memberships, type schedules, things } from "../db/tables.ts";
 import type { Asked, Command, commands, In, Person, Shape } from "../http/command.ts";
+import { guessDays } from "../kilometres.ts";
 import { Refusal } from "../http/refusal.ts";
 import { secondsToWait } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
@@ -38,7 +39,12 @@ export function homeCommands(
     changes: boolean,
     work: (at: AtHome) => Promise<T>,
   ): Promise<T> {
-    return asPerson(web, person.id, async (db) => work(await open(db, person, homeId, changes)));
+    return asPerson(web, person.id, async (db) => {
+      if (changes) await waitForHome(db, homeId);
+      const answer = await work(await open(db, person, homeId, changes));
+      if (changes) await guessDays(db, homeId);
+      return answer;
+    });
   }
 
   /** The home itself, also a second one in the same step. */
@@ -100,6 +106,13 @@ export function homeCommands(
 }
 export type Homes = ReturnType<typeof homeCommands>;
 export type HomeCommands = Homes["atHome"];
+
+/**
+ * One change at a time in a home. Each ends with the guesses for the whole home, and two at once would wait for
+ * each other, or miss the reading of the other. It comes before any row is held.
+ */
+export const waitForHome = (db: Db, homeId: string) =>
+  db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${homeId}, 0))`);
 
 /** What this command did, so that the page can take it back. Null when nothing is different. */
 export async function changeNow({ db, home }: AtHome): Promise<string | null> {

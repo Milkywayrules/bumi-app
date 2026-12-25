@@ -120,6 +120,7 @@ This is our reading, not legal advice. We read [PP 33/2026](../research/stack-se
 | Topic | What we do |
 | --- | --- |
 | Children | Adults only. No child accounts, profiles or birthdays. "Untuk siapa" is one short word, with the hint to use a nickname |
+| Number plates | Nobody has to give one. It stands on the page of the vehicle and in the copy of a home, never in a message or a log |
 | What we never ask for | Identity card numbers and photos, location, bank access |
 | Bills and costs | Treated like financial data, the stricter reading |
 | Agreement | Separate for the privacy text, being an adult, Telegram and photos of papers, with version and time, and as easy to take back as to give |

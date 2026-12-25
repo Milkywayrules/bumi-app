@@ -15,7 +15,7 @@ import { asPerson, type Db } from "../db/as-person.ts";
 import { invitations, memberships } from "../db/tables.ts";
 import type { commands, Person } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
-import { type AtHome, type Homes, inHome, mentioned } from "./at-home.ts";
+import { type AtHome, type Homes, inHome, mentioned, waitForHome } from "./at-home.ts";
 import { mustFitOneMore } from "./homes.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 
@@ -206,8 +206,10 @@ export function peopleCommands(
     },
     async (person, { params: { homeId, personId } }) => {
       await countChange(person);
-      await asPerson(web, person.id, (db) =>
-        mustChange(
+      await asPerson(web, person.id, async (db) => {
+        // It also takes them off the bills, which somebody else can be changing.
+        await waitForHome(db, homeId);
+        await mustChange(
           db,
           and(
             eq(memberships.householdId, homeId),
@@ -219,8 +221,8 @@ export function peopleCommands(
             sql`not app.is_over(${homeId})`,
           ),
           { leftAt: new Date() },
-        ),
-      );
+        );
+      });
     },
   );
 }

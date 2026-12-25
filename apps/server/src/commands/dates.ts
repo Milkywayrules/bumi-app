@@ -20,6 +20,7 @@ import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, type SQL, sql 
 import type { z } from "zod";
 import { entries, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
+import { guessDays } from "../kilometres.ts";
 import { addDates, type DateRow, datesOf, planDates, type ScheduleRow } from "../planning.ts";
 import { type AtHome, type HomeCommands, changesOf, inHome, sameVersion } from "./at-home.ts";
 import { entryOfClient, type EntryRow, placeOf, saveEntry, toEntry } from "./entries.ts";
@@ -120,6 +121,7 @@ export function datesCommands(atHome: HomeCommands) {
         odometerKm,
         newDueOn,
       });
+      await guessDays(at.db, at.home.id);
       return answer(at, schedule, date.id, null);
     },
   );
@@ -193,6 +195,7 @@ export async function finishDate(
         "payment.paidBy",
       )
     : null;
+  if (odometerKm !== undefined) await guessDays(at.db, at.home.id); // the answer holds the next date
   return answer(at, schedule, date.id, entry);
 }
 

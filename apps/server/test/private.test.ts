@@ -279,14 +279,18 @@ test("upkeep that is copied counts from the day of the work, as the original doe
 test("whom it is for stays private, and goes along in one's own copy", async () => {
   const { sari, home, own, shared, add } = await start();
   const thing = await add(own);
-  await ok(sari, "PATCH", `${own}/things/${thing.id}`, { version: 1, forWhom: "Rani" });
+  const details = { plate: "D 1234 ABC", province: "ID-JB" };
+  await ok(sari, "PATCH", `${own}/things/${thing.id}`, { version: 1, forWhom: "Rani", details });
   const place = await ok(sari, "POST", `${own}/things/${thing.id}/share`, {
     keep: "fresh_start",
     version: 2,
     to: home.id,
     clientId: uuid(),
   });
-  expect(await ok(sari, "GET", `${shared}/things/${place.thingId}`)).toMatchObject({ forWhom: null });
+  expect(await ok(sari, "GET", `${shared}/things/${place.thingId}`)).toMatchObject({
+    forWhom: null,
+    details: { plate: null, province: null },
+  });
   await ok(sari, "PATCH", `${shared}/things/${place.thingId}`, { version: 1, forWhom: "Bagas" });
   const mine = await ok(sari, "POST", `${shared}/things/${place.thingId}/copy`, { clientId: uuid() });
   expect(await ok(sari, "GET", `${own}/things/${mine.thingId}`)).toMatchObject({ forWhom: "Bagas" });
