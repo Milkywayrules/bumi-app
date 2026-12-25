@@ -65,11 +65,22 @@ function measure() {
   }).slice(0, 12).map((el) => `${say(el)}: ${Math.round(box(target(el)).width)}x${Math.round(box(target(el)).height)}`);
   // Words that run into each other. A bar that floats over the page is a layer of its own.
   const layer = (el) => { for (let p = el; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position) || p.matches("dialog,[popover]")) return p; return null; };
+  // The part of a line of text that the boxes around it leave visible.
+  const seen = (el, rect) => {
+    let { left, right, top, bottom } = rect;
+    for (let p = el; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p), b = box(p);
+      if (/^(inline|contents)$/.test(s.display)) continue;
+      if (s.overflowX !== "visible") { left = Math.max(left, b.left); right = Math.min(right, b.right); }
+      if (s.overflowY !== "visible") { top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom); }
+    }
+    return right > left && bottom > top ? { left, right, top, bottom, height: bottom - top } : null;
+  };
   const words = visible.map((el) => {
     const range = document.createRange();
     const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.data.trim());
     const rects = own.flatMap((n) => { range.selectNodeContents(n); return [...range.getClientRects()]; });
-    return { el, rects, layer: layer(el) };
+    return { el, rects, seen: rects.map((r) => seen(el, r)).filter(Boolean), layer: layer(el) };
   });
   const overlap = (r, q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) / 3;
   // Text on a large picture is often meant that way. On an icon it rarely is, apart from initials or a progress ring.
@@ -78,7 +89,7 @@ function measure() {
   const collisions = [];
   words.forEach((a, i) => words.slice(i + 1).forEach((b) => {
     if (a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) return;
-    if (a.rects.some((r) => b.rects.some((q) => overlap(r, q)))) collisions.push(`${say(a.el)} / ${say(b.el)}`);
+    if (a.seen.some((r) => b.seen.some((q) => overlap(r, q)))) collisions.push(`${say(a.el)} / ${say(b.el)}`);
   }));
   // Text can be clipped by its own box or by any box around it.
   const cutOff = ({ el, rects }) => {

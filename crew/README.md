@@ -10,9 +10,8 @@ flowchart TB
     Laras[Laras<br/>product and research]
   end
   subgraph B[Build]
-    Raka[Raka<br/>data, API, reminders, server]
+    Raka[Raka<br/>data, API, reminders, server,<br/>CLI, MCP, Telegram]
     Dinda[Dinda<br/>web app]
-    Kenzo[Kenzo<br/>CLI, MCP, Telegram]
   end
   subgraph S[Studio]
     Ayu[Ayu<br/>design, accessibility]
@@ -29,17 +28,17 @@ flowchart TB
     Satya[Satya<br/>security review]
     Nilam[Nilam<br/>tests the real app]
   end
-  classDef waits stroke-dasharray: 5 5
-  class Kenzo,Reno,Mira,Nilam waits
+  classDef helper stroke-width:3px
+  class Laras,Vira,Satya,Nilam helper
 ```
 
-A dashed member waits. Its `joins` line in `roster.json` says for what, and until then nobody can call it. The captain removes the line when the condition is met.
+The four with a thick line have `"helper": true` in `roster.json`, so every thread can call them by name. The others are roles that a thread takes on itself, because nobody needed them as helpers. Reno starts when the first batch of content is planned, and Mira when a household outside the owner's uses Kabumi.
 
 ## Two ways to work
 
 | Use | When | Can they talk to each other? |
 | --- | --- | --- |
-| **A thread** led by a member | The work has its own branch or lasts longer than one answer | Yes, directly, in both directions |
+| **A thread** that takes a role | The work has its own branch or lasts longer than one answer | Yes, directly, in both directions |
 | **A helper** inside a thread, called by name | You need fresh eyes, or several reads side by side | No. The lead passes things on |
 
 Members in different threads message each other directly for three reasons: a shared contract changes, one is blocked by the other, or only the other knows the answer. The message carries the exact point and place, because the other side has none of your context. A message is never the owner's approval.

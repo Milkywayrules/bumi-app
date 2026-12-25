@@ -140,7 +140,7 @@ Plans and results are [private](../AGENTS.md#this-repository-is-public).
 | --- | --- | --- |
 | 7.1 Name | settled | [Decision](decisions/2026-12-25-the-name-is-kabumi.md) |
 | 7.2 Logo, icon, share images | part | Icon and share image of the web page |
-| 7.3 Content, and how often a batch goes to the owner | open | [How content moves](workflow.md#content) |
+| 7.3 Content | open | [How content moves](workflow.md#content) |
 | 7.4 Landing page, launch, being found | open | |
 | 7.5 Community, public roadmap, changelog | open | |
 | 7.6 Help pages | open | |

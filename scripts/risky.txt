@@ -1,6 +1,7 @@
 # Changes to these paths need a code review and a security review.
 # One extended regular expression per line. Matched without regard to case, against
-# the path from the repository root. When unsure, add the path.
+# the path from the repository root. When unsure, add the path. A line with ! names one
+# exact path that is not risky. It counts only once it is on main.
 
 # rules, checks and what steers later sessions
 ^\.github/
@@ -30,3 +31,6 @@
 
 # ways in and out
 (webhook|telegram|email|push|reminder|(^|[/_-])jobs?([/._-]|$)|(^|[/_-])mcp([/._-]|$)|(^|[/_-])cli([/._-]|$))
+
+# only colors and sizes, but its name has "token" in it
+!packages/ui/src/tokens.css

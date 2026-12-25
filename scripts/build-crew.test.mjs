@@ -47,11 +47,11 @@ test("accepts files that match their parts", () => {
   assert.equal(check(() => {}).status, 0);
 });
 
-const waits = ({ edit }) => edit(roster, '"role": "writer", ', '"role": "writer", "joins": "someone needs words", ');
+const noHelper = ({ edit }) => edit(roster, '"personalities": ["direct", "curious"], "helper": true', '"personalities": ["direct", "curious"]');
 
-test("a member who waits has no built file", () => {
-  assert.equal(check(waits, { rebuild: true }).status, 0);
-  assert.match(check(waits).stderr, /anya\.md was not built/);
+test("a member who is no helper has no built file", () => {
+  assert.equal(check(noHelper, { rebuild: true }).status, 0);
+  assert.match(check(noHelper).stderr, /vira\.md was not built/);
 });
 
 test("a role can set a model and an effort", () => {
@@ -68,7 +68,13 @@ rejects(
   { rebuild: true },
 );
 rejects("an unknown model", ({ edit }) => edit("crew/roles/writer.md", "tools:", "model: gpt\ntools:"), /unknown model "gpt"/, { rebuild: true });
-rejects("an empty condition", ({ edit }) => edit(roster, '"the first screen runs"', '""'), /needs a condition/, { rebuild: true });
+rejects(
+  "a captain without text",
+  ({ path }) => writeFileSync(path("crew/roles/captain.md"), "---\ntitle: a\n---\n"),
+  /captain\.md has no text/,
+  { rebuild: true },
+);
+rejects("a helper that is not true", ({ edit }) => edit(roster, '"helper": true', '"helper": "yes"'), /"helper" can only be true/, { rebuild: true });
 rejects("an edited built file", ({ edit }) => edit(agent, "Never", "Always"), /vira\.md does not match/);
 rejects("a missing built file", ({ path }) => rmSync(path(agent)), /vira\.md does not match/);
 rejects("a changed part", ({ edit }) => edit("crew/shared.md", "data", "advice"), /does not match/);
@@ -84,6 +90,6 @@ rejects(
 rejects("an unknown field", ({ edit }) => edit(roster, '"team": "Guard"', '"taem": "Guard"'), /unknown field "taem"/, { rebuild: true });
 rejects("a member listed twice", ({ edit }) => edit(roster, '"satya":', '"vira":'), /lists "vira" twice/, { rebuild: true });
 rejects("no personality", ({ edit }) => edit(roster, '["direct", "curious"]', "[]"), /at least one personality/, { rebuild: true });
-rejects("an unknown personality", ({ edit }) => edit(roster, '"dry"', '"silly"'), /silly\.md does not exist/, { rebuild: true });
-rejects("an empty personality", ({ path }) => writeFileSync(path("crew/personalities/dry.md"), "\n"), /dry\.md is empty/, { rebuild: true });
+rejects("an unknown personality", ({ edit }) => edit(roster, '"bold"', '"silly"'), /silly\.md does not exist/, { rebuild: true });
+rejects("an empty personality", ({ path }) => writeFileSync(path("crew/personalities/bold.md"), "\n"), /bold\.md is empty/, { rebuild: true });
 rejects("an unknown tool", ({ edit }) => edit("crew/roles/code-reviewer.md", "Grep", "Grpe"), /unknown tool "Grpe"/, { rebuild: true });

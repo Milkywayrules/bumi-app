@@ -13,7 +13,7 @@ Settled questions stay settled until new evidence appears, so read the decisions
 
 If you were called as a helper, follow your own file and skip this section.
 
-The main session of a thread leads it. Take the role that owns the task from `crew/roles/`, follow [crew/shared.md](crew/shared.md) with it, and call other members as helpers by name, such as `vira` for a code review. If this session cannot find them by name, give a general helper the member's file from `.claude/agents/` and tell it to use only the tools listed there. [crew/README.md](crew/README.md) shows who does what, and [docs/workflow.md](docs/workflow.md) how work moves.
+The main session of a thread leads it. Take the role that owns the task from `crew/roles/`, follow [crew/shared.md](crew/shared.md) with it, and call the reviewers, the tester or the researcher as helpers by name, such as `vira` for a code review. If this session cannot find them by name, give a general helper the member's file from `.claude/agents/` and tell it to use only the tools listed there. [crew/README.md](crew/README.md) shows who does what, and [docs/workflow.md](docs/workflow.md) how work moves.
 
 ## This repository is public
 

@@ -25,15 +25,19 @@ jobs:
       - name: Check files
         if: github.event_name == 'push'
         run: |
-          bash scripts/check.sh
-          bash scripts/check-secrets.sh
+          failed=0
+          bash scripts/check.sh || failed=1
+          bash scripts/check-secrets.sh || failed=1
+          exit "$failed"
       - name: Check files and commits
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          bash scripts/check.sh --commits "origin/$BASE_REF"
-          bash scripts/check-secrets.sh "origin/$BASE_REF"
+          failed=0
+          bash scripts/check.sh --commits "origin/$BASE_REF" || failed=1
+          bash scripts/check-secrets.sh "origin/$BASE_REF" || failed=1
+          exit "$failed"
       - name: Install Node, pnpm and packages
         run: |
           tools="$(bash scripts/install-tools.sh)"

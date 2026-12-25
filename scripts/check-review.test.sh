@@ -70,6 +70,42 @@ git commit -qm "ci: add a file with an odd name"
 code="Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"
 expect fail "a risky file with a quote in its name" "ci: add a file" "$code"
 
+# Colors are not risky, although the name says token. A change cannot add such an exception for itself.
+git checkout -qb excused main
+mkdir -p packages/ui/src
+echo x >packages/ui/src/tokens.css
+git add -A
+git commit -qm "style: change a color"
+expect pass "a path that main excuses" "style: change a color" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"
+echo x >packages/ui/src/token.ts
+echo '!packages/ui/src/token.ts' >>scripts/risky.txt
+git add -A
+git commit -qm "style: excuse a file"
+code="Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"
+expect fail "a path that excuses itself" "style: excuse a file" "$code"
+
+# After the security review only tests may follow.
+git checkout -qb later main
+mkdir -p apps/server/src
+echo x >apps/server/src/a.ts
+echo x >apps/server/src/old.test.ts
+git add -A
+git commit -qm "feat: add a file"
+security="Reviewed: security, $(git rev-parse --short=7 HEAD), no blocking findings"
+echo x >apps/server/src/a.test.ts
+git add -A
+git commit -qm "test: add a test"
+expect pass "a test after the security review" "feat: add a file" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"$security"
+expect fail "a code review before the last test" "feat: add a file" "${security/security/code}"$'\n'"$security"
+expect fail "a security review of main" "feat: add a file" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"Reviewed: security, $(git rev-parse --short=7 main), no blocking findings"
+git rm -q apps/server/src/old.test.ts
+git commit -qm "test: remove a test"
+expect fail "a test removed after the security review" "feat: add a file" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"$security"
+git reset -q --hard HEAD~1
+echo y >apps/server/src/a.ts
+git commit -qam "fix: change the file"
+expect fail "code after the security review" "feat: add a file" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"$security"
+
 git checkout -qb broken main
 printf '^a(\n' >>scripts/risky.txt
 git add -A

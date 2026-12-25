@@ -34,10 +34,23 @@ body="$(printf '%s' "${PR_BODY:-}" | tr -d '\r' | python3 -c 'import re, sys; pr
 grep -qiE '^((closes|fixes|resolves|part of) #[0-9]+|no issue: [^<[:space:]].*)' <<<"$body" ||
   fail "the description needs a line such as: Closes #12, Part of #12, or No issue: <reason>"
 
+# After a security review, tests may still be added or changed. The code review always covers the last commit.
+only_tests_since() {
+  local sha rest status=0
+  sha="$(git rev-parse --verify --quiet "$1^{commit}")" || return 1
+  git merge-base --is-ancestor "$sha" HEAD || return 1
+  # Not a commit that is on the base already, because nobody read this change there.
+  ! git merge-base --is-ancestor "$sha" "$base" || return 1
+  rest="$(git diff -z --name-status --no-renames "$sha" HEAD | tr '\n\0' '?\n' | paste - - |
+    grep -vE $'^[AM]\t(apps|packages)/[^\t]*\\.(test|spec)\\.tsx?$')" || status=$?
+  [[ "$status" -eq 1 && -z "$rest" ]]
+}
+
 reviewed() {
   local kind="$1" sha
   while read -r sha; do
     [[ "$head" == "$sha"* ]] && return 0
+    [[ "$kind" == security ]] && only_tests_since "$sha" && return 0
   done < <(sed -nE "s/^Reviewed: $kind, ([0-9a-f]{7,40}), no blocking findings([.,;] .*|\.)?$/\1/p" <<<"$body")
   return 1
 }
@@ -50,9 +63,12 @@ trap 'rm -f "$message" "$patterns"' EXIT
   cat scripts/risky.txt 2>/dev/null || true
   echo
   git show "$base:scripts/risky.txt" 2>/dev/null || true
-} | grep -vE '^[[:space:]]*(#|$)' >"$patterns" || true
+} | grep -vE '^[[:space:]]*(#|!|$)' >"$patterns" || true
 [[ -s "$patterns" ]] || fail "scripts/risky.txt has no patterns"
 changed="$(git diff -z --name-only --no-renames "$base...HEAD" | tr '\n\0' '?\n')"
+# Exceptions come only from the base, so that a change cannot excuse itself.
+safe="$(git show "$base:scripts/risky.txt" 2>/dev/null | sed -n 's/^!//p')" || safe=""
+[[ -z "$safe" ]] || changed="$(grep -vxFf <(printf '%s\n' "$safe") <<<"$changed")" || true
 status=0
 risky="$(grep -iEf "$patterns" <<<"$changed")" || status=$?
 [[ "$status" -le 1 ]] || fail "scripts/risky.txt has a pattern that grep cannot read"
