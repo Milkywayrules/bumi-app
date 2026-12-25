@@ -224,6 +224,7 @@ test("a browser that the company forgot gets a new address", async ({ page }) =>
   });
   await page.reload();
   await expect.poll(() => addressHere(page)).not.toBe(before);
+  await page.unrouteAll({ behavior: "wait" });
   await expect.poll(async () => (await pushOf(ask)).length).toBe(1);
 });
 
