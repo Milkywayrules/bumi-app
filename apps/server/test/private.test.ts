@@ -24,11 +24,11 @@ async function start() {
   await letIn(home.id, bagasId);
   const mine = await ok(sari, "POST", "/private-space", { timeZone: "Asia/Makassar" });
   const [shared, own] = [`/homes/${home.id}`, `/homes/${mine.id}`];
-  const add = (path: string, rule: object = monthly, more: object = {}) =>
+  const add = (path: string, rule: object = monthly, more: object = {}, name = "Cicilan") =>
     ok(sari, "POST", `${path}/things`, {
       clientId: uuid(),
       kind: "utility",
-      name: "Cicilan",
+      name,
       note: "nomor 77",
       schedules: [{ clientId: uuid(), title: "Tagihan", rule, expectedIdr: 500, ...more }],
     });
@@ -227,7 +227,8 @@ test("anybody can keep a private copy, and the shared one stays as it is", async
 test("two people go separate ways, and neither can touch what the other has", async () => {
   const { sari, bagas, home, shared, add, pay } = await start();
   const listrik = await add(shared);
-  const [air, kos] = [await add(shared, monthly, { title: "Air bulanan" }), await add(shared)];
+  const air = await add(shared, monthly, { title: "Air bulanan" }, "Air");
+  const kos = await add(shared);
   await pay(
     shared,
     (await open(sari, shared)).find((date: Dated) => date.thing.id === listrik.id),
@@ -255,12 +256,11 @@ test("two people go separate ways, and neither can touch what the other has", as
   const his = `/homes/${made.id}`;
   const { items } = await ok(bagas, "GET", `${his}/things`);
   expect(items).toMatchObject([{ note: "nomor 77" }, { note: "nomor 77" }]);
-  const titles = items.map(async (one: { id: string }) =>
-    (await ok(bagas, "GET", `${his}/things/${one.id}`)).schedules.map(
-      ({ title }: { title: string }) => title,
-    ),
-  );
-  expect((await Promise.all(titles)).toSorted()).toEqual([["Air bulanan"], ["Tagihan"]]);
+  const whole = items.map((one: { id: string }) => ok(bagas, "GET", `${his}/things/${one.id}`));
+  expect((await Promise.all(whole)).toSorted((a, b) => a.name.localeCompare(b.name))).toMatchObject([
+    { name: "Air", schedules: [{ title: "Air bulanan" }] },
+    { name: "Cicilan", schedules: [{ title: "Tagihan" }] },
+  ]);
   // Each goes on where it stood: one month is paid already, and the payment itself stays behind.
   expect(daysOf(await open(bagas, his))).toEqual(daysOf(await open(bagas, shared)));
   expect((await ok(bagas, "GET", `${his}/entries`)).items).toEqual([]);
@@ -293,6 +293,25 @@ test("a copy with far too many open dates is refused before it holds anybody up"
   expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(thing.id))).toBe("full");
   expect(await codeOf(sari, "POST", `${shared}/things/${thing.id}/copy`, { clientId: uuid() })).toBe("full");
   expect((await ok(sari, "GET", "/homes")).items).toHaveLength(2);
+});
+
+test("a copy counts on from the newest work, whatever day it was planned for", async () => {
+  const { sari, shared, add } = await start();
+  const oil = { mode: "from_completion", anchorDate: "2027-01-20", everyN: 2, everyUnit: "month" };
+  const thing = await add(shared, oil);
+  await query(
+    adminUrl,
+    `insert into app.occurrence (household_id, schedule_id, rule_version, seq, due_on, status, settled_on)
+     select household_id, id, 1, 900 + nr, due, 'done', done from app.schedule,
+       (values (1, date '2026-09-01', date '2026-12-24'), (2, '2026-11-01', '2026-10-30')) v (nr, due, done)
+     where thing_id = '${thing.id}'`,
+  );
+  const made = await ok(sari, "POST", `${shared}/copy`, homeWith(thing.id));
+  const closed = await query(
+    adminUrl,
+    `select due_on::text as day from app.occurrence where household_id = '${made.id}' and status = 'skipped'`,
+  );
+  expect(closed).toEqual([{ day: "2026-12-24" }]);
 });
 
 test("a private space makes no home, and nobody has more than 20", async () => {
