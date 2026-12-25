@@ -140,6 +140,8 @@ export function EditDialog({
       }
       const expectedIdr = read(amount);
       const moved = canMove && due !== nextDay;
+      // The rule has this day already, so only the move has to go.
+      const isBack = schedule?.rule.mode === "once" && next?.movedTo != null && due === next.dueOn;
       const seen = next && { nextDate: { id: next.id, version: next.version } };
       const anchorKm = readWhole(lastKm);
       const rule = counted
@@ -152,7 +154,7 @@ export function EditDialog({
             // One that is paid in part stays anyway, whatever happened to it meanwhile.
             ...(!isBegun && seen),
           }
-        : moved && !movesAlone && { rule: { anchorDate: due }, ...seen };
+        : moved && !movesAlone && !isBack && { rule: { anchorDate: due }, ...seen };
       const isNew =
         expectedIdr !== done.schedule?.expectedIdr ||
         assigneeId !== done.schedule?.assigneeId ||
@@ -167,8 +169,8 @@ export function EditDialog({
         });
         done.changes.push(lastChange());
       }
-      if (moved && movesAlone) {
-        await api.changeDate(homeId, next.id, { version: next.version, movedTo: due });
+      if (next && moved && (movesAlone || isBack)) {
+        await api.changeDate(homeId, next.id, { version: next.version, movedTo: isBack ? null : due });
         done.changes.push(lastChange());
       }
       // The form closes when the page shows the change. Before that, it would open again with old values.
