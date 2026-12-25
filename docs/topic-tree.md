@@ -68,7 +68,7 @@ Change the state in the pull request that changes the topic.
 | 1.7.6 Never moving money | settled | |
 | **1.8 Reminders** | | |
 | 1.8.1 In the app, by email, by Telegram with buttons | built | |
-| 1.8.2 In the browser | part | Next, stage 4b |
+| 1.8.2 In the browser | built | Not yet tried on real phones |
 | 1.8.3 One summary a day, never twice, never silent, the backup person | built | [How it works](plan/data-model.md#reminders) |
 | 1.8.4 A card to share, without amounts | built | |
 | 1.8.5 Calendar feed for the phone | open | |

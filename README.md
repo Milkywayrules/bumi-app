@@ -9,7 +9,7 @@ Kabumi is an open source web app for the everyday business of running a home: bi
 - **Bills** such as electricity, water and IPL (the estate or building fee), with due dates, costs and proof of payment.
 - **Vehicles**, each tracked separately: tax, number plate renewal, fuel, oil changes and servicing.
 - **Appliances** such as the air conditioner and the refrigerator, with their service dates and papers.
-- **Reminders** in the app, by email and by Telegram. Browser notifications come next.
+- **Reminders** in the app, by email, by Telegram and on the screen of a phone or computer.
 - **Shared households**, where everyone sees the same list, and a private space for what is only yours.
 - **A command line tool and an MCP server**, so that an AI assistant can help, with a person confirming every deletion. The tool is not published yet.
 
