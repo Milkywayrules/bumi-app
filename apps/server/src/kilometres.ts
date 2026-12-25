@@ -1,5 +1,5 @@
 import { type Day, daysBetween, guessDay } from "@app/contract";
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/as-person.ts";
 import { entries, occurrences, schedules, things } from "./db/tables.ts";
 
@@ -39,7 +39,8 @@ export async function guessDays(db: Db, householdId: string): Promise<void> {
         isNull(schedules.deletedAt),
         isNull(things.deletedAt),
       ),
-    );
+    )
+    .orderBy(asc(occurrences.id)); // as everybody does who changes several of them
   if (waiting.length === 0) return;
 
   const rows = await db
@@ -50,18 +51,19 @@ export async function guessDays(db: Db, householdId: string): Promise<void> {
       deletedAt: entries.deletedAt,
     })
     .from(entries)
-    .where(and(eq(entries.householdId, householdId), isNotNull(entries.odometerKm)))
+    .where(and(eq(entries.householdId, householdId), inArray(entries.kind, ["fuel", "service", "odometer"])))
     .orderBy(asc(entries.happenedOn), asc(entries.odometerKm));
   const readings = new Map<string, Reading[]>();
   for (const { thingId, day, km, deletedAt } of rows) {
     const own = readings.get(thingId) ?? [];
-    if (deletedAt === null) own.push({ day, km: km! });
+    if (deletedAt === null && km !== null) own.push({ day, km });
     readings.set(thingId, own);
   }
 
   for (const { id, thingId, dueKm, guessOn, anchorDate, anchorKm, wasSkipped: skipped } of waiting) {
     const own = readings.get(thingId);
-    // A copy has the guess of the first one, and none of its readings.
+    // A copy has the guess of the first one, and none of its entries. A reading that somebody took out of an
+    // entry leaves the entry here, so its guess goes too.
     if (!own) continue;
     const isStart =
       anchorDate !== null && anchorKm !== null && !skipped && !(own[0] && own[0].day <= anchorDate);

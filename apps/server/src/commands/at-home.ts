@@ -40,9 +40,7 @@ export function homeCommands(
     work: (at: AtHome) => Promise<T>,
   ): Promise<T> {
     return asPerson(web, person.id, async (db) => {
-      // One change at a time in a home. Each ends with the guesses for the whole home, and two at once would
-      // wait for each other, or miss the reading of the other.
-      if (changes) await db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${homeId}, 0))`);
+      if (changes) await waitForHome(db, homeId);
       const answer = await work(await open(db, person, homeId, changes));
       if (changes) await guessDays(db, homeId);
       return answer;
@@ -108,6 +106,13 @@ export function homeCommands(
 }
 export type Homes = ReturnType<typeof homeCommands>;
 export type HomeCommands = Homes["atHome"];
+
+/**
+ * One change at a time in a home. Each ends with the guesses for the whole home, and two at once would wait for
+ * each other, or miss the reading of the other. It comes before any row is held.
+ */
+export const waitForHome = (db: Db, homeId: string) =>
+  db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${homeId}, 0))`);
 
 /** What this command did, so that the page can take it back. Null when nothing is different. */
 export async function changeNow({ db, home }: AtHome): Promise<string | null> {

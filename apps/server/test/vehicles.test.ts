@@ -1,8 +1,9 @@
+import { Client } from "pg";
 import { expect, test } from "vitest";
 import { newApp } from "./client.ts";
 
 let clock = "2027-01-10T03:00:00Z";
-const { newBrowser } = await newApp({ now: () => new Date(clock) });
+const { newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
 const uuid = () => crypto.randomUUID();
 let people = 0;
 
@@ -44,7 +45,7 @@ async function newBike() {
     });
   const next = async () =>
     (await ok("GET", "/occurrences?from=2026-01-01&to=2028-12-31&status=open")).items[0];
-  return { sari, ok, bike, read, next, lastChange: () => change };
+  return { sari, home, ok, bike, read, next, lastChange: () => change };
 }
 
 test("a reading moves the day of the next oil, and no page becomes old by that", async () => {
@@ -131,6 +132,42 @@ test("two readings at the same moment both count, and make no page old", async (
   await Promise.all([read("2027-01-05", 10_100), read("2027-01-10", 11_800)]);
   // 1,800 km in 9 days, with the kilometres that came with the rule.
   expect(await next()).toMatchObject({ guessOn: "2027-01-11", version: 1 });
+});
+
+test("a change waits until the one before it in this home is done", async () => {
+  const { home, read, next } = await newBike();
+  const other = new Client(adminUrl);
+  await other.connect();
+  await other.query("begin");
+  await other.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [home.id]);
+  let isDone = false;
+  const reading = read("2027-01-10", 10_900).then(() => (isDone = true));
+  await expect
+    .poll(
+      async () =>
+        (await other.query("select from pg_locks where locktype = 'advisory' and not granted")).rowCount,
+    )
+    .toBe(1);
+  // Looking does not wait.
+  expect(await next()).toMatchObject({ guessOn: null });
+  expect(isDone).toBe(false);
+  await other.query("commit");
+  await other.end();
+  await reading;
+  expect(await next()).toMatchObject({ guessOn: "2027-01-21" });
+});
+
+test("a mistyped reading that goes out of its entry takes its guess along", async () => {
+  const { ok, read, next, lastChange } = await newBike();
+  const fuel = { kind: "fuel", amountIdr: 35_000 };
+  const entry = await read("2027-01-10", 11_990, fuel);
+  expect(await next()).toMatchObject({ guessOn: "2027-01-10" });
+  await ok("PATCH", `/entries/${entry.id}`, { version: 1, content: { odometerKm: null } });
+  expect(await next()).toMatchObject({ guessOn: null });
+  await ok("PATCH", `/entries/${entry.id}`, { version: 2, content: { odometerKm: 12_500 } });
+  expect(await next()).toMatchObject({ guessOn: "2027-01-10" });
+  await ok("POST", `/history/${lastChange()}/undo`, {});
+  expect(await next()).toMatchObject({ guessOn: null });
 });
 
 test("a copy keeps its guess until it has a reading of its own", async () => {
