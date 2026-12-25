@@ -174,7 +174,7 @@ export const en = {
     leave: {
       action: "Leave this home",
       title: "Leave {home}?",
-      text: "You lose sight of everything in it at once. To come back you need a new invitation. A copy of the records waits for you in Settings for 30 days.",
+      text: "You lose sight of everything in it at once. To come back you need a new invitation. A copy of the records waits for you in Settings for 30 days. To carry on with these bills in a home of your own, make that home first.",
       done: "You left {home}.",
     },
   },
@@ -213,6 +213,25 @@ export const en = {
     successorText:
       "When no owner opens the app for 60 days, others here can ask to become one, and wait 30 days. Whoever you choose here waits only 14.",
     nobody: "Nobody",
+  },
+  newHome: {
+    action: "Start a new home from this one",
+    offer: "Moving out, or want records of your own?",
+    offerText:
+      "Copy bills and things from here into a new home, so you don't have to enter them again. {home} stays as it is.",
+    title: "A new home from {home}",
+    text: "Only you live there at first. Once copied, the two homes are separate: what somebody changes or deletes in one does nothing to the other.",
+    name: "Name of the new home",
+    what: "What to copy",
+    comes:
+      "Dates, details and the note of each thing come along, also number plates and who a thing is for. Payments, receipts and history don't. A bill that is only partly paid counts in full again.",
+    stay: "You still live in {home}, so its reminders keep coming. You can turn them off in Settings.",
+    stayClosing: "You can do this until {home} is deleted.",
+    none: "There is nothing to copy from {home} yet.",
+    needsOne: "Turn on at least one.",
+    go: "Make the new home",
+    full: "This doesn't fit: you have 20 homes already, or too many dates are still open. Close a home you don't use, or copy fewer things.",
+    done: "{home} is ready, and it is the one you see now.",
   },
   closing: {
     banner: "This home is closing. You can read everything until {day}, and then it is deleted.",

@@ -7,6 +7,7 @@ import { type entries, events, households, memberships, type schedules, things }
 import type { Asked, Command, commands, In, Person, Shape } from "../http/command.ts";
 import { guessDays } from "../kilometres.ts";
 import { Refusal } from "../http/refusal.ts";
+import { inTurn } from "../http/turns.ts";
 import { secondsToWait } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import { dayIn } from "../time.ts";
@@ -87,7 +88,11 @@ export function homeCommands(
       const wait = await secondsToWait(ai, key, limits.aiChangesPerHour, 60 * 60);
       if (wait > 0) throw new Refusal("too_many", { params: { seconds: wait } });
     }
-    const seconds = await secondsToWait(web, seal("changes", person.id), limits.changesPerDay, 24 * 60 * 60);
+    await countDay(seal("changes", person.id), limits.changesPerDay);
+  }
+
+  async function countDay(key: string, most: number): Promise<void> {
+    const seconds = await secondsToWait(web, key, most, 24 * 60 * 60);
     if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
   }
 
@@ -97,23 +102,28 @@ export function homeCommands(
       params: Params;
       /** Changes nothing in this home, so it still works while the home is closing. */
       alsoWhileClosing?: boolean;
+      /** Much work for the database: a limit of its own, and one after the other for everybody together. */
+      heavy?: { perDay: number };
     },
     work: (at: AtHome, asked: Asked<Params, Search, Body> & { person: Person }) => Promise<In<Answer>>,
   ) {
-    const { alsoWhileClosing = false, ...shown } = command;
+    const { alsoWhileClosing = false, heavy, ...shown } = command;
     const refuses = [...(command.refuses ?? []), "not_found" as const];
     if (command.method !== "get") refuses.push("too_many");
     if (command.method !== "get" && !alsoWhileClosing) refuses.push("home_is_closing");
     forPerson({ ...shown, path: `/api/v1/homes/{homeId}${command.path}`, refuses }, async (person, asked) => {
       const changes = command.method !== "get";
       if (changes) await countChange(person);
+      if (heavy) await countDay(seal(command.name, person.id), heavy.perDay);
       const { homeId } = asked.params as z.output<typeof inHome>;
-      return enter(person, homeId, changes && !alsoWhileClosing, async (at) => {
-        const answer = await work(at, { ...asked, person });
-        const change = changes && (await changeNow(at));
-        if (change) asked.c.header("Change-Id", change);
-        return answer;
-      });
+      const run = () =>
+        enter(person, homeId, changes && !alsoWhileClosing, async (at) => {
+          const answer = await work(at, { ...asked, person });
+          const change = changes && (await changeNow(at));
+          if (change) asked.c.header("Change-Id", change);
+          return answer;
+        });
+      return heavy ? inTurn(`every ${command.name}`, run, { atOnce: 1, waiting: 10 }) : run();
     });
   }
   return { atHome, enter, open, countChange };

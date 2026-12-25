@@ -40,7 +40,9 @@ test("somebody takes over a home whose owner is gone, and the owner takes it bac
   await phone.getByRole("button", { name: "Batalkan permintaan" }).click();
   await expect(dialog.getByText(/90 hari/)).toBeVisible();
   await looksRight(phone);
-  await dialog.getByRole("button", { name: "Tutup" }).click();
+  // A message from before can still be there, with a button of the same name.
+  const sure = phone.getByRole("dialog", { name: "Batalkan permintaanmu?" });
+  await sure.getByRole("button", { name: "Tutup" }).click();
   await awayFor(14, home.id);
   await phone.reload();
   await expect(phone.getByText(/^Kamu mengambil alih rumah ini\./)).toBeVisible();
