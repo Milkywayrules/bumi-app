@@ -94,6 +94,15 @@ const join = createRoute({
   },
   component: lazyRouteComponent(() => import("./pages/join.tsx"), "Join"),
 });
+// Before the router tidies it up, because the server signed every letter.
+const openedWith = window.location.search.slice(1);
+/** Where a program sends somebody who has to let it in. The server leads here, so it always opens as a new page. */
+const connect = createRoute({
+  getParentRoute: () => root,
+  path: "/connect",
+  loader: () => openedWith,
+  component: lazyRouteComponent(() => import("./pages/connect.tsx"), "Connect"),
+});
 const stopEmail = createRoute({ getParentRoute: () => root, path: "/stop-email", component: StopEmail });
 /** For everybody. Its address is in Indonesian, because people pass it on and look for it in those words. */
 const vehicleTax = createRoute({
@@ -250,14 +259,28 @@ const reminders = createRoute({
 const settings = createRoute({
   getParentRoute: () => inside,
   path: "/settings",
-  loader: async () => {
-    const [channels, devices, downloads, { homes: ends }] = await Promise.all([
+  loader: async ({ context: { session: known } }) => {
+    const [channels, devices, downloads, { homes: ends }, { items: programs }] = await Promise.all([
       api.channels(),
       api.devices(),
       api.downloads(),
       api.goingAway(),
+      api.connections(),
     ]);
-    return { channels, devices: devices.items, downloads: downloads.items, ends };
+    // An owner also sees the programs of others at home, with their names.
+    const isShared = ({ id }: { id: string }) =>
+      programs.some(({ homeId, personId }) => homeId === id && personId !== known.me.id);
+    const others = await Promise.all(
+      known.homes.filter(isShared).map(async ({ id }) => (await api.members(id)).items),
+    );
+    return {
+      channels,
+      devices: devices.items,
+      downloads: downloads.items,
+      ends,
+      programs,
+      people: others.flat(),
+    };
   },
   component: lazyRouteComponent(() => import("./pages/settings.tsx"), "Settings"),
 });
@@ -311,6 +334,7 @@ export const routeTree = root.addChildren([
   home,
   signIn,
   join,
+  connect,
   stopEmail,
   vehicleTax,
   inside.addChildren([

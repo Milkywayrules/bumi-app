@@ -1,9 +1,12 @@
 import { telegramText } from "@app/contract";
 import type {
+  allowProgram,
+  backToProgram,
   BinItem,
   Change,
   Channel,
   ChannelList,
+  Connection,
   Device,
   Download,
   DueDate,
@@ -116,6 +119,13 @@ export const api = {
   devices: () => ask<List<Device>>("/devices"),
   signOutDevice: (id: string) => send<void>("POST", `/devices/${id}/off`),
   signOutAll: () => send<void>("POST", "/devices/all-off"),
+
+  connections: () => ask<List<Connection>>("/connections"),
+  allowProgram: (body: Input<typeof allowProgram>) =>
+    send<Output<typeof backToProgram>>("POST", "/connections", body),
+  refuseProgram: (request: string) =>
+    send<Output<typeof backToProgram>>("POST", "/connections/refuse", { request }),
+  switchOffProgram: (id: string) => send<void>("POST", `/connections/${id}/off`),
 
   me: () => ask<Me>("/me"),
   changeMe: (body: Input<typeof changeMe>) => send<Me>("PATCH", "/me", body),
