@@ -122,6 +122,11 @@ test("a token probably runs out and a warranty ends, and neither is a bill that 
   expect(await at("2027-01-23T01:00:00Z")).toMatchObject([
     { text: "- Token: Tagihan, mungkin sudah habis sejak Sabtu, 16 Januari" },
   ]);
+  // The page needs both to say the same as the email.
+  expect((await messages(browser)).at(-1).dates).toMatchObject([
+    { mode: "estimated", template: "electricity-token" },
+    { mode: "once", template: "warranty" },
+  ]);
 });
 
 test("what is paid, snoozed or closed asks for nothing, and a date that moves asks again", async () => {

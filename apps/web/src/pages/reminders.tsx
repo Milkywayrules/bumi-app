@@ -25,7 +25,7 @@ export function Reminders() {
   }, [items, notices]);
   const { isPrivate, labelOf } = usePrivate();
   const detailOf = (date: Message["dates"][number]) => {
-    const how = date.status === "open" ? words.when(date.day, today) : t(date.status);
+    const how = date.status === "open" ? words.when(date, today) : t(date.status);
     const home = session.homes.length > 1 && session.homes.find(({ id }) => id === date.homeId);
     return home ? t("atHome", { home: home.name, how }) : how;
   };

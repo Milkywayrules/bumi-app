@@ -129,7 +129,7 @@ test("a copy of a shared bill is for one person", async ({ page }) => {
   await message(page, "Salinan Listrik sudah dibuat.");
   await expect(page.getByText(onlyMe, { exact: true })).toBeVisible();
   await page.goto("/things");
-  await expect(page.getByRole("link", { name: "Listrik" })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Listrik", exact: true })).toHaveCount(2);
 
   await page.goto("/settings");
   await looksRight(page);

@@ -57,6 +57,16 @@ test("a bill that has no template, and a form that asks again before it believes
   await expect(title(page)).toHaveText("Tidak ada yang mendesak");
   await page.getByRole("link", { name: "Lihat detail" }).click();
   await expect(page.getByText("Sekali saja")).toBeVisible();
+
+  // Once it is paid, the form offers no new day for it.
+  await button(page, "Tandai lunas").click();
+  const paid = page.getByRole("dialog", { name: "Arisan RT sudah dibayar?" });
+  await paid.getByRole("button", { name: "Tandai lunas" }).click();
+  await expect(page.getByText("Tidak ada tanggal berikutnya.")).toBeVisible();
+  await button(page, "Ubah").click();
+  const form = page.getByRole("dialog", { name: "Ubah Arisan RT" });
+  await expect(form.getByLabel("Nama")).toBeVisible();
+  await expect(form.getByLabel("Jatuh tempo berikutnya")).toBeHidden();
 });
 
 test("a yearly bill offers a reminder a month ahead, and asks in its own words", async ({ page }) => {

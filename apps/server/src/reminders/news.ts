@@ -1,5 +1,5 @@
 import { brand, type Locale, type noticeCodes } from "@app/contract";
-import { loadMessages } from "@app/messages";
+import { allMessages } from "@app/messages/server";
 import type { PoolClient } from "pg";
 import { createFormatter, createTranslator } from "use-intl/core";
 import type { ChatMessage } from "../telegram/bot.ts";
@@ -63,7 +63,7 @@ async function wordsOf(
   { locale, timeZone }: Words,
   name: (text: string) => string,
 ) {
-  const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.news" });
+  const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.news" });
   const values = {
     home: name(home),
     person: person ? name(person) : t("somebody"),

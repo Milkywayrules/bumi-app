@@ -1,5 +1,5 @@
 import type { Day, Locale } from "@app/contract";
-import { loadMessages } from "@app/messages";
+import { allMessages } from "@app/messages/server";
 import type { Pool } from "pg";
 import { StorageError } from "../bucket.ts";
 import type { FileStorage } from "../files/storage.ts";
@@ -149,7 +149,7 @@ async function send(
   );
   const keys = new Map(rows.map((row) => [row.id, row.key]));
   const day: Day = dayIn(timeZone, createdAt);
-  const { folder } = (await loadMessages[locale]()).copy;
+  const { folder } = allMessages[locale].copy;
   for (;;) {
     const proofs = pathsOf(snapshot, keys, folder);
     const page = Buffer.from(await pageOf(snapshot, { locale, day, home: homeName, proofs }));

@@ -1,7 +1,9 @@
 import { type Day, type TemplateId, templateOn } from "@app/contract";
 import { ButtonLink, itemOf, SoftCard } from "@app/ui";
 import { Link } from "@tanstack/react-router";
+import type { ReactElement, ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { Heading } from "../page.tsx";
 
 // Nearly every home has the first ones, so they get a picture.
 const common = ["electricity", "water", "internet", "ipl"] as const;
@@ -10,13 +12,14 @@ const more = [
   "piped-gas",
   "school-fees",
   "helper-pay",
+  "holiday-allowance",
   "property-tax",
   "rent",
   "insurance",
   "driving-licence",
   "other",
 ] as const;
-/** What somebody can add now. The other templates follow with the pages that they need. */
+/** What asks for a day and an amount, and no more. */
 export const billNames = [...common, ...more] as const;
 export type BillName = (typeof billNames)[number];
 
@@ -32,6 +35,26 @@ export const templateOf = (name: Exclude<BillName, "other"> | Variant, day: Day)
 /** They ask for more than a date, so each has a longer form. */
 export const vehicles = ["motorcycle", "car"] as const;
 export type VehicleName = (typeof vehicles)[number];
+
+/** Nobody knows when these run out, so they count from one purchase to the next. */
+const purchases = ["electricity-token", "gas-cylinder"] as const;
+const pictured = ["air-conditioner", "fridge"] as const;
+const appliances = [
+  "washing-machine",
+  "water-filter",
+  "water-heater",
+  "water-tank",
+  "water-pump",
+  "gas-hose",
+  "septic-tank",
+  "other-appliance",
+] as const;
+export const homeThings = [...purchases, ...pictured, ...appliances] as const;
+export type HomeThing = (typeof homeThings)[number];
+export const isPurchase = (what: HomeThing): what is (typeof purchases)[number] =>
+  purchases.some((one) => one === what);
+
+const linkHome = (what: HomeThing) => <Link to="/add/home/$what" params={{ what }} />;
 
 export function ChooseBill({ on }: { on?: Day | undefined }) {
   const t = useTranslations("add");
@@ -55,16 +78,49 @@ export function ChooseBill({ on }: { on?: Day | undefined }) {
             link={<Link to="/add/vehicle/$what" params={{ what: name }} />}
           />
         ))}
-      </ul>
-      <ul aria-label={t("more")} className="mt-4 flex list-none flex-wrap gap-2">
-        {more.map((name) => (
-          <li key={name}>
-            <ButtonLink look="quiet" link={link(name)}>
-              {t(`names.${name}`)}
-            </ButtonLink>
-          </li>
+        {pictured.map((name) => (
+          <SoftCard
+            key={name}
+            item={itemOf({ template: name, kind: "appliance" })}
+            name={t(`names.${name}`)}
+            link={linkHome(name)}
+          />
         ))}
       </ul>
+      <More title={t("more")}>
+        {purchases.map((name) => (
+          <Name key={name} link={linkHome(name)}>
+            {t(`names.${name}`)}
+          </Name>
+        ))}
+        {more.map((name) => (
+          <Name key={name} link={link(name)}>
+            {t(`names.${name}`)}
+          </Name>
+        ))}
+      </More>
+      <More title={t("moreAppliances")}>
+        {appliances.map((name) => (
+          <Name key={name} link={linkHome(name)}>
+            {t(`names.${name}`)}
+          </Name>
+        ))}
+      </More>
     </>
   );
 }
+
+const More = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="mt-8 grid gap-3">
+    <Heading>{title}</Heading>
+    <ul className="flex list-none flex-wrap gap-2">{children}</ul>
+  </section>
+);
+
+const Name = ({ link, children }: { link: ReactElement; children: ReactNode }) => (
+  <li>
+    <ButtonLink look="quiet" link={link}>
+      {children}
+    </ButtonLink>
+  </li>
+);

@@ -66,11 +66,15 @@ test("a skipped date, a corrected start and a slip in the year do not count as p
   const skipped = await add("electricity-token", "2027-01-01");
   const corrected = await add("electricity-token", "2027-01-01");
   const slip = await add("electricity-token", "2025-12-15");
+  const early = await add("electricity-token", "2027-01-01");
   clock = "2027-01-31T03:00:00Z";
   const { id, version } = await next(skipped.id);
   await ok("POST", `/occurrences/${id}/skip`, { version });
   await done(corrected.id, "2027-01-31");
   await done(slip.id, "2027-01-31");
+  // Typed with the month of the year before, and not a gap of ten months.
+  await done(early.id, "2026-03-31");
+  expect(await next(early.id)).toMatchObject({ day: "2026-04-30" });
   expect(await next(slip.id)).toMatchObject({ day: "2027-03-02" });
 
   const [schedule] = (await ok("GET", `/things/${corrected.id}`)).schedules;
@@ -83,6 +87,16 @@ test("a skipped date, a corrected start and a slip in the year do not count as p
   await done(corrected.id, "2027-02-10");
   expect(await next(skipped.id)).toMatchObject({ day: "2027-03-12" });
   expect(await next(corrected.id)).toMatchObject({ day: "2027-02-20" });
+});
+
+test("a wrong start of an estimate can be corrected after its day", async () => {
+  clock = "2027-01-13T03:00:00Z";
+  const { ok, add, next } = await newHome();
+  const { id, schedules } = await add("gas-cylinder", "2026-11-10");
+  expect(await next(id)).toMatchObject({ day: "2026-12-10" });
+  const [{ id: scheduleId, version }] = schedules;
+  await ok("PATCH", `/schedules/${scheduleId}`, { version, rule: { anchorDate: "2027-01-10" } });
+  expect(await next(id)).toMatchObject({ day: "2027-02-09" });
 });
 
 test("a page that does not know a detail leaves it alone", async () => {

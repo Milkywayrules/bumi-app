@@ -38,7 +38,7 @@ The rules are in [the decision](../decisions/2026-12-24-private-items.md). This 
 
 So the wall between households also protects private things. Totals, history, downloads and AI connections of the shared home cannot reveal them, because they are not there. When the person leaves, their private things stay with them.
 
-- **Private to shared:** the page asks what goes along. *Everything* moves the thing with its payments, notes, proofs and history. *A fresh start* makes a shared copy and archives the private one. The copy has the name and schedules. Payments, notes, proofs, history, the `note`, the plate and whom it is for stay behind, and the page lists the private one under "Arsip". The page shows what others will see, and says that sharing cannot be undone. Before *everything* is shared, it offers to erase what is in the bin under it, so that nobody else finds it. When somebody paid, took it back and erased the payment, the history still says that the bill was closed and opened again, without an amount.
+- **Private to shared:** the page asks what goes along. *Everything* moves the thing with its payments, notes, proofs and history. *A fresh start* makes a shared copy and archives the private one. The copy has the name and schedules. Payments, notes, proofs, history, the `note`, the details such as plate, brand and room, and whom it is for stay behind, and the page lists the private one under "Arsip". The page shows what others will see, and says that sharing cannot be undone. Before *everything* is shared, it offers to erase what is in the bin under it, so that nobody else finds it. When somebody paid, took it back and erased the payment, the history still says that the bill was closed and opened again, without an amount.
 - **Every copy** (fresh start, private copy, copy of a home) starts at the date that is open in the original, with the same `due_on`, `due_km`, `guess_on`, `moved_to`, `needs_date` and `billed_idr`. It also takes along the last closed day, so the planner adds nothing before it. A schedule without an open date is not copied, so a paid bill never opens again. Things in the bin are not copied. The last closed day comes along as a skipped date, so the home sees no payment. For upkeep it is the day of the work, because such a schedule counts from that day, and its rule names that day too. A bill that is paid in part asks for the full amount in the copy. The page says so before a fresh start, and that a private copy leaves out the payments.
 - **History of a shared thing:** the home reads that somebody shared it. What happened before can be read there and not undone. In the personal space it is gone.
 - **Shared to private:** never, because others may have seen it. The page offers a private copy, and the shared thing stays.
@@ -73,7 +73,7 @@ What "done" does to the schedule, in the same transaction:
 | `fixed` | Stays | Stays | `seq` + 1. Usually it exists already |
 | `from_completion` | The day it was done, and the kilometres then | + 1 | `seq` 1. With `every_km`, the odometer is required |
 | `from_document` | The new date from the paper | + 1 | `seq` 0. Without the new date: an open one with `needs_date`, which reminds every week |
-| `estimated` | The day of purchase, and the gap worked out again from the last five, the first time with the one that somebody named at the start, at least 1 day and at most 730 | + 1 | `seq` 1 |
+| `estimated` | The day of purchase, and the gap worked out again from the last five, the first time with the one that somebody named at the start, at least 1 day and at most 730. That one does not count after a skip, or when it is later than the purchase or a year or more before it | + 1 | `seq` 1 |
 
 Skipping does the same, but counts `from_completion` from the date that was due and takes the first result after today. Skipping an `estimated` date counts from the day of the skip. It is not a purchase, so the gap stays. **Undo** depends on the mode:
 
@@ -85,7 +85,7 @@ Skipping does the same, but counts `from_completion` from the date that was due 
 
 - **Three dates, never mixed:** the official date (`due_on`), the day we remind, and the day it was done (`settled_on`).
 - **Moving one date** sets `moved_to`. The next year returns to the rule.
-- **Changing the rule** raises `rule_version`. Open dates in the future become `replaced`, and new ones are planned. Closed dates and late ones stay, so an older bill that is still open does not vanish. A date that is paid in part stays too, because its money would be out of sight. `once` and `from_document` have one open date, and it moves to the new day itself, so nobody pays the same bill twice. When the new rule has a date on the same day as a replaced one, it takes over what people said about it: moved, snoozed, the amount and "Saya urus". The mode never changes, and the database refuses it.
+- **Changing the rule** raises `rule_version`. Open dates in the future become `replaced`, and new ones are planned. Closed dates and late ones stay, so an older bill that is still open does not vanish. Only a late `estimated` date changes too, because it was a guess and nobody owes anything. A date that is paid in part stays too, because its money would be out of sight. `once` and `from_document` have one open date, and it moves to the new day itself, so nobody pays the same bill twice. When the new rule has a date on the same day as a replaced one, it takes over what people said about it: moved, snoozed, the amount and "Saya urus". The mode never changes, and the database refuses it.
 - **How far ahead:** `fixed` has open dates for the next 60 days, and always the next one. `from_completion`, `from_document` and `estimated` have exactly one open date. Done or skip makes the next one, so work that was done late leaves no old dates behind. The page computes later ones for the calendar without storing them.
 - **One bad schedule** never stops the others: the worker catches its error, reports it and goes on.
 - **Late kilometres:** a new odometer reading can make a date due. We work out the probable day from the last readings, store it in `guess_on`, remind by it and call it an estimate. Every command that changes a home ends with this. A guess is no change by a person: it raises no version and stands in no history. One that moves by three days or less stays, so that fuel every few days does not bring the same reminder again. A copy keeps the guess until it has a reading of its own.
@@ -110,7 +110,7 @@ The product team keeps [the list with real Indonesian dates](../research/househo
 | Every 2 weeks from completion, done two weeks late | One open date, counted from the day it was done |
 | A date moves after its reminders went out | Reminded again for the new day |
 | "Done" is undone, then done again, for each mode | The same next date, once |
-| The rule changes while a date is late | The late one stays, the future ones change |
+| The rule changes while a date is late | The late one stays, the future ones change. A late estimate changes too |
 | A person moves the phone from Jakarta to Makassar | One summary that day, not two and not none |
 
 ## Reminders

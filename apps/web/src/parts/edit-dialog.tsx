@@ -6,12 +6,15 @@ import { useTranslations } from "use-intl";
 import { api, lastChange } from "../api.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 import { AmountField, NumberField, useAmounts } from "./amount-field.tsx";
+import { hasRules } from "./date-name.ts";
+import { DetailFields, detailsOf, typedOf } from "./detail-fields.tsx";
+import { hasDetails } from "./home-rules.tsx";
 import type { Household } from "./household.ts";
 import { useNewDay } from "./new-day.ts";
 import { useUndo } from "./undo.ts";
 import { IntervalFields, type Province, provinceCode, ProvinceField, provinceOf } from "./vehicle-rules.tsx";
 
-/** Changes a bill, a vehicle, or one rule of a vehicle. */
+/** Changes a bill, a vehicle, an appliance, or one rule of these two. */
 export function EditDialog({
   homeId,
   from: { today, whole },
@@ -30,9 +33,11 @@ export function EditDialog({
   household: Household;
 }) {
   const vehicle = useTranslations("vehicle");
-  // A vehicle has its name and plate in one form, and each of its rules in another.
+  const appliance = useTranslations("appliance");
+  // With several rules, the name and the details are in one form, and each rule in another.
+  const several = hasRules(whole);
   const isVehicle = whole.kind === "vehicle";
-  const hasName = !isVehicle || !schedule;
+  const hasName = !several || !schedule;
   const charge = useTranslations("charge");
   const t = useTranslations("thing");
   const add = useTranslations("add");
@@ -45,23 +50,35 @@ export function EditDialog({
   const isBegun = next !== undefined && (next.paidIdr > 0 || next.paidUnknown > 0);
   // Of a paper, this form changes the day that is printed on it, also when its reminder was moved.
   const isPrinted = isPaper && !isBegun;
-  const nextDay = (isPrinted ? next?.dueOn : next?.day) ?? "";
+  // A warranty that somebody closed has no date any more, and an extended one gets a new one from here.
+  // A bill that is paid once stays paid.
+  const lastDay = schedule?.template === "warranty" ? schedule.rule.anchorDate : null;
+  const nextDay = (next ? (isPrinted ? next.dueOn : next.day) : lastDay) ?? "";
   // A date that is here already, or paid in part, belongs to the past of the rule, so it moves alone. Moving the rule would
   // leave it where it is and add a second bill.
   const movesAlone =
-    next !== undefined && !isPrinted && (nextDay <= today || next.movedTo !== null || isBegun);
+    next !== undefined &&
+    !isPrinted &&
+    // With a single date there is no second bill to add.
+    schedule?.rule.mode !== "once" &&
+    (nextDay <= today || next.movedTo !== null || isBegun);
   const canMove = isPaper || schedule?.rule.mode === "fixed" || schedule?.rule.mode === "once";
   // The fields count in months. Another unit can only come from outside this app, and it stays as it is.
   const work =
     schedule?.rule.mode === "from_completion" && schedule.rule.everyUnit === "month" ? schedule.rule : null;
+  const purchase = schedule?.rule.mode === "estimated" ? schedule.rule : null;
+  // Both count from the last time.
+  const counted = work ?? purchase;
   // Somebody has to deal with this one first, so a change counts from the next one.
   const isDue =
     isBegun ||
-    [next?.dueOn, next?.guessOn, next?.movedTo].some((day) => typeof day === "string" && day <= today);
-  const { day: last, ...lastDay } = useNewDay(today, work?.anchorDate ?? "", "from_completion");
+    // A wrong start of an estimate is noticed on that day at the latest.
+    (purchase === null &&
+      [next?.dueOn, next?.guessOn, next?.movedTo].some((day) => typeof day === "string" && day <= today));
+  const { day: last, ...lastTime } = useNewDay(today, counted?.anchorDate ?? "", "from_completion");
   const [lastKm, setLastKm] = useState(() => write(work?.anchorKm ?? null));
   const [every, setEvery] = useState(() => ({
-    everyN: write(work?.everyN ?? null),
+    everyN: write(counted?.everyN ?? null),
     everyKm: write(work?.everyKm ?? null),
   }));
   const [province, setProvince] = useState<Province>(provinceOf(whole.details.province));
@@ -69,6 +86,7 @@ export function EditDialog({
   const [tried, setTried] = useState(false);
   const [name, setName] = useState(whole.name);
   const [plate, setPlate] = useState(whole.details.plate ?? "");
+  const [typed, setTyped] = useState(() => typedOf(whole.details));
   const [amount, setAmount] = useState(() => write(schedule?.expectedIdr ?? null));
   const { day: due, setDay: setDue, doubt, isSure } = useNewDay(today, nextDay);
   const [assigneeId, setAssigneeId] = useState(schedule?.assigneeId ?? null);
@@ -86,14 +104,15 @@ export function EditDialog({
     changes: [],
   });
   const undoOf = useUndo(homeId);
-  const isWorkChanged =
-    work !== null &&
-    (last !== (work.anchorDate ?? "") ||
-      readWhole(lastKm) !== work.anchorKm ||
-      readWhole(every.everyN) !== work.everyN ||
-      (readWhole(lastKm) !== null && readWhole(every.everyKm) !== work.everyKm));
-  const isWorkWhole =
-    work === null ||
+  const isCountChanged =
+    counted !== null &&
+    (last !== (counted.anchorDate ?? "") ||
+      readWhole(every.everyN) !== counted.everyN ||
+      (work !== null &&
+        (readWhole(lastKm) !== work.anchorKm ||
+          (readWhole(lastKm) !== null && readWhole(every.everyKm) !== work.everyKm))));
+  const isCountWhole =
+    counted === null ||
     (last !== "" &&
       readWhole(every.everyN) !== null &&
       (readWhole(lastKm) === null || readWhole(every.everyKm) !== null));
@@ -102,38 +121,40 @@ export function EditDialog({
       const done = saved.current;
       const { details } = done.thing;
       const newDetails = {
-        ...details,
         plate: plate.trim() || null,
+        ...detailsOf(typed),
         // One that we don't list stays until somebody picks another.
         province: province === provinceOf(details.province) ? details.province : provinceCode(province),
       };
-      const hasDetails = newDetails.plate !== details.plate || newDetails.province !== details.province;
-      if (name.trim() !== done.thing.name || hasDetails) {
+      const isDetailNew = (Object.keys(newDetails) as (keyof typeof newDetails)[]).some(
+        (key) => newDetails[key] !== details[key],
+      );
+      if (name.trim() !== done.thing.name || isDetailNew) {
         const thing = await api.changeThing(homeId, whole.id, {
           version: done.thing.version,
           name,
-          ...(hasDetails && { details: newDetails }),
+          ...(isDetailNew && { details: newDetails }),
         });
         done.thing = { ...done.thing, ...thing };
         done.changes.push(lastChange());
       }
       const expectedIdr = read(amount);
       const moved = canMove && due !== nextDay;
+      // The rule has this day already, so only the move has to go.
+      const isBack = schedule?.rule.mode === "once" && next?.movedTo != null && due === next.dueOn;
       const seen = next && { nextDate: { id: next.id, version: next.version } };
       const anchorKm = readWhole(lastKm);
-      const rule = work
-        ? isWorkChanged && {
+      const rule = counted
+        ? isCountChanged && {
             rule: {
               anchorDate: last || null,
               everyN: readWhole(every.everyN),
-              everyUnit: "month" as const,
-              anchorKm,
-              everyKm: anchorKm === null ? null : readWhole(every.everyKm),
+              ...(work && { anchorKm, everyKm: anchorKm === null ? null : readWhole(every.everyKm) }),
             },
             // One that is paid in part stays anyway, whatever happened to it meanwhile.
             ...(!isBegun && seen),
           }
-        : moved && !movesAlone && { rule: { anchorDate: due }, ...seen };
+        : moved && !movesAlone && !isBack && { rule: { anchorDate: due }, ...seen };
       const isNew =
         expectedIdr !== done.schedule?.expectedIdr ||
         assigneeId !== done.schedule?.assigneeId ||
@@ -148,8 +169,8 @@ export function EditDialog({
         });
         done.changes.push(lastChange());
       }
-      if (moved && movesAlone) {
-        await api.changeDate(homeId, next.id, { version: next.version, movedTo: due });
+      if (next && moved && (movesAlone || isBack)) {
+        await api.changeDate(homeId, next.id, { version: next.version, movedTo: isBack ? null : due });
         done.changes.push(lastChange());
       }
       // The form closes when the page shows the change. Before that, it would open again with old values.
@@ -170,8 +191,8 @@ export function EditDialog({
         onSubmit={(event) => {
           event.preventDefault();
           setTried(true);
-          if (!name.trim() || (!due && canMove && nextDay) || !isWorkWhole) return;
-          if (!isSure() || !lastDay.isSure()) return;
+          if (!name.trim() || (!due && canMove && nextDay) || !isCountWhole) return;
+          if (!isSure() || !lastTime.isSure()) return;
           void save();
         }}
         className="grid gap-5"
@@ -204,7 +225,11 @@ export function EditDialog({
             {province === "ID-KB" && whole.details.province !== province && <p>{vehicle("provinceCheck")}</p>}
           </>
         )}
-        {schedule && (
+        {hasName && whole.kind === "appliance" && hasDetails(whole) && (
+          <DetailFields value={typed} onChange={setTyped} wrong={wrong} />
+        )}
+        {/* A warranty costs nothing when it ends. */}
+        {schedule && schedule.template !== "warranty" && (
           <AmountField
             label={add("amount")}
             help={add("amountHelp")}
@@ -215,7 +240,9 @@ export function EditDialog({
         )}
         {canMove && nextDay && (
           <TextField
-            label={isPrinted ? add("until") : t("due")}
+            label={
+              isPrinted ? add("until") : schedule?.template === "warranty" ? appliance("until") : t("due")
+            }
             {...(movesAlone && schedule?.rule.mode === "fixed" && { help: t("dueAlone") })}
             name="due"
             type="date"
@@ -224,26 +251,28 @@ export function EditDialog({
             error={due ? (doubt ?? wrong("anchorDate") ?? wrong("movedTo")) : required}
           />
         )}
-        {work && isDue && <p>{vehicle("dueRule")}</p>}
-        {work && !isDue && (
+        {counted && isDue && <p>{vehicle("dueRule")}</p>}
+        {counted && !isDue && (
           <>
             <TextField
-              label={vehicle("lastDone")}
+              label={purchase ? appliance("lastBought") : vehicle("lastDone")}
               name="last"
               type="date"
               max={today}
               value={last}
-              onValueChange={lastDay.setDay}
-              error={last ? (lastDay.doubt ?? wrong("anchorDate")) : required}
+              onValueChange={lastTime.setDay}
+              error={last ? (lastTime.doubt ?? wrong("anchorDate")) : required}
             />
-            <NumberField
-              label={vehicle("lastKm")}
-              help={vehicle("lastKmHelp")}
-              name="last-km"
-              value={lastKm}
-              onChange={setLastKm}
-              error={wrong("anchorKm")}
-            />
+            {isVehicle && (
+              <NumberField
+                label={vehicle("lastKm")}
+                help={vehicle("lastKmHelp")}
+                name="last-km"
+                value={lastKm}
+                onChange={setLastKm}
+                error={wrong("anchorKm")}
+              />
+            )}
           </>
         )}
         {work && (
@@ -254,6 +283,16 @@ export function EditDialog({
             onChange={(values) => setEvery({ ...every, ...values })}
             tried={tried}
             wrong={wrong}
+          />
+        )}
+        {purchase && (
+          <NumberField
+            label={appliance("lasts")}
+            help={appliance("lastsHelp")}
+            name="lasts"
+            value={every.everyN}
+            onChange={(everyN) => setEvery({ ...every, everyN })}
+            error={tried && every.everyN.trim() === "" ? required : wrong("everyN")}
           />
         )}
         {schedule && household.several && (
@@ -286,7 +325,7 @@ export function EditDialog({
         <Button type="submit" wide disabled={busy}>
           {app("save")}
         </Button>
-        {isVehicle && schedule && (
+        {several && schedule && (
           <Button
             look="quiet"
             wide

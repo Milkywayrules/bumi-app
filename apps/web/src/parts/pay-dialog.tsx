@@ -8,7 +8,7 @@ import { askedFor, useWords } from "../say.ts";
 import { shrink } from "../shrink.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 import { AmountField, NumberField, useAmounts } from "./amount-field.tsx";
-import { isWork, useDateName, useFinishLabel } from "./date-name.ts";
+import { useDateName, useFinishLabel, wayOf } from "./date-name.ts";
 import { useNewDay } from "./new-day.ts";
 import type { Household } from "./household.ts";
 import { useUndo } from "./undo.ts";
@@ -63,7 +63,9 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
   const fields = useTranslations("fields");
   const thing = useDateName()(date);
   const finish = useFinishLabel()(date);
-  const work = isWork(date);
+  const way = wayOf(date.schedule);
+  // Nobody pays for the end of a warranty, so there is nothing to fill in.
+  const isEnd = way === "ends";
   const { countsKm } = date.schedule;
   const template = date.schedule.template === null ? undefined : templateOn(date.schedule.template, today);
   const isPaper = date.schedule.mode === "from_document";
@@ -82,7 +84,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
         clientId,
         version: date.version,
         settledOn: day,
-        payment: { amountIdr: read(amount), paidBy, partial },
+        ...(!isEnd && { payment: { amountIdr: read(amount), paidBy, partial } }),
         ...(countsKm && { odometerKm: readWhole(km)! }),
         ...(isPaper && !partial && newDay.day !== "" && { newDueOn: newDay.day }),
       });
@@ -94,20 +96,24 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
         dueOn !== null &&
         settledOn !== null &&
         paidLate(dueOn, settledOn, null, calendar) === true;
-      const paid = isCheckedLate ? "doneLate" : template?.checkNext === "always" ? "doneCheck" : "doneNext";
+      const doneNext = isCheckedLate
+        ? "doneLate"
+        : template?.checkNext === "always"
+          ? "doneCheck"
+          : (`ways.${way}.next` as const);
       // The second try after a lost answer gives back what the first one noted, so the form does not decide.
       const isOpen = after.status === "open";
       const noted = entry && "amountIdr" in entry.content ? entry.content.amountIdr : null;
       let text = isOpen
         ? t("partialDone", { thing, amount: words.money(noted ?? 0) })
         : next?.day
-          ? t(work ? "workNext" : paid, { thing, day: words.day(next.day) })
-          : t(work ? "workDone" : next?.needsDate ? "needsNewDue" : "done", { thing });
+          ? t(doneNext, { thing, day: words.day(next.day) })
+          : t(next?.needsDate ? "needsNewDue" : `ways.${way}.done`, { thing });
       if (file && entry) {
         setSending(true);
         // The payment is noted already, so a photo that fails must not look like a failed payment.
         await sendProof(homeId, entry, file).catch(
-          () => (text = t(isOpen ? "partPhotoFailed" : work ? "workPhotoFailed" : "photoFailed", { thing })),
+          () => (text = t(isOpen ? "partPhotoFailed" : `ways.${way}.photoFailed`, { thing })),
         );
         setSending(false);
       }
@@ -121,8 +127,8 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
     <Dialog
       open={open}
       onOpenChange={(next) => !busy && onOpenChange(next)}
-      title={t(work ? "workTitle" : "title", { thing })}
-      description={t(work ? "workText" : "text")}
+      title={t(`ways.${way}.title`, { thing })}
+      description={t(`ways.${way}.text`)}
       closeLabel={app("close")}
     >
       <form
@@ -147,64 +153,68 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
             error={(missing && readWhole(km) === null && fields("required")) || wrong("odometerKm")}
           />
         )}
-        <AmountField
-          label={t(work ? "cost" : "amount")}
-          {...(!partial && { help: t("amountHelp") })}
-          value={amount}
-          onChange={setAmount}
-          error={(missing && partial && !read(amount) && fields("required")) || wrong("amountIdr")}
-        />
-        {!work && (
-          <SwitchRow
-            label={t("partial")}
-            detail={t("partialText")}
-            checked={partial}
-            onChange={(on) => {
-              setPartial(on);
-              // The whole amount is not a part, and two quick taps would leave a bill of nothing open.
-              if (on && amount === whole) setAmount("");
-              if (!on && amount === "") setAmount(whole);
-            }}
-          />
+        {!isEnd && (
+          <>
+            <AmountField
+              label={t(`ways.${way}.amount`)}
+              {...(!partial && { help: t("amountHelp") })}
+              value={amount}
+              onChange={setAmount}
+              error={(missing && partial && !read(amount) && fields("required")) || wrong("amountIdr")}
+            />
+            {way === "bill" && (
+              <SwitchRow
+                label={t("partial")}
+                detail={t("partialText")}
+                checked={partial}
+                onChange={(on) => {
+                  setPartial(on);
+                  // The whole amount is not a part, and two quick taps would leave a bill of nothing open.
+                  if (on && amount === whole) setAmount("");
+                  if (!on && amount === "") setAmount(whole);
+                }}
+              />
+            )}
+            {household.several && (
+              <div className="grid gap-2">
+                {/* The group below has the same name for a screen reader. */}
+                <span aria-hidden="true" className="font-semibold">
+                  {t("who")}
+                </span>
+                <Choice label={t("who")} options={household.options} value={paidBy} onChange={setPaidBy} />
+              </div>
+            )}
+            <TextField
+              label={t(`ways.${way}.day`)}
+              name="day"
+              type="date"
+              max={today}
+              value={day}
+              onValueChange={setDay}
+              error={dayError ?? wrong("settledOn")}
+            />
+            {isPaper && !partial && (
+              <TextField
+                label={t("newDue")}
+                help={t("newDueHelp")}
+                name="new-due"
+                type="date"
+                value={newDay.day}
+                onValueChange={newDay.setDay}
+                error={newDay.doubt ?? wrong("newDueOn")}
+              />
+            )}
+            <FileField
+              label={t("photo")}
+              help={t("photoHelp")}
+              accept={accept}
+              choose={t("choosePhoto")}
+              change={app("change")}
+              file={file}
+              onChange={setFile}
+            />
+          </>
         )}
-        {household.several && (
-          <div className="grid gap-2">
-            {/* The group below has the same name for a screen reader. */}
-            <span aria-hidden="true" className="font-semibold">
-              {t("who")}
-            </span>
-            <Choice label={t("who")} options={household.options} value={paidBy} onChange={setPaidBy} />
-          </div>
-        )}
-        <TextField
-          label={t(work ? "workDay" : "day")}
-          name="day"
-          type="date"
-          max={today}
-          value={day}
-          onValueChange={setDay}
-          error={dayError ?? wrong("settledOn")}
-        />
-        {isPaper && !partial && (
-          <TextField
-            label={t("newDue")}
-            help={t("newDueHelp")}
-            name="new-due"
-            type="date"
-            value={newDay.day}
-            onValueChange={newDay.setDay}
-            error={newDay.doubt ?? wrong("newDueOn")}
-          />
-        )}
-        <FileField
-          label={t("photo")}
-          help={t("photoHelp")}
-          accept={accept}
-          choose={t("choosePhoto")}
-          change={app("change")}
-          file={file}
-          onChange={setFile}
-        />
         <Trouble problem={problem} />
         <Button type="submit" wide disabled={busy}>
           {sending ? t("sending") : partial ? t("savePart") : finish}

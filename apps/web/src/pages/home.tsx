@@ -5,14 +5,14 @@ import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
 import { ChooseBill } from "../parts/choose-bill.tsx";
 import { Claim } from "../parts/claim.tsx";
-import { useDateName, useFinishLabel } from "../parts/date-name.ts";
+import { hasRules, useDateName, useFinishLabel } from "../parts/date-name.ts";
 import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { useToThing } from "../parts/to-thing.tsx";
 import type { HomeDate, Together } from "../parts/together.ts";
 import { usePrivate } from "../parts/private.ts";
 import { Waiting } from "../parts/waiting.tsx";
-import { askedFor, isLate, soonDays, useWords } from "../say.ts";
+import { askedFor, isLate, isUrgent, soonDays, useWords } from "../say.ts";
 import { Start } from "./start.tsx";
 
 export function Home() {
@@ -82,10 +82,12 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const { isPrivate, onlyMe } = usePrivate();
   const linkTo = useToThing();
 
-  const nearest = late[0] ?? soon[0] ?? needsDate[0] ?? next!;
+  const waiting = [...late, ...soon];
+  const nearest =
+    waiting.find((date) => isUrgent(date, days[date.homeId]!)) ?? waiting[0] ?? needsDate[0] ?? next!;
   const today = days[nearest.homeId]!;
   const isNear = nearest.day !== null && daysBetween(today, nearest.day) <= soonDays;
-  const coming = [...late, ...soon].filter((date) => date !== nearest);
+  const coming = waiting.filter((date) => date !== nearest);
   // Not the same bill again, one month later.
   const far =
     next && ![nearest, ...coming].some(({ schedule: { id } }) => id === next.schedule.id) ? next : null;
@@ -94,7 +96,7 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const finishLabel = useFinishLabel();
   const thing = nameOf(nearest);
   const lead =
-    isNear || nearest.day === null ? t("lead", { thing, when: words.when(nearest.day, today) }) : t("clear");
+    isNear || nearest.day === null ? t("lead", { thing, when: words.when(nearest, today) }) : t("clear");
   const toThing = linkTo(nearest.homeId, nearest.thing.id);
   const household = householdOf(nearest.homeId);
 
@@ -107,8 +109,8 @@ function Attention({ overview, members, unread }: { overview: Together; members:
           !isNear && nearest.day !== null
             ? t("clearText", { thing, day: words.day(nearest.day) })
             : amount === null
-              ? // The name of a vehicle's date says it already.
-                nearest.thing.kind !== "vehicle" && nearest.schedule.title
+              ? // The name of a date with its own rule says it already.
+                !hasRules(nearest.thing) && nearest.schedule.title
               : t("asks", { title: nearest.schedule.title, amount: words.money(amount) }),
           isNear && household.several && household.whoFor(nearest),
           isPrivate(nearest.homeId) && onlyMe,

@@ -7231,6 +7231,23 @@
                                   "minLength": 1,
                                   "maxLength": 80
                                 },
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "once",
+                                    "fixed",
+                                    "from_completion",
+                                    "from_document",
+                                    "estimated"
+                                  ]
+                                },
+                                "template": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "pattern": "^[a-z0-9-]{1,40}$"
+                                },
                                 "day": {
                                   "type": [
                                     "string",
@@ -7252,6 +7269,8 @@
                                 "homeId",
                                 "thing",
                                 "title",
+                                "mode",
+                                "template",
                                 "day",
                                 "status"
                               ]

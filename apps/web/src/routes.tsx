@@ -10,7 +10,8 @@ import { api, ApiError } from "./api.ts";
 import { Frame } from "./frame.tsx";
 import { Home } from "./pages/home.tsx";
 import { StopEmail } from "./pages/stop-email.tsx";
-import { billNames, vehicles } from "./parts/choose-bill.tsx";
+import { billNames, homeThings, vehicles } from "./parts/choose-bill.tsx";
+import { hasRules } from "./parts/date-name.ts";
 import { byDay, fromAll, overviewOfAll } from "./parts/together.ts";
 import { isDay, todayIn } from "./say.ts";
 import { forgetSession, type Session, session } from "./session.ts";
@@ -138,6 +139,14 @@ const addVehicle = createRoute({
   },
   component: lazyRouteComponent(() => import("./pages/add-vehicle.tsx"), "AddVehicle"),
 });
+const addAtHome = createRoute({
+  getParentRoute: () => inside,
+  path: "/add/home/$what",
+  beforeLoad: ({ params }) => {
+    if (!homeThings.some((one) => one === params.what)) throw notFound();
+  },
+  component: lazyRouteComponent(() => import("./pages/add-at-home.tsx"), "AddAtHome"),
+});
 /** The same page, for what only this person sees. */
 const ofWhom = ({ private: mine }: Record<string, unknown>): { private?: true | undefined } => ({
   private: mine === true ? true : undefined,
@@ -209,18 +218,17 @@ const thing = createRoute({
         api.members(id),
       ]);
       const dates = [...late, ...coming, ...needsDate.filter((date) => date.thing.id === thingId)];
-      // A vehicle has several rules, so each line of its history says which one it was.
-      const done =
-        whole.kind === "vehicle"
-          ? await api.dates(id, {
-              from: addDays(today, -farAway),
-              to: addDays(today, farAway),
-              status: "done",
-              thingId,
-            })
-          : [];
+      // With several rules, each line of its history says which one it was.
+      const done = hasRules(whole)
+        ? await api.dates(id, {
+            from: addDays(today, -farAway),
+            to: addDays(today, farAway),
+            status: "done",
+            thingId,
+          })
+        : [];
       const titles = new Map(
-        whole.kind === "vehicle" ? [...done, ...dates].map((date) => [date.id, date.schedule.title]) : [],
+        hasRules(whole) ? [...done, ...dates].map((date) => [date.id, date.schedule.title]) : [],
       );
       return { homeId: id, today, whole, dates, history, titles, members: members.items };
     } catch (error) {
@@ -309,6 +317,7 @@ export const routeTree = root.addChildren([
     add,
     addOne,
     addVehicle,
+    addAtHome,
     calendar,
     things,
     thing,

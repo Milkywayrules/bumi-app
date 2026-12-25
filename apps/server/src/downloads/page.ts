@@ -1,5 +1,5 @@
 import type { Day, EveryUnit, Locale } from "@app/contract";
-import { loadMessages } from "@app/messages";
+import { allMessages } from "@app/messages/server";
 import { createFormatter, createTranslator } from "use-intl/core";
 
 type Row = { id: string };
@@ -80,7 +80,7 @@ const newestFirst = (a: { day: Day }, b: { day: Day }) => b.day.localeCompare(a.
 
 /** The first thing somebody opens. It works without us, without the internet, and in many years. */
 export async function pageOf(snapshot: Snapshot, { locale, day, home, proofs }: About): Promise<string> {
-  const messages = await loadMessages[locale]();
+  const messages = allMessages[locale];
   const t = createTranslator({ locale, messages, namespace: "copy" });
   const thing = createTranslator({ locale, messages, namespace: "thing" });
   const format = createFormatter({ locale });

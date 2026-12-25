@@ -2,6 +2,7 @@ import { locales } from "@app/contract";
 import { createTranslator } from "use-intl";
 import { expect, test } from "vitest";
 import { loadMessages } from "./index.ts";
+import { allMessages } from "./server.ts";
 
 const sentences = (part: object, path = ""): [string, string][] =>
   Object.entries(part).flatMap(([key, value]: [string, unknown]) =>
@@ -15,8 +16,8 @@ const values = (sentence: string) =>
     .map(([, name]) => name)
     .toSorted();
 
-test("both languages have the same sentences, with the same values in them", async () => {
-  const [id, en] = await Promise.all(locales.map(async (locale) => sentences(await loadMessages[locale]())));
+test("both languages have the same sentences, with the same values in them", () => {
+  const [id, en] = locales.map((locale) => sentences(allMessages[locale]));
   expect(en!.map(([key]) => key)).toEqual(id!.map(([key]) => key));
   expect(en!.map(([, text]) => values(text))).toEqual(id!.map(([, text]) => values(text)));
 });
@@ -24,8 +25,7 @@ test("both languages have the same sentences, with the same values in them", asy
 test("a sentence never holds the name of the product, because it can change", async () => {
   const { brand } = await import("@app/contract");
   for (const locale of locales) {
-    for (const [key, text] of sentences(await loadMessages[locale]()))
-      expect(text, key).not.toContain(brand.name);
+    for (const [key, text] of sentences(allMessages[locale])) expect(text, key).not.toContain(brand.name);
   }
 });
 

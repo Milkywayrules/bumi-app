@@ -83,14 +83,15 @@ export async function mailsTo(email: string): Promise<{ subject: string; text: s
   return (await fetch(`${api}/test/mails?to=${encodeURIComponent(email)}`)).json();
 }
 
+/** Only these have the code in front. A reminder can come in between, with a link that holds six digits too. */
+const codesTo = async (email: string) =>
+  (await mailsTo(email)).flatMap(({ subject }) => /^\d{6}/.exec(subject) ?? []);
+
 /** The newest code. `nth` is for a person who had one before, so that the old one does not count. */
 export async function codeFor(email: string, nth = 1): Promise<string> {
-  let code = "";
-  await expect.poll(async () => (await mailsTo(email)).length).toBeGreaterThanOrEqual(nth);
-  await expect
-    .poll(async () => (code = /\d{6}/.exec((await mailsTo(email)).at(-1)?.text ?? "")?.[0] ?? ""))
-    .toMatch(/^\d{6}$/);
-  return code;
+  let codes: string[] = [];
+  await expect.poll(async () => (codes = await codesTo(email)).length).toBeGreaterThanOrEqual(nth);
+  return codes.at(-1)!;
 }
 
 /** What the worker does every half minute. */
@@ -131,8 +132,10 @@ export async function signedIn(
     if (!answer.ok()) throw new Error(`${method} ${path}: ${await answer.text()}`);
     return answer.status() === 204 ? null : answer.json();
   };
+  // The email goes out after the answer, so the code of an earlier phone can still be the newest one.
+  const before = (await codesTo(email)).length;
   await ask("POST", "/sign-in/code", { email, locale });
-  await ask("POST", "/sign-in", { code: await codeFor(email) });
+  await ask("POST", "/sign-in", { code: await codeFor(email, before + 1) });
   await ask("PATCH", "/me", { locale });
   return { email, ask };
 }

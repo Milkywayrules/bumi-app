@@ -1,5 +1,5 @@
 import { addDays, brand, type Day, dayThatCounts, type Locale, type ScheduleMode } from "@app/contract";
-import { loadMessages } from "@app/messages";
+import { allMessages } from "@app/messages/server";
 import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { createTranslator } from "use-intl/core";
@@ -132,7 +132,7 @@ async function written(
   { opened, undo }: Shown,
   most: number,
 ): Promise<ChatMessage> {
-  const messages = await loadMessages[locale]();
+  const messages = allMessages[locale];
   const t = createTranslator({ locale, messages, namespace: "telegram.day" });
   const day = createTranslator({ locale, messages, namespace: "mail.day" });
   const { when, nameOf } = await wordsForDays(locale, today);

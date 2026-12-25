@@ -22,6 +22,7 @@ const titles = {
   "piped-gas": true,
   "school-fees": true,
   "helper-pay": true,
+  "holiday-allowance": true,
   "property-tax": true,
   rent: true,
   insurance: true,
