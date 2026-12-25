@@ -16,6 +16,8 @@ export function TextField({ label, help, error, ...input }: Props) {
       <Base.Label className="font-semibold">{label}</Base.Label>
       <Base.Control
         className="min-h-12 w-full rounded-control border border-line bg-raised px-3.5 text-ink data-disabled:opacity-50 data-invalid:border-2 data-invalid:border-late"
+        // Without a last day, a browser lets people type a year of six digits, which is no date for us.
+        {...(input.type === "date" && { max: "9999-12-31" })}
         {...input}
       />
       {help && <Base.Description className="text-ink-quiet">{help}</Base.Description>}

@@ -78,7 +78,8 @@ export function AddRuleDialog({ homeId, thing, today, missing, onClose }: Props)
               await api.changeThing(homeId, thing.id, { version: thing.version, details });
               changes.push(lastChange());
             }
-            await show(t("ruleAdded", { title: saved.title }), undoOf(changes));
+            // A step that was saved by the first try is not known here, and half an undo would mislead.
+            await show(t("ruleAdded", { title: saved.title }), undoOf(changes.includes(null) ? [] : changes));
             onClose();
           });
         }}

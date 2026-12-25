@@ -38,6 +38,35 @@ export const en = {
     intro: "{name} keeps track of the bills at home and reminds you before they are due.",
     signIn: "Sign in",
     notYet: "We are still trying it out. A code only arrives at an email address that we have added.",
+    vehicleTax: "Check when vehicle tax is due and what being late costs",
+  },
+  vehicleTax: {
+    title: "When is your vehicle tax due?",
+    intro:
+      "Type the date on your tax sheet. If that date has passed, you also see roughly what being late costs.",
+    amount: "How much is the tax for a year?",
+    amountHelp: "PKB plus opsen PKB, without SWDKLLJ. You can leave it empty.",
+    private: "Everything is worked out on this page. What you type is not sent anywhere.",
+    due: "Pay by {day} at the latest.",
+    over: "It was due on {day}.",
+    months:
+      "Being late costs {percent}% a month, and a month that has only begun counts in full. If you pay today, that is {months, plural, one {# month} other {# months}}.",
+    monthsMost:
+      "Being late costs {percent}% a month, for {months} months at most. You have reached that limit.",
+    interest: "The late fee is about {amount}",
+    estimate:
+      "This is an estimate. The fine on SWDKLLJ is not included, and sometimes there is a discount programme. The Samsat office has the exact amount.",
+    olderRule: "For tax from before 2025, older rules may still hold.",
+    tooFar:
+      "That is very far ahead. It may be the five-year date of the STNK. Look for the tax date on the tax sheet.",
+    unknownProvince:
+      "We don't know the rule of your province yet. In some provinces the tax is due one day earlier, so check your tax sheet too.",
+    moreYears: "Tax for later years is not included either.",
+    source: "The rule: {rule}",
+    remindTitle: "Want a reminder before it is due?",
+    remind: "Add your motorbike or car, and we remind you before its tax is due.",
+    add: "Add a vehicle",
+    more: "See how it works",
   },
   signIn: {
     title: "Sign in",

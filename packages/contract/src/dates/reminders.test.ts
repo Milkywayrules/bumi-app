@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { calendar } from "../templates/index.ts";
+import { calendar, templateOn } from "../templates/index.ts";
 import { addDays, guessDay, reminderDays, usualGap } from "./index.ts";
 import type { RemindedDate } from "./index.ts";
 
@@ -30,6 +30,16 @@ test("a monthly bill is reminded before, on the day, and four times after", () =
 test("BPJS due on a Sunday also reminds on the Friday before", () => {
   const days = reminderDays(due("2027-01-10"), { ...monthly, beforeClosedDay: true }, "2027-01-10", calendar);
   expect(days).toEqual(["2027-01-03", "2027-01-08", "2027-01-09", "2027-01-10"]);
+});
+
+test("vehicle tax due on a Sunday reminds before the weekend, though Monday is still in time", () => {
+  const days = reminderDays(
+    due("2027-06-13"),
+    templateOn("vehicle-tax", "2027-06-01")!,
+    "2027-06-13",
+    calendar,
+  );
+  expect(days).toContain("2027-06-11");
 });
 
 test("a due day that is a working day gets no extra reminder", () => {

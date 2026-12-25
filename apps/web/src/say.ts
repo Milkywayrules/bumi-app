@@ -1,4 +1,4 @@
-import { type Day, type DueDate, daysBetween, type Home, type Locale } from "@app/contract";
+import { addDays, type Day, type DueDate, daysBetween, type Home, type Locale } from "@app/contract";
 import { useFormatter, useTranslations } from "use-intl";
 
 const at = (day: Day) => new Date(`${day}T00:00:00Z`);
@@ -7,6 +7,16 @@ const at = (day: Day) => new Date(`${day}T00:00:00Z`);
 export const todayAt = (timeZone: string, moment = new Date()): Day =>
   new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short" }).format(moment);
 export const todayIn = (home: Home | null | undefined): Day => todayAt(home?.timeZone ?? homeZone());
+
+/** Somebody can type anything into an address or a date, and no part of the page expects an impossible day. */
+export function isDay(value: unknown): value is Day {
+  if (typeof value !== "string" || !/^2[01]\d\d-\d\d-\d\d$/.test(value)) return false;
+  try {
+    return addDays(value, 0) === value;
+  } catch {
+    return false;
+  }
+}
 
 /** Null when the phone does not say it. Some report "Etc/Unknown", and some hide it behind UTC. */
 export function phoneZone(): string | null {

@@ -22,6 +22,7 @@ const titles = {
     "/settings/history": "Riwayat",
     "/settings/bin": "Tempat sampah",
     "/settings/logo": "Logomu",
+    "/pajak-kendaraan": "Kapan pajak motor atau mobilmu jatuh tempo?",
   },
   en: {
     "/": "Air is 3 days late",
@@ -41,6 +42,7 @@ const titles = {
     "/settings/history": "History",
     "/settings/bin": "Bin",
     "/settings/logo": "Your logo",
+    "/pajak-kendaraan": "When is your vehicle tax due?",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
