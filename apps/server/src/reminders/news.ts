@@ -18,7 +18,7 @@ type News = {
 export async function newsOf(db: PoolClient, id: string): Promise<News | undefined> {
   // `mine` is the reader at that home, and `theirs` is whom the news is about.
   const { rows } = await db.query<News>(
-    `select n.notice ->> 'code' as code, case when mine.left_at is null then h.name else coalesce(old.name, h.name) end as home, p.name as person, h.erase_after as "on"
+    `select n.notice ->> 'code' as code, case when mine.left_at is null then h.name else old.name end as home, p.name as person, h.erase_after as "on"
      from app.delivery n
        join app.household h on h.id = (n.notice ->> 'home')::uuid
        join app.membership mine on mine.household_id = h.id and mine.person_id = n.person_id
@@ -31,7 +31,7 @@ export async function newsOf(db: PoolClient, id: string): Promise<News | undefin
      where n.id = $1 and case n.notice ->> 'code'
        when 'wants_to_join' then lives and mine.role = 'owner' and theirs.approved_at is null and theirs.left_at is null and p.id is not null
        when 'welcome_home' then lives
-       when 'no_longer_in_home' then mine.left_at is not null
+       when 'no_longer_in_home' then mine.left_at is not null and old.name is not null
        when 'new_owner' then lives and theirs.role = 'owner' and theirs.left_at is null
        when 'home_is_closing' then mine.approved_at is not null and mine.left_at is null and h.erase_after > now()
        when 'you_are_owner' then lives and mine.role = 'owner'

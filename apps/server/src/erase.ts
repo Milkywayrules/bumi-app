@@ -30,8 +30,8 @@ export async function eraseHomes(pool: Pool, storage: FileStorage, stopped?: Abo
   await db.execute(sql`
     insert into app.journal (kind, object)
     select 'erase', ${line("household")} from app.household t
-    where t.erase_after <= now() and not exists (select from app.journal j where j.kind = 'erase' and j.object = ${line("household")})
-    -- An owner can open it again in the last second, and then this waits and looks again.
+    where t.erase_after <= now() - interval '1 minute' and not exists (select from app.journal j where j.kind = 'erase' and j.object = ${line("household")})
+    -- An owner can open it again in the last second. That is done within a minute, or this waits for it.
     for update of t
   `);
   const { rows } = await db.execute<{ id: string }>(sql`

@@ -125,7 +125,9 @@ test("after 30 days everything is erased, but first the copies that somebody ask
   const { id } = await ok(bagas, "POST", `${path}/downloads`);
   await eraseHomes(worker, files);
   expect(await count(`app.journal where object ->> 'id' = '${home.id}'`)).toBe(0);
-  await admin.query("update app.household set erase_after = now() where id = $1", [home.id]);
+  await admin.query("update app.household set erase_after = now() - interval '2 minutes' where id = $1", [
+    home.id,
+  ]);
   // Gone for everybody at that moment.
   expect([await homesOf(sari), await homesOf(bagas)]).toEqual([[], []]);
   for (const [method, what] of [

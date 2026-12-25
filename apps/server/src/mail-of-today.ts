@@ -28,10 +28,15 @@ async function countUp(db: Pool | PoolClient, key: string, most: number): Promis
   return rowCount === 1;
 }
 
-/** Whether so many emails are left today that nobody has to look. */
+/** Whether so many emails are left today that nobody has to look, for all together and for what can wait. */
 export async function enoughEmailLeft(db: Pool, perDay: number): Promise<boolean> {
-  const { rows } = await db.query<{ hits: number }>(
-    "select hits from app.rate_limit where key = 'mail' and since = date_trunc('day', now(), 'UTC')",
+  const { rows } = await db.query<{ key: string; hits: number }>(
+    "select key, hits from app.rate_limit where key like 'mail%' and since = date_trunc('day', now(), 'UTC')",
   );
-  return (rows[0]?.hits ?? 0) < perDay * 0.7;
+  const most: Record<string, number> = {
+    mail: perDay * 0.7,
+    "mail reminder": Math.ceil(perDay * parts.reminder),
+    "mail news": Math.ceil(perDay * parts.news),
+  };
+  return rows.every(({ key, hits }) => hits < (most[key] ?? Infinity));
 }

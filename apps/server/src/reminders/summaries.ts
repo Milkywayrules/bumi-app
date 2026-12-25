@@ -86,6 +86,8 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
   }
 }
 
+// Whoever does not hear of it loses everything, so it does not wait behind news that anybody can cause.
+const partOf: Partial<Record<string, "reminder">> = { home_is_closing: "reminder" };
 const mostTries = 5;
 const pauses = [1, 5, 15, 60]; // minutes
 
@@ -153,7 +155,7 @@ async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skip
     log("a message cannot be written", errorKind(error));
     await drizzle(client)
       .update(deliveries)
-      .set({ sendAt: inMinutes(5) })
+      .set({ status: "retry", sendAt: inMinutes(5) })
       .where(eq(deliveries.id, found));
     return "skipped";
   } finally {
@@ -229,7 +231,7 @@ async function takeInside(
     const news = await newsOf(client, row.id);
     if (!news) return end("cancelled");
     if (!payload) {
-      if (!(await takeEmail(client, "news", how.mailPerDay))) {
+      if (!(await takeEmail(client, partOf[news.code] ?? "news", how.mailPerDay))) {
         log("no emails left for news today");
         return putOff();
       }

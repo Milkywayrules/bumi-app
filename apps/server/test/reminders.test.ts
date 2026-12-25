@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { limits } from "@app/contract";
 import { openPool } from "../src/db/pool.ts";
 import { type Mail, MailError } from "../src/mail.ts";
-import { takeEmail } from "../src/mail-of-today.ts";
+import { enoughEmailLeft, takeEmail } from "../src/mail-of-today.ts";
 import { planEverySchedule } from "../src/reminders/dates.ts";
 import { messagesLeft } from "../src/reminders/late.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
@@ -312,7 +312,7 @@ test("a refused email is tried again later, and an address that is wrong is not"
 });
 
 test("a message that cannot be written does not hold back the others", async () => {
-  const { person, how, worker, sent, world } = await newWorld();
+  const { person, how, worker, sent, world, sql } = await newWorld();
   const [sari, bagas] = [await person("sari"), await person("bagas")];
   for (const { browser } of [sari, bagas]) await bill(browser, await home(browser), "Listrik");
   await planSummaries(worker, new Date(world.clock));
@@ -322,6 +322,10 @@ test("a message that cannot be written does not hold back the others", async () 
   };
   await sendSummaries(worker, { ...how, tokenFor });
   expect(sent.map(({ to }) => to)).toEqual(["bagas@example.com"]);
+  // The mistake is ours, so somebody has to hear of it.
+  expect(await messagesLeft(worker)).toBe(true);
+  await sql("update app.delivery set id = '01900000-0000-7000-8000-000000000001' where status = 'retry'"); // as if it was made long ago
+  expect(await messagesLeft(worker)).toBe(false);
 });
 
 test("codes and reminders each keep a part of the emails of a day", async () => {
@@ -336,8 +340,10 @@ test("codes and reminders each keep a part of the emails of a day", async () => 
   expect(sent).toHaveLength(1);
 
   await sql("delete from app.rate_limit where key like 'mail%'");
+  expect(await enoughEmailLeft(worker, 10)).toBe(true);
   for (let i = 0; i < 6; i++) expect(await takeEmail(worker, "reminder", 10)).toBe(true);
   expect(await takeEmail(worker, "reminder", 10)).toBe(false);
+  expect(await enoughEmailLeft(worker, 10)).toBe(false);
   await newBrowser().signIn("bagas@example.com");
 });
 
@@ -663,7 +669,9 @@ test("when the emails for news are used up, reminders still leave and the news w
   await sendSummaries(worker, how);
   expect(sent.splice(0).map(({ subject }) => subject)).toEqual(Array(2).fill("1 hal perlu kamu urus"));
   // It waits on purpose, so nobody has to get up for it.
-  await sql("update app.delivery set id = gen_random_uuid() where kind = 'notice'");
+  await sql(
+    "update app.delivery set id = '01900000-0000-7000-8000-000000000001' where kind = 'notice' and channel_id is not null",
+  );
   expect(await messagesLeft(worker)).toBe(true);
   await sql("delete from app.rate_limit where key like 'mail%'; update app.delivery set send_at = now()");
   await sendSummaries(worker, how);
