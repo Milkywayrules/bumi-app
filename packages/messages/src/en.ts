@@ -213,6 +213,7 @@ export const en = {
       day: "New date",
       text: "Only this one moves. The next ones stay.",
       onceText: "The reminders move with it.",
+      workText: "The reminders move with it. The next one is counted from the day it is done.",
       done: "{thing} moved to {day}.",
     },
     snooze: {
@@ -227,6 +228,8 @@ export const en = {
       label: "Skip this one",
       text: "For when there is nothing to pay this time. The next date stays as planned.",
       onceText: "For when you no longer have to pay it.",
+      workText: "For when you don't do it this time. We remind you again when the next one is due.",
+      paperText: "For when you don't renew it this time. We ask you for the new date later.",
       done: "{thing} skipped this time.",
     },
   },
@@ -493,7 +496,7 @@ export const en = {
     note: "Note fuel or kilometres",
     noteTitle: "Note for {thing}",
     noteKind: "What do you want to note?",
-    noteKinds: { fuel: "Fuel", odometer: "Kilometres", service: "Repair" },
+    noteKinds: { fuel: "Fuel", odometer: "Kilometres", service: "Other service" },
     serviceHelp:
       "For an oil change or service that we remind you of, use Mark as done, so that the next date moves too.",
     noteDay: "Date",
@@ -501,6 +504,8 @@ export const en = {
     litres: "How many litres?",
     litresWrong: "Only the number, such as 3.5.",
     cost: "What did it cost?",
+    needsAny: "Fill in at least one: kilometres, cost or litres.",
+    kmMissed: "{name} is saved, but the kilometres are not. You can note them here.",
     noted: "Noted for {thing}.",
     litresShort: "{litres} litres",
     kmShort: "{km} km",
@@ -613,6 +618,9 @@ export const en = {
     onlyMe: "Only you can see this",
     text: "Nobody at home can see the bills you keep under “Only me”.",
     switch: "Nobody else at home can see it, and that includes the owner.",
+    settled: "The first try may have been saved already, so its place can't change here any more.",
+    placeGone: "You can't add anything to {home} any more.",
+    placeInstead: "Add it to {home}",
     share: {
       action: "Share with a home",
       title: "Share {thing}?",
@@ -622,6 +630,8 @@ export const en = {
       ways: { fresh_start: "A fresh start", everything: "Everything" },
       texts: {
         everything: "Payments, proofs, notes and history move too, and everyone there can see them.",
+        everythingWithPlate:
+          "The number plate, payments, proofs, notes and history move too, and everyone there can see them.",
         fresh_start:
           "Only the name, the schedule and the usual amount are shared. Your payments, proofs and notes stay with you. Your old one moves to the archive, and its reminders stop.",
       },

@@ -1,7 +1,7 @@
 import { TextField } from "@app/ui";
 import type { Locale } from "@app/contract";
 import { useFormatter, useLocale } from "use-intl";
-import { readAmount } from "../say.ts";
+import { readAmount, readWhole } from "../say.ts";
 
 type Props = {
   label: string;
@@ -10,16 +10,29 @@ type Props = {
   /** As it was typed. */
   value: string;
   onChange: (value: string) => void;
-  name?: string;
 };
 
-/** Money or kilometres. It gets its dots when the person leaves it, so that nothing jumps while they type. */
-export function AmountField({ value, onChange, name = "amount", ...words }: Props) {
-  const { read, write } = useAmounts();
+/** Money. It gets its dots when the person leaves it, so that nothing jumps while they type. */
+export function AmountField(props: Props) {
+  const { read } = useAmounts();
+  return <Digits {...props} name="amount" read={read} />;
+}
+
+/** Kilometres or months. An odometer can show a tenth, which does not count. */
+export const NumberField = (props: Props & { name: string }) => (
+  <Digits {...props} read={useAmounts().readWhole} />
+);
+
+function Digits({
+  value,
+  onChange,
+  read,
+  ...words
+}: Props & { name: string; read: (typed: string) => number | null }) {
+  const { write } = useAmounts();
   return (
     <TextField
       {...words}
-      name={name}
       inputMode="numeric"
       autoComplete="off"
       value={value}
@@ -35,6 +48,7 @@ export function useAmounts() {
   const locale = useLocale() as Locale;
   return {
     read: (typed: string) => readAmount(typed, locale),
+    readWhole,
     write: (amount: number | null) => (amount === null ? "" : format.number(amount)),
   };
 }

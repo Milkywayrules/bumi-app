@@ -218,6 +218,7 @@ export const id = {
       day: "Pindah ke",
       text: "Hanya tanggal ini yang pindah. Yang berikutnya tetap.",
       onceText: "Pengingatnya ikut pindah.",
+      workText: "Pengingatnya ikut pindah. Yang berikutnya dihitung dari hari dikerjakannya.",
       done: "{thing} dipindah ke {day}.",
     },
     snooze: {
@@ -232,6 +233,8 @@ export const id = {
       label: "Lewati kali ini",
       text: "Pakai ini kalau kali ini memang tidak perlu dibayar. Tanggal berikutnya tetap jalan.",
       onceText: "Pakai ini kalau memang tidak perlu dibayar lagi.",
+      workText: "Pakai ini kalau kali ini tidak dikerjakan. Kami ingatkan lagi di jadwal berikutnya.",
+      paperText: "Pakai ini kalau kali ini tidak diurus. Tanggal barunya nanti kami tanyakan.",
       done: "{thing} dilewati kali ini.",
     },
   },
@@ -499,7 +502,7 @@ export const id = {
     note: "Catat bensin atau kilometer",
     noteTitle: "Catat untuk {thing}",
     noteKind: "Mau catat apa?",
-    noteKinds: { fuel: "Bensin", odometer: "Kilometer", service: "Perbaikan" },
+    noteKinds: { fuel: "Bensin", odometer: "Kilometer", service: "Servis lain" },
     serviceHelp:
       "Untuk ganti oli atau servis yang ada pengingatnya, pakai Tandai selesai, supaya jadwalnya ikut maju.",
     noteDay: "Tanggal",
@@ -507,6 +510,8 @@ export const id = {
     litres: "Berapa liter?",
     litresWrong: "Tulis angkanya saja, misalnya 3,5.",
     cost: "Berapa biayanya?",
+    needsAny: "Isi paling sedikit satu dari kilometer, biaya, atau liter.",
+    kmMissed: "{name} sudah dicatat, tapi kilometernya belum. Catat lagi dari sini.",
     noted: "Dicatat untuk {thing}.",
     litresShort: "{litres} liter",
     kmShort: "{km} km",
@@ -619,6 +624,9 @@ export const id = {
     onlyMe: "Hanya kamu yang lihat",
     text: "Tagihan yang kamu tandai “Hanya saya” tidak terlihat oleh siapa pun di rumah.",
     switch: "Orang serumah tidak bisa melihatnya, pemilik rumah juga tidak.",
+    settled: "Yang tadi mungkin sudah tersimpan, jadi tempatnya tidak bisa diganti lagi di sini.",
+    placeGone: "Kamu sudah tidak bisa mencatat di {home}.",
+    placeInstead: "Catat di {home}",
     share: {
       action: "Bagikan ke rumah",
       title: "Bagikan {thing}?",
@@ -628,6 +636,8 @@ export const id = {
       ways: { fresh_start: "Mulai baru", everything: "Semuanya" },
       texts: {
         everything: "Pembayaran, bukti, catatan, dan riwayatnya ikut pindah dan bisa dilihat semua orang.",
+        everythingWithPlate:
+          "Plat nomor, pembayaran, bukti, catatan, dan riwayatnya ikut pindah dan bisa dilihat semua orang.",
         fresh_start:
           "Yang ikut hanya nama, jadwal, dan perkiraan jumlahnya. Pembayaran, bukti, dan catatanmu tetap hanya kamu yang lihat. Catatan lamamu pindah ke Arsip dan tidak diingatkan lagi.",
       },

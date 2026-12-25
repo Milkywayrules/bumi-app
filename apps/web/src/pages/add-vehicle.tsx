@@ -2,6 +2,7 @@ import {
   type Day,
   doubtAbout,
   type Doubt,
+  limits,
   provinceRules,
   type ScheduleRule,
   templateOn,
@@ -11,9 +12,9 @@ import { Button, ButtonLink, Choice, ItemPicture, itemOf, SwitchRow, TextField, 
 import { Link, useNavigate, useParams, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
-import { api } from "../api.ts";
+import { api, ApiError } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
-import { AmountField, useAmounts } from "../parts/amount-field.tsx";
+import { NumberField, useAmounts } from "../parts/amount-field.tsx";
 import type { VehicleName } from "../parts/choose-bill.tsx";
 import { useNewPlace } from "../parts/new-place.tsx";
 import { todayIn, useWords } from "../say.ts";
@@ -45,9 +46,10 @@ function Form({ what }: { what: VehicleName }) {
   const t = useTranslations("vehicle");
   const add = useTranslations("add");
   const app = useTranslations("app");
-  const required = useTranslations("fields")("required");
+  const fields = useTranslations("fields");
+  const required = fields("required");
   const words = useWords();
-  const { read, write } = useAmounts();
+  const { readWhole: read, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
   const navigate = useNavigate();
@@ -75,6 +77,8 @@ function Form({ what }: { what: VehicleName }) {
   });
   const change = (one: RuleName, values: Partial<Typed>) =>
     setTyped((before) => ({ ...before, [one]: { ...before[one], ...values } }));
+  const kmNow = read(km);
+  const isTooFar = kmNow !== null && kmNow > limits.odometerKm;
   const [tried, setTried] = useState(false);
   const [doubted, setDoubted] = useState<string | null>(null);
   const { busy, problem, run } = useWork();
@@ -125,39 +129,48 @@ function Form({ what }: { what: VehicleName }) {
 
   const save = () => {
     setTried(true);
-    if (name.trim() === "" || chosen.length === 0 || !chosen.every(isWhole)) return;
+    if (name.trim() === "" || chosen.length === 0 || isTooFar || !chosen.every(isWhole)) return;
     if (chosen.some(doubtOf) && doubted !== days) return setDoubted(days);
     void run(async () => {
-      const home = await place.find();
-      const thing = await api.addThing(home.id, {
-        clientId: ids.thing,
-        kind: "vehicle",
-        template: what,
-        name,
-        details: { plate: plate.trim() || null, province: knownProvince },
-        schedules: chosen.map((one) => ({
-          clientId: ids.rules[one]!,
-          template: templateOf(one).id,
-          title: t(`rules.${one}`),
-          rule: ruleOf(one),
-          remindDays: [...templateOf(one).remindDays],
-        })),
-      });
-      const odometerKm = read(km);
-      if (odometerKm !== null)
-        await api.addEntry(home.id, {
-          clientId: ids.reading,
-          thingId: thing.id,
-          content: { kind: "odometer", happenedOn: today, odometerKm },
+      let text = add("savedOnly", { name });
+      const thing = await place.save(async (homeId) => {
+        const saved = await api.addThing(homeId, {
+          clientId: ids.thing,
+          kind: "vehicle",
+          template: what,
+          name,
+          details: { plate: plate.trim() || null, province: knownProvince },
+          schedules: chosen.map((one) => ({
+            clientId: ids.rules[one]!,
+            template: templateOf(one).id,
+            title: t(`rules.${one}`),
+            rule: ruleOf(one),
+            remindDays: [...templateOf(one).remindDays],
+            thenWeekly: templateOf(one).thenWeekly,
+          })),
         });
-      place.show(home.id);
+        text = add("savedOnly", { name: saved.name });
+        if (kmNow !== null)
+          await api
+            .addEntry(homeId, {
+              clientId: ids.reading,
+              thingId: saved.id,
+              content: { kind: "odometer", happenedOn: today, odometerKm: kmNow },
+            })
+            .catch((error: unknown) => {
+              // The vehicle is there, so the form must not look as if nothing was saved.
+              if (!(error instanceof ApiError)) throw error;
+              text = t("kmMissed", { name: saved.name });
+            });
+        return saved;
+      });
       await navigate({
         to: "/things/$thingId",
         params: { thingId: thing.id },
         search: place.onlyMe ? { private: true } : {},
       });
       await router.invalidate();
-      say({ text: add("savedOnly", { name: thing.name }) });
+      say({ text });
     });
   };
 
@@ -234,7 +247,7 @@ function Form({ what }: { what: VehicleName }) {
                         {isWork(one) && (
                           <>
                             <TextField label={t(`last.${one}`)} max={today} {...dayField} />
-                            <AmountField
+                            <NumberField
                               label={t("lastKm")}
                               help={t("lastKmHelp")}
                               name={`${one}-km`}
@@ -243,7 +256,7 @@ function Form({ what }: { what: VehicleName }) {
                               error={wrong(`${at}.anchorKm`)}
                             />
                             <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] items-end gap-4">
-                              <AmountField
+                              <NumberField
                                 label={t("everyMonths")}
                                 name={`${one}-months`}
                                 value={everyN}
@@ -251,7 +264,7 @@ function Form({ what }: { what: VehicleName }) {
                                 error={isMissing(everyN) ? required : wrong(`${at}.everyN`)}
                               />
                               {read(lastKm) !== null && (
-                                <AmountField
+                                <NumberField
                                   label={t("everyKm")}
                                   name={`${one}-every-km`}
                                   value={everyKm}
@@ -273,13 +286,13 @@ function Form({ what }: { what: VehicleName }) {
               {tried && chosen.length === 0 && t("needsOne")}
             </p>
           </section>
-          <AmountField
+          <NumberField
             label={t("km")}
             help={t("kmHelp")}
             name="km"
             value={km}
             onChange={setKm}
-            error={wrong("content.odometerKm")}
+            error={isTooFar ? fields("too_big") : undefined}
           />
           <TextField
             label={t("plate")}
@@ -291,10 +304,10 @@ function Form({ what }: { what: VehicleName }) {
             onValueChange={setPlate}
             error={wrong("details.plate")}
           />
-          {place.question}
+          {place.question(busy)}
           <Trouble problem={problem} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || place.isGone}>
               {add("save")}
             </Button>
             <ButtonLink look="quiet" link={<Link to="/add" />}>

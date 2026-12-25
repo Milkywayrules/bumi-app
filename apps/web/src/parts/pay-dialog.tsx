@@ -7,8 +7,9 @@ import { api, ApiError, lastChange } from "../api.ts";
 import { askedFor, useWords } from "../say.ts";
 import { shrink } from "../shrink.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
-import { AmountField, useAmounts } from "./amount-field.tsx";
+import { AmountField, NumberField, useAmounts } from "./amount-field.tsx";
 import { isWork, useDateName, useFinishLabel } from "./date-name.ts";
+import { useNewDay } from "./new-day.ts";
 import type { Household } from "./household.ts";
 import { useUndo } from "./undo.ts";
 
@@ -46,7 +47,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
   const t = useTranslations("pay");
   const app = useTranslations("app");
   const words = useWords();
-  const { read, write } = useAmounts();
+  const { read, readWhole, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
   const whole = write(askedFor(date));
@@ -66,7 +67,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
   const { countsKm } = date.schedule;
   const isPaper = date.schedule.mode === "from_document";
   const [km, setKm] = useState("");
-  const [newDue, setNewDue] = useState("");
+  const newDay = useNewDay(today);
   const undoOf = useUndo(homeId);
   const dayError = day === "" ? fields("required") : day > today ? fields("date_in_future") : undefined;
 
@@ -81,8 +82,8 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
         version: date.version,
         settledOn: day,
         payment: { amountIdr: read(amount), paidBy, partial },
-        ...(countsKm && { odometerKm: read(km)! }),
-        ...(isPaper && !partial && newDue !== "" && { newDueOn: newDue }),
+        ...(countsKm && { odometerKm: readWhole(km)! }),
+        ...(isPaper && !partial && newDay.day !== "" && { newDueOn: newDay.day }),
       });
       const change = lastChange();
       // The second try after a lost answer gives back what the first one noted, so the form does not decide.
@@ -121,20 +122,20 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
           event.preventDefault();
           // Without an amount nobody knows what is left.
           const needsAmount = partial && !read(amount);
-          const needsKm = countsKm && read(km) === null;
+          const needsKm = countsKm && readWhole(km) === null;
           setMissing(needsAmount || needsKm);
-          if (!dayError && !needsAmount && !needsKm) void save();
+          if (!dayError && !needsAmount && !needsKm && (!isPaper || partial || newDay.isSure())) void save();
         }}
         className="grid gap-5"
       >
         {countsKm && (
-          <AmountField
+          <NumberField
             label={t("km")}
             help={t("kmHelp")}
             name="km"
             value={km}
             onChange={setKm}
-            error={(missing && read(km) === null && fields("required")) || wrong("odometerKm")}
+            error={(missing && readWhole(km) === null && fields("required")) || wrong("odometerKm")}
           />
         )}
         <AmountField
@@ -181,9 +182,9 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
             help={t("newDueHelp")}
             name="new-due"
             type="date"
-            value={newDue}
-            onValueChange={setNewDue}
-            error={wrong("newDueOn")}
+            value={newDay.day}
+            onValueChange={newDay.setDay}
+            error={newDay.doubt ?? wrong("newDueOn")}
           />
         )}
         <FileField

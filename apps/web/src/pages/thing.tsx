@@ -56,7 +56,7 @@ export function ThingPage() {
   const edited = asking === "edit" ? opened : shown;
   const item = itemOf(whole);
   const next = dates[0];
-  const about = dates.find(({ id }) => id === aboutId) ?? next;
+  const about = aboutId === null ? next : dates.find(({ id }) => id === aboutId);
   const amount = next ? askedFor(next) : null;
   const edit = (rule: string | null) => {
     setRuleId(rule);
@@ -203,7 +203,7 @@ export function ThingPage() {
         <CardDialog item={item} name={nameOf(about)} day={about.day} onClose={() => setAsking(null)} />
       )}
       {asking === "day" && about?.needsDate && (
-        <NewDayDialog homeId={homeId} date={about} onClose={() => setAsking(null)} />
+        <NewDayDialog homeId={homeId} today={today} date={about} onClose={() => setAsking(null)} />
       )}
       {asking === "note" && (
         <NoteDialog

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api, lastChange } from "../api.ts";
 import { useWords } from "../say.ts";
-import { useDateName } from "./date-name.ts";
+import { isWork, useDateName } from "./date-name.ts";
 import { useUndo } from "./undo.ts";
 import { Trouble, useFieldError, useSave } from "../work.tsx";
 
@@ -39,8 +39,19 @@ export function ShiftDialog({ homeId, today, date, repeats, several, open, onClo
   const undoOf = useUndo(homeId);
   const nameOf = useDateName();
   const { id, version } = date;
+  // Without a move an earlier estimate counts, and then the official day has to be said.
+  const isOwnDay = movedTo === date.dueOn && (date.guessOn === null || date.guessOn >= date.dueOn);
+  const isPaper = date.schedule.mode === "from_document";
+  const texts = isWork(date)
+    ? { move: t("move.workText"), skip: t("skip.workText") }
+    : isPaper
+      ? { move: t("move.onceText"), skip: t("skip.paperText") }
+      : {
+          move: t(repeats ? "move.text" : "move.onceText"),
+          skip: t(repeats ? "skip.text" : "skip.onceText"),
+        };
   const work = {
-    move: () => api.changeDate(homeId, id, { version, movedTo: movedTo === date.dueOn ? null : movedTo }),
+    move: () => api.changeDate(homeId, id, { version, movedTo: isOwnDay ? null : movedTo }),
     snooze: () => api.changeDate(homeId, id, { version, snoozedUntil }),
     skip: () => api.skipDate(homeId, id, { version }),
   }[way];
@@ -75,16 +86,12 @@ export function ShiftDialog({ homeId, today, date, repeats, several, open, onClo
           onChange={setWay}
         />
         {way === "skip" ? (
-          <p>{t(repeats ? "skip.text" : "skip.onceText")}</p>
+          <p>{texts.skip}</p>
         ) : (
           <TextField
             key={way}
             label={t(`${way}.day`)}
-            help={
-              way === "move"
-                ? t(repeats ? "move.text" : "move.onceText")
-                : t(several ? "snooze.text" : "snooze.aloneText")
-            }
+            help={way === "move" ? texts.move : t(several ? "snooze.text" : "snooze.aloneText")}
             name={way}
             type="date"
             value={day}

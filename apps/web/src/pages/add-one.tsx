@@ -103,33 +103,33 @@ function Form({ what }: { what: BillName }) {
         ];
     const everyUnit: EveryUnit = every === "year" ? "year" : "month";
     void run(async () => {
-      const home = await place.find();
-      const { name: saved, schedules } = await api.addThing(home.id, {
-        clientId: ids.thing,
-        kind,
-        template: template?.id ?? null,
-        name,
-        schedules: [
-          {
-            clientId: ids.schedule,
-            template: template?.id ?? null,
-            title: what in titles ? t(`titles.${what as Titled}`) : t(`billTitle.${every}`),
-            rule: isPaper
-              ? {
-                  mode: "from_document",
-                  anchorDate: due,
-                  everyN: template.everyN,
-                  everyUnit: template.everyUnit,
-                }
-              : every === "once"
-                ? { mode: "once", anchorDate: due }
-                : { mode: "fixed", anchorDate: due, everyN: 1, everyUnit },
-            expectedIdr: read(amount),
-            remindDays,
-          },
-        ],
-      });
-      place.show(home.id);
+      const { name: saved, schedules } = await place.save((homeId) =>
+        api.addThing(homeId, {
+          clientId: ids.thing,
+          kind,
+          template: template?.id ?? null,
+          name,
+          schedules: [
+            {
+              clientId: ids.schedule,
+              template: template?.id ?? null,
+              title: what in titles ? t(`titles.${what as Titled}`) : t(`billTitle.${every}`),
+              rule: isPaper
+                ? {
+                    mode: "from_document",
+                    anchorDate: due,
+                    everyN: template.everyN,
+                    everyUnit: template.everyUnit,
+                  }
+                : every === "once"
+                  ? { mode: "once", anchorDate: due }
+                  : { mode: "fixed", anchorDate: due, everyN: 1, everyUnit },
+              expectedIdr: read(amount),
+              remindDays,
+            },
+          ],
+        }),
+      );
       await navigate({ to: "/" });
       await router.invalidate();
       // After a lost answer this can be what was typed the first time, so the answer counts.
@@ -235,10 +235,10 @@ function Form({ what }: { what: BillName }) {
               <p className="mt-1 text-ink-quiet">{t("remindLate")}</p>
             </fieldset>
           )}
-          {place.question}
+          {place.question(busy)}
           <Trouble problem={problem} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || place.isGone}>
               {t("save")}
             </Button>
             <ButtonLink look="quiet" link={<Link to="/add" />}>

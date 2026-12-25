@@ -1,4 +1,4 @@
-import { expect, january, looksRight, newHome, type Page, signedIn, test } from "./test.ts";
+import { expect, january, looksRight, newHome, now, type Page, signedIn, test } from "./test.ts";
 
 test.use({ locale: "id-ID", timezoneId: "Asia/Jakarta" });
 
@@ -97,6 +97,10 @@ test("a new paper can come later, and its day is asked for", async ({ page }) =>
   await expect(page.getByText("SIM ditandai lunas. Isi tanggal barunya kalau sudah jadi.")).toBeVisible();
   await looksRight(page);
   await button(page, "Isi tanggal baru").click();
+  // A typing mistake here would hide the licence for years.
+  await page.getByLabel("Berlaku lagi sampai").fill("2072-01-15");
+  await button(page, "Simpan").click();
+  await expect(page.getByText("lebih dari 11 tahun lagi")).toBeVisible();
   await page.getByLabel("Berlaku lagi sampai").fill("2032-01-15");
   await button(page, "Simpan").click();
   await expect(page.getByText("SIM berlaku sampai Kamis, 15 Januari 2032.")).toBeVisible();
@@ -140,7 +144,7 @@ test("an answer that gets lost makes no second vehicle, and a private one stays 
   await page.getByLabel("Kilometer sekarang").fill("10900");
   await turnOn(page, "Hanya saya");
   await page.route(
-    "**/entries",
+    "**/things",
     async (route) => {
       await route.fetch();
       await route.abort();
@@ -159,4 +163,94 @@ test("an answer that gets lost makes no second vehicle, and a private one stays 
   await page.goto("/things");
   await expect(page.getByRole("link", { name: "Motor" })).toHaveCount(1);
   expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("after a first try that may be saved, the place cannot change", async ({ page, mistakes }) => {
+  const { ask } = await signedIn(page);
+  const { home } = await newHome(ask, january);
+  await page.goto("/add/vehicle/car");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
+  await page.route(
+    "**/things",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await button(page, "Simpan pengingat").click();
+  await expect(page.getByText("Tidak tersambung ke internet.")).toBeVisible();
+  // It stands in the home of everybody by now, so "only me" would be a promise that is broken already.
+  await expect(page.getByRole("switch", { name: "Hanya saya" })).toBeDisabled();
+  await expect(page.getByText("tempatnya tidak bisa diganti lagi")).toBeVisible();
+  await looksRight(page);
+  await button(page, "Simpan pengingat").click();
+  await expect(title(page)).toHaveText("Mobil");
+  const { items } = await ask("GET", `/homes/${home.id}/things`);
+  expect(items.filter(({ name }: { name: string }) => name === "Mobil")).toHaveLength(1);
+  expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("kilometres that nobody has, and kilometres that fail after the vehicle is there", async ({
+  page,
+  mistakes,
+}) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/car");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
+  await page.getByLabel("Kilometer sekarang").fill("109000000");
+  await button(page, "Simpan pengingat").click();
+  await expect(page.getByText("Angkanya terlalu besar.")).toBeVisible();
+  // An odometer can show a tenth.
+  await page.getByLabel("Kilometer sekarang").fill("10.900,6");
+  await page.route("**/entries", (route) => route.abort(), { times: 1 });
+  await button(page, "Simpan pengingat").click();
+  await expect(page.getByText("Mobil sudah dicatat, tapi kilometernya belum.")).toBeVisible();
+  await expect(page.getByText("Belum ada yang dicatat.")).toBeVisible();
+  expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("a home that is gone while somebody types is not swapped for another one", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  const other = await ask("POST", "/homes", { name: "Kos", timeZone: "Asia/Jakarta" });
+  await page.goto("/add/vehicle/car");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
+  await page.route("**/homes", async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    const items = body.items.filter(({ id }: { id: string }) => id === other.id);
+    await route.fulfill({ response: answer, json: { ...body, items } });
+  });
+  await page.clock.setFixedTime(new Date(now.getTime() + 5 * 60_000));
+  await page.evaluate(() => dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("Kamu sudah tidak bisa mencatat di Rumah Sari & Bagas.")).toBeVisible();
+  await expect(button(page, "Simpan pengingat")).toBeDisabled();
+  await looksRight(page);
+  await button(page, "Catat di Kos").click();
+  await button(page, "Simpan pengingat").click();
+  await expect(title(page)).toHaveText("Mobil");
+  expect((await ask("GET", `/homes/${other.id}/things`)).items).toHaveLength(1);
+});
+
+test("an estimate moves to the official day, and late oil goes on reminding", async ({ page }) => {
+  const { ask } = await signedIn(page);
+  await page.goto("/add/vehicle/motorcycle");
+  await turnOn(page, "Pajak tahunan");
+  await turnOn(page, "Ganti oli");
+  await page.getByLabel("Terakhir ganti oli").fill("2027-01-01");
+  await page.getByLabel("Di kilometer berapa?").fill("10.000");
+  await page.getByLabel("Kilometer sekarang").fill("10.900");
+  await button(page, "Simpan pengingat").click();
+  await expect(dateOf(page, "Ganti oli")).toContainText("Rabu, 27 Januari");
+  const { items: homes } = await ask("GET", "/homes");
+  const { items } = await ask("GET", `/homes/${homes[0].id}/things`);
+  const { schedules } = await ask("GET", `/homes/${homes[0].id}/things/${items[0].id}`);
+  expect(schedules).toMatchObject([{ remindDays: [-7, 0], thenWeekly: true }]);
+
+  await button(page, "Geser atau tunda").click();
+  await expect(page.getByText("Yang berikutnya dihitung dari hari dikerjakannya.")).toBeVisible();
+  await page.getByLabel("Pindah ke").fill("2027-04-01");
+  await page.getByRole("dialog").getByRole("button", { name: "Geser tanggal" }).click();
+  await expect(dateOf(page, "Ganti oli")).toContainText("Kamis, 1 April");
 });

@@ -72,6 +72,15 @@ export const soonDays = 7;
 export const isLate = ({ day, status }: Pick<DueDate, "day" | "status">, today: Day) =>
   status === "open" && day !== null && day < today;
 
+/** Kilometres or months: "12.345", "12,345" and "12.345,6" are all twelve thousand and a bit. */
+export function readWhole(typed: string): number | null {
+  const digits = typed
+    .trim()
+    .replace(/[.,]\d{1,2}$/, "")
+    .replace(/\D/g, "");
+  return digits === "" ? null : Number(digits);
+}
+
 /**
  * Reads "450.000", "Rp 450.000" and "450000". Null is an empty field. Two digits behind the decimal sign of
  * the language are sen, and they do not count. The other sign only groups, so "4.500.00", with one zero just

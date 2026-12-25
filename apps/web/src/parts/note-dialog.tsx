@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api, lastChange } from "../api.ts";
 import { Trouble, useFieldError, useSave } from "../work.tsx";
-import { AmountField, useAmounts } from "./amount-field.tsx";
+import { AmountField, NumberField, useAmounts } from "./amount-field.tsx";
 import type { Household } from "./household.ts";
 import { useUndo } from "./undo.ts";
 
@@ -32,7 +32,7 @@ export function NoteDialog({ homeId, thing, today, household, onClose }: Props) 
   const t = useTranslations("vehicle");
   const app = useTranslations("app");
   const fields = useTranslations("fields");
-  const { read } = useAmounts();
+  const { read, readWhole } = useAmounts();
   // The same id again after a lost answer, so that nothing is noted twice.
   const [clientId] = useState(() => crypto.randomUUID());
   const [kind, setKind] = useState<Kind>("fuel");
@@ -45,13 +45,18 @@ export function NoteDialog({ homeId, thing, today, household, onClose }: Props) 
   const wrong = useFieldError(problem);
   const undoOf = useUndo(homeId);
 
-  const odometerKm = read(km);
+  const odometerKm = readWhole(km);
   const litreMilli = readLitres(litres);
   const dayError = day === "" ? fields("required") : day > today ? fields("date_in_future") : undefined;
   const isOdd = kind === "fuel" && litreMilli === undefined;
+  const isEmpty =
+    kind !== "odometer" &&
+    odometerKm === null &&
+    read(cost) === null &&
+    (kind !== "fuel" || litreMilli === null);
   const save = () => {
     setTried(true);
-    if (dayError || isOdd || (kind === "odometer" && odometerKm === null)) return;
+    if (dayError || isOdd || isEmpty || (kind === "odometer" && odometerKm === null)) return;
     const paid = { happenedOn: day, amountIdr: read(cost), paidBy: household.myId, odometerKm };
     void run(async () => {
       await api.addEntry(homeId, {
@@ -92,7 +97,7 @@ export function NoteDialog({ homeId, thing, today, household, onClose }: Props) 
           onChange={setKind}
         />
         {kind === "service" && <p className="text-ink-quiet">{t("serviceHelp")}</p>}
-        <AmountField
+        <NumberField
           label={t("noteKm")}
           help={t(kind === "odometer" ? "kmPlace" : "kmHelp")}
           name="km"
@@ -132,6 +137,9 @@ export function NoteDialog({ homeId, thing, today, household, onClose }: Props) 
           onValueChange={setDay}
           error={dayError ?? wrong("happenedOn")}
         />
+        <p role="alert" className="font-semibold text-late empty:hidden">
+          {tried && isEmpty && t("needsAny")}
+        </p>
         <Trouble problem={problem} />
         <Button type="submit" wide disabled={busy}>
           {app("save")}
