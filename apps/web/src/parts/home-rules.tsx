@@ -1,4 +1,4 @@
-import { type Day, type TemplateId, templateOn } from "@app/contract";
+import { type Day, type TemplateId, templateOn, type Thing } from "@app/contract";
 import { TextField } from "@app/ui";
 import { useTranslations } from "use-intl";
 import { NumberField } from "./amount-field.tsx";
@@ -25,6 +25,9 @@ const upkeep = {
 /** Nobody sells a warranty for these, nor asks for their brand. */
 const isPlain = (what: HomeThing) => what === "gas-hose" || what === "septic-tank";
 export const hasBrand = (what: HomeThing) => !isPurchase(what) && !isPlain(what);
+/** Also what came from outside this page can have them. */
+export const hasDetails = ({ template }: Pick<Thing, "template">) =>
+  template !== "gas-hose" && template !== "septic-tank";
 export const homeRulesOf = (what: HomeThing): readonly HomeRule[] =>
   isPurchase(what) ? ["purchase"] : isPlain(what) ? ["upkeep"] : ["upkeep", "warranty"];
 

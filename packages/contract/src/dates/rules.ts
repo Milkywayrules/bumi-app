@@ -263,7 +263,7 @@ export function giveDate(
  * Changes the rule. The dates in `replace` become `replaced`, and then `plan` adds the new ones.
  * Closed dates, late ones and the one of today stay, because somebody has to deal with them.
  * So does one that `begun` names, such as a bill that is paid in part, and an open bill that is older
- * than one of those, because `plan` only adds dates after them.
+ * than one of those, because `plan` only adds dates after them. An estimate never stays for its day alone.
  *
  * `once` and `from_document` have a single day, so a new day is for the same bill. Give the date in `move`
  * what stands in `to`. A second date would ask for the same money again.
@@ -291,9 +291,9 @@ export function changeRule<Stored extends StoredDate>(
     (date) =>
       date.status === "open" &&
       !begun(date) &&
-      !reached(date.dueOn) &&
-      !reached(date.movedTo) &&
-      !reached(date.guessOn),
+      // An estimate is no promise to anybody, so a corrected purchase moves it also after its day.
+      (rule.mode === "estimated" ||
+        (!reached(date.dueOn) && !reached(date.movedTo) && !reached(date.guessOn))),
   );
   const staying = dates.filter((date) => date.status !== "replaced" && !future.includes(date));
   const latest = rule.mode === "fixed" ? latestOf(staying.map((date) => date.dueOn)) : null;

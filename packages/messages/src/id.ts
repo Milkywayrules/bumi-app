@@ -777,14 +777,13 @@ export const id = {
       where: "Ke rumah mana?",
       what: "Apa yang ikut?",
       ways: { fresh_start: "Mulai baru", everything: "Semuanya" },
+      details: { plate: "plat nomor", brand: "merek", room: "ruangan", boughtOn: "tanggal beli" },
       texts: {
         everything: "Pembayaran, bukti, catatan, dan riwayatnya ikut pindah dan bisa dilihat semua orang.",
-        everythingWithPlate:
-          "Plat nomor, pembayaran, bukti, catatan, dan riwayatnya ikut pindah dan bisa dilihat semua orang.",
-        everythingWithDetails:
-          "Merek, ruangan, tanggal beli, pembayaran, bukti, catatan, dan riwayatnya ikut pindah dan bisa dilihat semua orang.",
+        everythingWith:
+          "Yang ikut pindah: {details}, pembayaran, bukti, catatan, dan riwayatnya. Semua orang di sana bisa melihatnya.",
         fresh_start:
-          "Yang ikut hanya nama, jadwal, dan perkiraan jumlahnya. Pembayaran, bukti, dan catatanmu tetap hanya kamu yang lihat. Catatan lamamu pindah ke Arsip dan tidak diingatkan lagi.",
+          "Yang ikut hanya nama, jadwal dengan tanggal terakhirnya, dan perkiraan jumlahnya. Pembayaran, bukti, dan catatanmu tetap hanya kamu yang lihat. Catatan lamamu pindah ke Arsip dan tidak diingatkan lagi.",
       },
       partPaid: "Tagihan ini sudah kamu bayar sebagian. Di {home}, jumlahnya dihitung dari awal lagi.",
       bin: "Di tempat sampah masih ada bagian dari {thing}. Supaya tidak dilihat orang lain, itu perlu dihapus selamanya dulu.",

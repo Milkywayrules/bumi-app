@@ -66,6 +66,8 @@ function ShareDialog({
   const { id: to, name: home } = homes.find(({ id: one }) => one === wanted) ?? homes[0]!;
   const isBinFull = keep === "everything" && problem?.code === "bin_not_empty";
 
+  const named = (["plate", "brand", "room", "boughtOn"] as const).filter((key) => details[key] !== null);
+
   const share = () =>
     run(async () => {
       const place = await api.shareThing(
@@ -108,15 +110,9 @@ function ShareDialog({
           onChange={setKeep}
         />
         <p className="text-ink-quiet">
-          {t(
-            keep !== "everything"
-              ? `texts.${keep}`
-              : details.plate
-                ? "texts.everythingWithPlate"
-                : details.brand || details.room || details.boughtOn
-                  ? "texts.everythingWithDetails"
-                  : "texts.everything",
-          )}
+          {keep === "everything" && named.length > 0
+            ? t("texts.everythingWith", { details: named.map((key) => t(`details.${key}`)).join(", ") })
+            : t(`texts.${keep}`)}
         </p>
         {partPaid && keep === "fresh_start" && <p>{t("partPaid", { home })}</p>}
       </div>

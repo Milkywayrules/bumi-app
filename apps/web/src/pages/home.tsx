@@ -12,7 +12,7 @@ import { useToThing } from "../parts/to-thing.tsx";
 import type { HomeDate, Together } from "../parts/together.ts";
 import { usePrivate } from "../parts/private.ts";
 import { Waiting } from "../parts/waiting.tsx";
-import { askedFor, isLate, soonDays, useWords } from "../say.ts";
+import { askedFor, isLate, isUrgent, soonDays, useWords } from "../say.ts";
 import { Start } from "./start.tsx";
 
 export function Home() {
@@ -82,10 +82,12 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const { isPrivate, onlyMe } = usePrivate();
   const linkTo = useToThing();
 
-  const nearest = late[0] ?? soon[0] ?? needsDate[0] ?? next!;
+  const waiting = [...late, ...soon];
+  const nearest =
+    waiting.find((date) => isUrgent(date, days[date.homeId]!)) ?? waiting[0] ?? needsDate[0] ?? next!;
   const today = days[nearest.homeId]!;
   const isNear = nearest.day !== null && daysBetween(today, nearest.day) <= soonDays;
-  const coming = [...late, ...soon].filter((date) => date !== nearest);
+  const coming = waiting.filter((date) => date !== nearest);
   // Not the same bill again, one month later.
   const far =
     next && ![nearest, ...coming].some(({ schedule: { id } }) => id === next.schedule.id) ? next : null;

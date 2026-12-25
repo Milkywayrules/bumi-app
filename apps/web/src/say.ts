@@ -97,6 +97,9 @@ export const soonDays = 7;
 
 export const isOver = ({ day, status }: Pick<DueDate, "day" | "status">, today: Day) =>
   status === "open" && day !== null && day < today;
+/** Waits for somebody today. What ran out or ended can wait behind it. */
+export const isUrgent = (date: SomeDate, today: Day) =>
+  date.day !== null && date.day <= today && meaningOf(date) === "due";
 /** Nobody is late because a warranty ended or a token ran out. */
 export const isLate = (date: SomeDate & Pick<DueDate, "status">, today: Day) =>
   isOver(date, today) && meaningOf(date) === "due";

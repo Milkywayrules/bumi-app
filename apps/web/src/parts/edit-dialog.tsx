@@ -8,6 +8,7 @@ import { Trouble, useFieldError, useWork } from "../work.tsx";
 import { AmountField, NumberField, useAmounts } from "./amount-field.tsx";
 import { hasRules } from "./date-name.ts";
 import { DetailFields, detailsOf, typedOf } from "./detail-fields.tsx";
+import { hasDetails } from "./home-rules.tsx";
 import type { Household } from "./household.ts";
 import { useNewDay } from "./new-day.ts";
 import { useUndo } from "./undo.ts";
@@ -49,11 +50,16 @@ export function EditDialog({
   const isBegun = next !== undefined && (next.paidIdr > 0 || next.paidUnknown > 0);
   // Of a paper, this form changes the day that is printed on it, also when its reminder was moved.
   const isPrinted = isPaper && !isBegun;
-  const nextDay = (isPrinted ? next?.dueOn : next?.day) ?? "";
+  // A warranty that somebody closed has no date any more, and an extended one gets a new one from here.
+  const lastDay = schedule?.rule.mode === "once" ? schedule.rule.anchorDate : null;
+  const nextDay = (next ? (isPrinted ? next.dueOn : next.day) : lastDay) ?? "";
   // A date that is here already, or paid in part, belongs to the past of the rule, so it moves alone. Moving the rule would
   // leave it where it is and add a second bill.
   const movesAlone =
-    next !== undefined && !isPrinted && (nextDay <= today || next.movedTo !== null || isBegun);
+    next !== undefined &&
+    !isPrinted &&
+    // With a single date there is no second bill to add.
+    ((nextDay <= today && schedule?.rule.mode !== "once") || next.movedTo !== null || isBegun);
   const canMove = isPaper || schedule?.rule.mode === "fixed" || schedule?.rule.mode === "once";
   // The fields count in months. Another unit can only come from outside this app, and it stays as it is.
   const work =
@@ -64,8 +70,10 @@ export function EditDialog({
   // Somebody has to deal with this one first, so a change counts from the next one.
   const isDue =
     isBegun ||
-    [next?.dueOn, next?.guessOn, next?.movedTo].some((day) => typeof day === "string" && day <= today);
-  const { day: last, ...lastDay } = useNewDay(today, counted?.anchorDate ?? "", "from_completion");
+    // A wrong start of an estimate is noticed on that day at the latest.
+    (purchase === null &&
+      [next?.dueOn, next?.guessOn, next?.movedTo].some((day) => typeof day === "string" && day <= today));
+  const { day: last, ...lastTime } = useNewDay(today, counted?.anchorDate ?? "", "from_completion");
   const [lastKm, setLastKm] = useState(() => write(work?.anchorKm ?? null));
   const [every, setEvery] = useState(() => ({
     everyN: write(counted?.everyN ?? null),
@@ -116,14 +124,14 @@ export function EditDialog({
         // One that we don't list stays until somebody picks another.
         province: province === provinceOf(details.province) ? details.province : provinceCode(province),
       };
-      const hasDetails = (Object.keys(newDetails) as (keyof typeof newDetails)[]).some(
+      const isDetailNew = (Object.keys(newDetails) as (keyof typeof newDetails)[]).some(
         (key) => newDetails[key] !== details[key],
       );
-      if (name.trim() !== done.thing.name || hasDetails) {
+      if (name.trim() !== done.thing.name || isDetailNew) {
         const thing = await api.changeThing(homeId, whole.id, {
           version: done.thing.version,
           name,
-          ...(hasDetails && { details: newDetails }),
+          ...(isDetailNew && { details: newDetails }),
         });
         done.thing = { ...done.thing, ...thing };
         done.changes.push(lastChange());
@@ -180,7 +188,7 @@ export function EditDialog({
           event.preventDefault();
           setTried(true);
           if (!name.trim() || (!due && canMove && nextDay) || !isCountWhole) return;
-          if (!isSure() || !lastDay.isSure()) return;
+          if (!isSure() || !lastTime.isSure()) return;
           void save();
         }}
         className="grid gap-5"
@@ -213,7 +221,7 @@ export function EditDialog({
             {province === "ID-KB" && whole.details.province !== province && <p>{vehicle("provinceCheck")}</p>}
           </>
         )}
-        {hasName && whole.kind === "appliance" && (
+        {hasName && whole.kind === "appliance" && hasDetails(whole) && (
           <DetailFields value={typed} onChange={setTyped} wrong={wrong} />
         )}
         {/* A warranty costs nothing when it ends. */}
@@ -248,8 +256,8 @@ export function EditDialog({
               type="date"
               max={today}
               value={last}
-              onValueChange={lastDay.setDay}
-              error={last ? (lastDay.doubt ?? wrong("anchorDate")) : required}
+              onValueChange={lastTime.setDay}
+              error={last ? (lastTime.doubt ?? wrong("anchorDate")) : required}
             />
             {isVehicle && (
               <NumberField

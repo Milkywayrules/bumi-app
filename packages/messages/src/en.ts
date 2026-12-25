@@ -770,14 +770,13 @@ export const en = {
       where: "Which home?",
       what: "What goes along?",
       ways: { fresh_start: "A fresh start", everything: "Everything" },
+      details: { plate: "number plate", brand: "brand", room: "room", boughtOn: "day of purchase" },
       texts: {
         everything: "Payments, proofs, notes and history move too, and everyone there can see them.",
-        everythingWithPlate:
-          "The number plate, payments, proofs, notes and history move too, and everyone there can see them.",
-        everythingWithDetails:
-          "The brand, room, day of purchase, payments, proofs, notes and history move too, and everyone there can see them.",
+        everythingWith:
+          "This moves too: {details}, payments, proofs, notes and history. Everyone there can see it.",
         fresh_start:
-          "Only the name, the schedule and the usual amount are shared. Your payments, proofs and notes stay with you. Your old one moves to the archive, and its reminders stop.",
+          "Only the name, the schedule with its last date, and the usual amount are shared. Your payments, proofs and notes stay with you. Your old one moves to the archive, and its reminders stop.",
       },
       partPaid: "You’ve already paid part of this bill. In {home} it starts again at the full amount.",
       bin: "Part of {thing} is still in your bin. To keep others from finding it, it has to be erased for good first.",

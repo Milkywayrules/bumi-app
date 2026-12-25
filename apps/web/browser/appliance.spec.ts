@@ -63,6 +63,14 @@ test("an air conditioner with its cleaning and warranty, from the form to the en
   await over.getByRole("button", { name: "Tandai selesai" }).click();
   await expect(page.getByText("Garansi AC kamar tidak diingatkan lagi.")).toBeVisible();
   await expect(row).not.toContainText("Garansi");
+
+  // An extended one starts from the reminder that is there, also years ahead.
+  await row.getByRole("link", { name: "AC kamar" }).click();
+  await page.getByRole("button", { name: "Ubah Garansi" }).click();
+  await expect(edit.getByLabel("Garansi sampai")).toHaveValue("2027-01-11");
+  await edit.getByLabel("Garansi sampai").fill("2029-01-11");
+  await edit.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(dateOf(page, "Garansi")).toContainText("berakhir 11 Januari 2029");
 });
 
 test("a token that runs out counts from the purchases, and its start can be corrected", async ({ page }) => {
@@ -152,6 +160,40 @@ test("sharing a private appliance says which details go along", async ({ page })
   await button(page, "Bagikan ke rumah").click();
   await page.getByRole("radio", { name: "Semuanya" }).click();
   await expect(page.getByRole("dialog", { name: "Bagikan Water heater?" })).toContainText(
-    "Merek, ruangan, tanggal beli",
+    "Yang ikut pindah: ruangan, pembayaran",
   );
+});
+
+test("a wrong start of a token and a wrong year of a warranty can be put right after their day", async ({
+  page,
+}) => {
+  const { ask } = await signedIn(page);
+  await newHome(ask, [{ name: "Listrik", template: "electricity", day: "2027-01-13" }]);
+  await page.goto("/add/home/gas-cylinder");
+  await page.getByLabel("Terakhir beli").fill("2026-11-10");
+  await button(page, "Simpan pengingat").click();
+  await expect(page.getByText("mungkin sudah habis")).toBeVisible();
+
+  // A bill of today goes before what ran out.
+  await page.goto("/");
+  await expect(title(page)).toHaveText("Listrik jatuh tempo hari ini");
+
+  await page.goBack();
+  await button(page, "Ubah").click();
+  const form = page.getByRole("dialog", { name: "Ubah Gas tabung" });
+  await form.getByLabel("Terakhir beli").fill("2027-01-10");
+  await form.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(page.getByText("kira-kira habis 27 hari lagi")).toBeVisible();
+
+  await page.goto("/add/home/fridge");
+  await page.getByRole("switch", { name: "Bersihkan" }).click();
+  await page.getByRole("switch", { name: "Garansi" }).click();
+  await page.getByLabel("Garansi sampai").fill("2026-12-20");
+  await button(page, "Simpan pengingat").click();
+  await expect(dateOf(page, "Garansi")).toContainText("sudah berakhir");
+  await page.getByRole("button", { name: "Ubah Garansi" }).click();
+  const warranty = page.getByRole("dialog", { name: "Ubah Garansi" });
+  await warranty.getByLabel("Garansi sampai").fill("2028-12-20");
+  await warranty.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(dateOf(page, "Garansi")).toContainText("berakhir 20 Desember 2028");
 });
