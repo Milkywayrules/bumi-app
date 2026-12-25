@@ -137,8 +137,7 @@ type Props = {
   rules: ReturnType<typeof useVehicleRules>;
   /** What the server says about one part of this rule. */
   wrong: (part: string) => string | undefined;
-  /** Without it, the province of the vehicle stands and is not asked for. */
-  onProvince?: (province: Province) => void;
+  onProvince: (province: Province) => void;
 };
 
 export function RuleFields({ name, chosen, rules, wrong, onProvince }: Props) {
@@ -165,7 +164,7 @@ export function RuleFields({ name, chosen, rules, wrong, onProvince }: Props) {
       )}
       {name === "vehicle-tax" && (
         <div className="grid gap-2">
-          {onProvince && <ProvinceField value={province} onChange={onProvince} />}
+          <ProvinceField value={province} onChange={onProvince} />
           {day && <PayFrom periodEnd={day} province={province} today={today} />}
         </div>
       )}

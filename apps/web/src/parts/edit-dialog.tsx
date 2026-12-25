@@ -41,14 +41,15 @@ export function EditDialog({
   const { read, readWhole, write } = useAmounts();
   const say = useMessage();
   const router = useRouter();
-  const nextDay = next?.day ?? "";
-  // A date that is here already, or paid in part, belongs to the past of the rule, so it moves alone. Moving the rule would
-  // leave it where it is and add a second bill.
-  // A paper has one date only, so its day can always be corrected.
   const isPaper = schedule?.rule.mode === "from_document";
   const isBegun = next !== undefined && (next.paidIdr > 0 || next.paidUnknown > 0);
+  // Of a paper, this form changes the day that is printed on it, also when its reminder was moved.
+  const isPrinted = isPaper && !isBegun;
+  const nextDay = (isPrinted ? next?.dueOn : next?.day) ?? "";
+  // A date that is here already, or paid in part, belongs to the past of the rule, so it moves alone. Moving the rule would
+  // leave it where it is and add a second bill.
   const movesAlone =
-    next !== undefined && ((nextDay <= today && !isPaper) || next.movedTo !== null || isBegun);
+    next !== undefined && !isPrinted && (nextDay <= today || next.movedTo !== null || isBegun);
   const canMove = isPaper || schedule?.rule.mode === "fixed" || schedule?.rule.mode === "once";
   // The fields count in months. Another unit can only come from outside this app, and it stays as it is.
   const work =
@@ -213,7 +214,7 @@ export function EditDialog({
         )}
         {canMove && nextDay && (
           <TextField
-            label={isPaper ? add("until") : t("due")}
+            label={isPrinted ? add("until") : t("due")}
             {...(movesAlone && schedule?.rule.mode === "fixed" && { help: t("dueAlone") })}
             name="due"
             type="date"

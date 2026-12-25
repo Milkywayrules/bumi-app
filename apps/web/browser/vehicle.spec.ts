@@ -294,11 +294,11 @@ test("a vehicle gets another reminder, changes how often, and loses one again", 
   await looksRight(page);
 
   await button(page, "Ubah Ganti oli").click();
-  await expect(dialog.getByLabel("Terakhir dikerjakan")).toHaveValue("2027-01-01");
-  await dialog.getByLabel("Terakhir dikerjakan").fill("2027-02-01");
+  await expect(dialog.getByLabel("Dihitung mulai")).toHaveValue("2027-01-01");
+  await dialog.getByLabel("Dihitung mulai").fill("2027-02-01");
   await button(page, "Simpan").click();
   await expect(dialog.getByText("Tanggalnya belum tiba.")).toBeVisible();
-  await dialog.getByLabel("Terakhir dikerjakan").fill("2027-01-03");
+  await dialog.getByLabel("Dihitung mulai").fill("2027-01-03");
   await dialog.getByLabel("Atau tiap berapa kilometer").fill("4000");
   await looksRight(page);
   await button(page, "Simpan").click();
@@ -326,7 +326,7 @@ test("oil that is due keeps its day, and the change counts from the next one", a
   await expect(title(page)).toHaveText("Motor");
   await button(page, "Ubah Ganti oli").click();
   await expect(page.getByText("Yang ini sudah waktunya, jadi tanggalnya tetap.")).toBeVisible();
-  await expect(page.getByLabel("Terakhir dikerjakan")).toHaveCount(0);
+  await expect(page.getByLabel("Dihitung mulai")).toHaveCount(0);
   await page.getByLabel("Tiap berapa bulan").fill("6");
   await looksRight(page);
   await button(page, "Simpan").click();
@@ -370,4 +370,90 @@ test("a tax day on a closed day, from when it can be paid, and a late payment", 
   await button(page, "Tandai lunas").click();
   await page.getByRole("dialog").getByRole("button", { name: "Tandai lunas" }).click();
   await expect(page.getByText("Karena kali ini telat, cocokkan tanggal itu")).toBeVisible();
+});
+
+test("the last missing reminder, and tax that asks where it is paid", async ({ page, mistakes }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/car");
+  await turnOn(page, "Pajak tahunan");
+  await turnOn(page, "STNK dan plat lima tahunan");
+  await page.getByLabel("STNK berlaku sampai").fill("2037-05-14");
+  for (const name of ["Ganti oli", "Servis rutin"]) await turnOn(page, name);
+  await page.getByLabel("Terakhir ganti oli").fill("2027-01-01");
+  await page.getByLabel("Terakhir servis").fill("2027-01-01");
+  await button(page, "Simpan pengingat").click();
+  await expect(title(page)).toHaveText("Mobil");
+
+  await button(page, "Tambah pengingat").click();
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
+  await page.getByRole("radio", { name: "Kalimantan Barat" }).click();
+  await button(page, "Simpan").click();
+  await expect(dateOf(page, "Pajak tahunan")).toContainText("Kamis, 13 Mei");
+  await expect(dateOf(page, "Pajak tahunan")).toContainText("bisa dibayar mulai Minggu, 14 Februari");
+
+  // The first try is saved, but its answer gets lost, and then somebody corrects the day.
+  await button(page, "Tambah pengingat").click();
+  await expect(page.getByRole("dialog").getByRole("radio")).toHaveCount(1);
+  await page.locator("input[type=date]").fill("2027-06-01");
+  await page.route(
+    "**/schedules",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Tidak tersambung ke internet.")).toBeVisible();
+  await page.locator("input[type=date]").fill("2027-03-01");
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Asuransi sudah dicatat.")).toBeVisible();
+  await expect(dateOf(page, "Asuransi")).toContainText("Senin, 1 Maret");
+  await expect(button(page, "Tambah pengingat")).toHaveCount(0);
+  expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("a moved date does not change the advice about tax, nor the day on a paper", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/car");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-06-11");
+  await page.getByRole("radio", { name: "Jawa Barat" }).click();
+  await turnOn(page, "STNK dan plat lima tahunan");
+  await page.getByLabel("STNK berlaku sampai").fill("2037-02-14");
+  await button(page, "Simpan pengingat").click();
+  const move = async (name: string, day: string) => {
+    await dateOf(page, name).getByRole("button", { name: "Geser atau tunda" }).click();
+    await page.getByLabel("Pindah ke").fill(day);
+    await button(page, "Geser tanggal").click();
+  };
+  const tax = dateOf(page, "Pajak tahunan");
+  await move("Pajak tahunan", "2027-06-13"); // a Sunday, after the last day
+  await expect(tax).toContainText("Minggu, 13 Juni");
+  await expect(tax).toContainText("Pajaknya sudah bisa dibayar sekarang.");
+  await expect(tax).not.toContainText("Samsat");
+
+  const plate = "STNK dan plat lima tahunan";
+  await move(plate, "2027-02-14");
+  await expect(dateOf(page, plate)).toContainText("Minggu, 14 Februari");
+  await button(page, `Ubah ${plate}`).click();
+  await expect(page.getByLabel("Berlaku sampai")).toHaveValue("2037-02-14");
+  await page.getByLabel("Berlaku sampai").fill("2027-02-15");
+  await button(page, "Simpan").click();
+  await expect(dateOf(page, plate)).toContainText("Senin, 15 Februari");
+  await dateOf(page, plate).getByRole("button", { name: "Tandai lunas" }).click();
+  await page.getByLabel("Berlaku lagi sampai").fill("2032-02-15");
+  await page.getByRole("dialog").getByRole("button", { name: "Tandai lunas" }).click();
+  await expect(dateOf(page, plate)).toContainText("15 Februari 2032");
+});
+
+test("on the closed day itself, the tax names no day that is over", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/car");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-01-17"); // a Sunday
+  await button(page, "Simpan pengingat").click();
+  const tax = dateOf(page, "Pajak tahunan");
+  await expect(tax).toContainText("bayar paling lambat Jumat, 15 Januari");
+  await page.clock.setFixedTime(new Date(now.getTime() + 3 * 24 * 60 * 60_000));
+  await page.reload();
+  await expect(tax).toContainText("Tanyakan ke Samsat sampai kapan masih bisa dibayar.");
 });

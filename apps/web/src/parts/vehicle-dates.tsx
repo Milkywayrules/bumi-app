@@ -72,8 +72,8 @@ export function VehicleDates({
                 {isGuess && <span className="block text-ink-quiet">{t("guess")}</span>}
               </p>
             )}
-            {day && schedule.template === "vehicle-tax" && (
-              <AboutTax day={day} province={province} today={today} />
+            {dueOn !== null && schedule.template === "vehicle-tax" && (
+              <AboutTax dueOn={dueOn} isMoved={movedTo !== null} province={province} today={today} />
             )}
             {!day && km && <p>{t("atKm", { km })}</p>}
             {amount !== null && <p className="type-figure font-bold">{words.money(amount)}</p>}
@@ -113,21 +113,37 @@ export function VehicleDates({
 }
 
 /** From when it can be paid, and what to do when the office is closed on the last day. */
-function AboutTax({ day, province, today }: { day: Day; province: string | null; today: Day }) {
+function AboutTax({
+  dueOn,
+  isMoved,
+  province,
+  today,
+}: {
+  dueOn: Day;
+  /** Then the card shows another day, and a sentence about the last one would sound like that day. */
+  isMoved: boolean;
+  province: string | null;
+  today: Day;
+}) {
   const t = useTranslations("vehicle");
   const words = useWords();
-  const { payFrom, onClosedDay } = aboutTaxDay(day, province);
-  const last = lastDayToPay(day, onClosedDay, calendar);
+  const { payFrom, onClosedDay } = aboutTaxDay(dueOn, province);
+  const last = lastDayToPay(dueOn, onClosedDay, calendar);
   const isLastKnown = onClosedDay !== null && last.sure;
-  const closed = isLastKnown ? "closedLater" : onClosedDay ? "closedUnsure" : "closedUnknown";
+  const by = isLastKnown ? last.day : workDayBefore(dueOn, calendar);
+  const closed = isLastKnown
+    ? "closedLater"
+    : by < today
+      ? "closedAsk"
+      : onClosedDay
+        ? "closedUnsure"
+        : "closedUnknown";
   // After the day itself nobody needs advice about it.
-  if (day < today) return null;
+  if (dueOn < today) return null;
   return (
     <>
       {payFrom && <p>{payFrom <= today ? t("payNow") : t("payFrom", { day: words.day(payFrom) })}</p>}
-      {isClosedDay(day, calendar) && (
-        <p>{t(closed, { day: words.day(isLastKnown ? last.day : workDayBefore(day, calendar)) })}</p>
-      )}
+      {!isMoved && isClosedDay(dueOn, calendar) && <p>{t(closed, { day: words.day(by) })}</p>}
     </>
   );
 }

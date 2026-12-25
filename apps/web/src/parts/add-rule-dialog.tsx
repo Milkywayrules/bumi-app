@@ -7,6 +7,7 @@ import { Trouble, useFieldError, useSave } from "../work.tsx";
 import { type VehicleName, vehicles } from "./choose-bill.tsx";
 import { useUndo } from "./undo.ts";
 import {
+  provinceCode,
   provinceOf,
   RuleFields,
   type RuleName,
@@ -38,10 +39,11 @@ type Props = {
 export function AddRuleDialog({ homeId, thing, today, missing, onClose }: Props) {
   const t = useTranslations("vehicle");
   const app = useTranslations("app");
-  const [wanted, setName] = useState(missing[0]!);
-  // Somebody else at home can add the same one meanwhile.
-  const name = missing.includes(wanted) ? wanted : missing[0]!;
-  const rules = useVehicleRules(vehicleOf(thing)!, today, provinceOf(thing.details.province));
+  // The page shows the new one before this form closes, and by then nothing may be missing.
+  const [offered] = useState(missing);
+  const [name, setName] = useState(offered[0]!);
+  const [province, setProvince] = useState(provinceOf(thing.details.province));
+  const rules = useVehicleRules(vehicleOf(thing)!, today, province);
   const { busy, problem, run, show } = useSave({ onOld: onClose });
   const wrong = useFieldError(problem);
   const undoOf = useUndo(homeId);
@@ -58,9 +60,25 @@ export function AddRuleDialog({ homeId, thing, today, missing, onClose }: Props)
           event.preventDefault();
           if (!rules.canSave([name])) return;
           void run(async () => {
-            const { title } = await api.addSchedule(homeId, thing.id, rules.scheduleOf(name));
-            const change = lastChange();
-            await show(t("ruleAdded", { title }), undoOf([change]));
+            const wanted = rules.scheduleOf(name);
+            const saved = await api.addSchedule(homeId, thing.id, wanted);
+            const changes = [lastChange()];
+            // After a lost answer the first try is there already, maybe with another day than the one typed now.
+            const { mode: _, ...rule } = wanted.rule;
+            if (
+              Object.entries(rule).some(
+                ([key, value]) => saved.rule[key as keyof typeof saved.rule] !== value,
+              )
+            ) {
+              await api.changeSchedule(homeId, saved.id, { version: saved.version, rule });
+              changes.push(lastChange());
+            }
+            if (name === "vehicle-tax" && province !== provinceOf(thing.details.province)) {
+              const details = { ...thing.details, province: provinceCode(province) };
+              await api.changeThing(homeId, thing.id, { version: thing.version, details });
+              changes.push(lastChange());
+            }
+            await show(t("ruleAdded", { title: saved.title }), undoOf(changes));
             onClose();
           });
         }}
@@ -68,11 +86,11 @@ export function AddRuleDialog({ homeId, thing, today, missing, onClose }: Props)
       >
         <Choice
           label={t("addRuleWhat")}
-          options={missing.map((value) => ({ value, label: t(`rules.${value}`) }))}
+          options={offered.map((value) => ({ value, label: t(`rules.${value}`) }))}
           value={name}
           onChange={setName}
         />
-        <RuleFields name={name} chosen={[name]} rules={rules} wrong={wrong} />
+        <RuleFields name={name} chosen={[name]} rules={rules} wrong={wrong} onProvince={setProvince} />
         <Trouble problem={problem} />
         <Button type="submit" wide disabled={busy}>
           {app("save")}

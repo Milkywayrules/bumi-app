@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useMessage } from "@app/ui";
 import { useTranslations } from "use-intl";
 import { api, ApiError } from "../api.ts";
+import { forgetSession } from "../session.ts";
 import { outdated, useErrorText } from "../work.tsx";
 
 /**
@@ -28,7 +29,10 @@ export function useUndo(homeId: string) {
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         const isOld = outdated.includes(error.code);
-        if (isOld) await router.invalidate();
+        if (isOld) {
+          forgetSession();
+          await router.invalidate();
+        }
         say({ text: errorText(error), ...(!isOld && undoOf(steps, done)) });
       }
     };
