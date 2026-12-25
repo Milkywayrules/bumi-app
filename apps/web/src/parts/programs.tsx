@@ -10,8 +10,9 @@ import { Trouble, useSave } from "../work.tsx";
 export function Programs() {
   const t = useTranslations("connect");
   const mine = useTranslations("private")("title");
+  const somebody = useTranslations("history")("somebody");
   const words = useWords();
-  const { me, homes } = useRouteContext({ from: "/inside" }).session;
+  const { me, homes, personal } = useRouteContext({ from: "/inside" }).session;
   const { programs, people } = useLoaderData({ from: "/inside/settings" });
   const { busy, problem, save } = useSave();
   return (
@@ -21,8 +22,8 @@ export function Programs() {
         {programs.map(({ id, homeId, personId, kind, name, canWrite, usedAt }) => {
           const person = people.find((one) => one.personId === personId)?.name;
           const details = [
-            personId !== me.id && person && t("ofPerson", { person }),
-            homes.find((one) => one.id === homeId)?.name ?? mine,
+            personId !== me.id && t("ofPerson", { person: person ?? somebody }),
+            homeId === personal?.id ? mine : homes.find((one) => one.id === homeId)?.name,
             t(canWrite ? "canChange" : "onlyLooks"),
             usedAt === null
               ? t("neverUsed")

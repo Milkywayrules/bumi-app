@@ -2,7 +2,7 @@ import { Button, Dialog, TextField } from "@app/ui";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api, ApiError } from "../api.ts";
-import { Trouble, useFieldError, useSave } from "../work.tsx";
+import { type Says, Trouble, useFieldError, useSave } from "../work.tsx";
 
 type Props = {
   title: string;
@@ -14,15 +14,15 @@ type Props = {
   /** It can answer with another sentence than `done`, when something else happened. */
   work: () => Promise<unknown>;
   onClose: () => void;
-  /** What helps when there is no more room. */
-  full?: string;
+  /** What helps in this place, for some of what can go wrong. */
+  says?: Says;
 };
 
 /**
  * Asks before a step that is hard to take back. When the server wants to know who is there, it sends a code
  * to the email of the account, and the same button then takes the code as well.
  */
-export function SureDialog({ title, text, action, done, work, onClose, full }: Props) {
+export function SureDialog({ title, text, action, done, work, onClose, says }: Props) {
   const t = useTranslations("sure");
   const app = useTranslations("app");
   const [needsCode, setNeedsCode] = useState(false);
@@ -80,7 +80,7 @@ export function SureDialog({ title, text, action, done, work, onClose, full }: P
             error={wrong("code")}
           />
         )}
-        {!wrong("code") && <Trouble problem={problem} {...(full && { full })} />}
+        {!wrong("code") && <Trouble problem={problem} says={says} />}
         <div className="grid gap-2">
           <Button type="submit" wide disabled={busy}>
             {action}

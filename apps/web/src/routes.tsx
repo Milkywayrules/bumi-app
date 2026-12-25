@@ -8,8 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { api, ApiError } from "./api.ts";
 import { Frame } from "./frame.tsx";
-import { Home } from "./pages/home.tsx";
-import { StopEmail } from "./pages/stop-email.tsx";
+import { Start } from "./pages/start.tsx";
 import { billNames, homeThings, vehicles } from "./parts/choose-bill.tsx";
 import { hasRules } from "./parts/date-name.ts";
 import { byDay, fromAll, overviewOfAll } from "./parts/together.ts";
@@ -41,10 +40,14 @@ async function whileAtHome<Data>(known: Session, load: () => Promise<Data>): Pro
   }
 }
 
+// Strangers get the first page without what only people with an account need.
+const Home = lazyRouteComponent(() => import("./pages/home.tsx"), "Home");
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
-  component: Home,
+  component: function StartOrHome() {
+    return home.useRouteContext().session ? <Home /> : <Start />;
+  },
   loader: async ({ context: { session: known } }) => {
     if (!known) return null;
     const [overview, members, messages, notices] = await whileAtHome(known, () =>
@@ -53,6 +56,7 @@ const home = createRoute({
         known.home && api.members(known.home.id),
         api.messages(),
         api.notices(),
+        Home.preload?.(),
       ]),
     );
     return {
@@ -103,7 +107,11 @@ const connect = createRoute({
   loader: () => openedWith,
   component: lazyRouteComponent(() => import("./pages/connect.tsx"), "Connect"),
 });
-const stopEmail = createRoute({ getParentRoute: () => root, path: "/stop-email", component: StopEmail });
+const stopEmail = createRoute({
+  getParentRoute: () => root,
+  path: "/stop-email",
+  component: lazyRouteComponent(() => import("./pages/stop-email.tsx"), "StopEmail"),
+});
 /** For everybody. Its address is in Indonesian, because people pass it on and look for it in those words. */
 const vehicleTax = createRoute({
   getParentRoute: () => root,

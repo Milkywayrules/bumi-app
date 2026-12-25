@@ -11,16 +11,21 @@ import { Trouble, useWork } from "../work.tsx";
 import { SignIn } from "./sign-in.tsx";
 
 /**
- * Where a program sends somebody who has to let it in. Anybody can write a link to this page, so it says
- * nothing that stands in the address, except where the answer goes, and the server checks that.
+ * Where the answer goes, if it is the only form that our command line tool has. Anybody can write a link to
+ * this page, and the server looks at it only when somebody answers, so no other word may come from there.
  */
+const addressIn = (asked: URLSearchParams) =>
+  /^http:\/\/(127\.0\.0\.1:\d{1,5})\/return$/.exec(asked.get("redirect_uri") ?? "")?.[1];
+
+/** Where a program sends somebody who has to let it in. */
 export function Connect() {
   const t = useTranslations("connect");
   const { session } = useRouteContext({ from: "__root__" });
   const request = useLoaderData({ from: "/connect" });
   const [isOver, setIsOver] = useState(false);
   const asked = new URLSearchParams(request);
-  if (isOver || asked.has("error") || asked.get("client_id") !== "cli")
+  const address = addressIn(asked);
+  if (isOver || !address || asked.has("error") || asked.get("client_id") !== "cli")
     return (
       <Page title={t("over")}>
         <p className="mt-4 max-w-lg">{t("overText")}</p>
@@ -28,7 +33,7 @@ export function Connect() {
       </Page>
     );
   if (!session) return <SignIn title={t("signIn")} text={t("signInText")} />;
-  return <Ask session={session} request={request} onOver={() => setIsOver(true)} />;
+  return <Ask session={session} request={request} address={address} onOver={() => setIsOver(true)} />;
 }
 
 function ToStart() {
@@ -42,9 +47,9 @@ function ToStart() {
   );
 }
 
-type AskProps = { session: Session; request: string; onOver: () => void };
+type AskProps = { session: Session; request: string; address: string; onOver: () => void };
 
-function Ask({ session: { me, home, homes, personal }, request, onOver }: AskProps) {
+function Ask({ session: { me, home, homes, personal }, request, address, onOver }: AskProps) {
   const t = useTranslations("connect");
   const mine = useTranslations("private")("title");
   const { busy, problem, run } = useWork();
@@ -52,18 +57,21 @@ function Ask({ session: { me, home, homes, personal }, request, onOver }: AskPro
     ...homes.filter(({ erasedOn }) => !erasedOn).map(({ id, name }) => ({ value: id, label: name })),
     ...(personal ? [{ value: personal.id, label: mine }] : []),
   ];
-  // Never the private space by itself, when there is something else to choose.
-  const [chosen, setChosen] = useState(places.find(({ value }) => value === home?.id) ?? places[0]);
+  // Never the private space by itself, when there is something else to choose. A home can also go away meanwhile.
+  const [wanted, setWanted] = useState(home?.id);
+  const chosen = places.find(({ value }) => value === wanted) ?? places[0];
   const [may, setMay] = useState<"look" | "change">("look");
   const [isSure, setIsSure] = useState(false);
   const asked = new URLSearchParams(request);
   const canAskToChange = asked.get("scope")?.split(" ").includes("write");
-  const address = /^https?:\/\/([^/]+)/.exec(asked.get("redirect_uri") ?? "")?.[1] ?? "";
+  const isMember = homes.some(({ id, role }) => id === chosen?.value && role !== "owner");
 
   /** The server says where to go, back to the program. */
   const goBack = async (answer: () => Promise<{ url: string }>) => {
     try {
-      window.location.assign((await answer()).url);
+      // In place of this page, so that nobody comes back to a question that they have answered.
+      window.location.replace((await answer()).url);
+      await new Promise(() => {}); // and until then nothing here can be pressed again
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== "gone") throw error;
       onOver();
@@ -72,7 +80,7 @@ function Ask({ session: { me, home, homes, personal }, request, onOver }: AskPro
   if (!chosen)
     return (
       <Page title={t("noHome")}>
-        <p className="mt-4 max-w-lg">{t("noHomeText")}</p>
+        <p className="mt-4 max-w-lg">{t(homes.length > 0 ? "closingText" : "noHomeText")}</p>
         <ToStart />
       </Page>
     );
@@ -82,13 +90,9 @@ function Ask({ session: { me, home, homes, personal }, request, onOver }: AskPro
         <p className="wrap-anywhere">{t("text", { name: brand.name, email: me.email })}</p>
         <section className="grid gap-3">
           <Heading>{t("whichHome")}</Heading>
-          <Choice
-            label={t("whichHome")}
-            options={places}
-            value={chosen.value}
-            onChange={(id) => setChosen(places.find(({ value }) => value === id))}
-          />
+          <Choice label={t("whichHome")} options={places} value={chosen.value} onChange={setWanted} />
           {chosen.value === personal?.id && <p className="font-semibold">{t("private")}</p>}
+          {isMember && <p>{t("ownerSees")}</p>}
         </section>
         <section className="grid gap-3">
           <Heading>{t("may")}</Heading>
@@ -124,7 +128,7 @@ function Ask({ session: { me, home, homes, personal }, request, onOver }: AskPro
           title={t("sure", { home: chosen.label })}
           text={t(may === "look" ? "sureLook" : "sureChange")}
           action={t("allow")}
-          full={t("full")}
+          says={{ full: t("full"), too_many: t("tooMany") }}
           work={() =>
             goBack(() => api.allowProgram({ request, homeId: chosen.value, canWrite: may === "change" }))
           }

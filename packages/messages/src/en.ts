@@ -935,11 +935,12 @@ export const en = {
     whichHome: "What it may open",
     private:
       "This program can then read everything in “Only me”, and so can anybody who can use its computer.",
+    ownerSees: "The owner of the home can see that you connected a program, and when it was last used.",
     may: "What it may do",
     look: "Only look",
     change: "Look and change",
     lookText:
-      "It can read bills, things, payments and the names of the people at home. It can't change anything.",
+      "It can read everything you keep there: bills, payments, notes, number plates, the names of the people at home and the history. It can't change anything.",
     changeText:
       "It can also add things, change them and mark them as done. Deleting still happens only here.",
     ai: "If an AI runs this program, that AI reads it too.",
@@ -952,10 +953,12 @@ export const en = {
     sureChange:
       "This program can look at everything there and change it until you disconnect it in the settings.",
     full: "Too many programs are connected already. Disconnect one that you don't use in the settings.",
+    tooMany: "That was too often. Wait a while, until tomorrow at the latest.",
     over: "This request is no longer valid",
     overText: "Run the command in the terminal again and open the new page. Each request lasts 10 minutes.",
     noHome: "There is nothing to open yet",
     noHomeText: "Add a bill first, then run the command again.",
+    closingText: "Your home is closing, so no program can be connected to it.",
     toStart: "Go to the start",
     list: "Connected programs",
     listText: "They stay connected, even after you sign out everywhere.",

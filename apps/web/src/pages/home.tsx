@@ -13,13 +13,12 @@ import type { HomeDate, Together } from "../parts/together.ts";
 import { usePrivate } from "../parts/private.ts";
 import { Waiting } from "../parts/waiting.tsx";
 import { askedFor, isLate, isUrgent, soonDays, useWords } from "../say.ts";
-import { Start } from "./start.tsx";
 
 export function Home() {
   const waitingTitle = useTranslations("join")("waiting");
   const { session } = useRouteContext({ from: "__root__" });
   const data = useLoaderData({ from: "/" });
-  if (!session) return <Start />;
+  if (!session) return null; // signed out in this moment, and the next page is on its way
   const { waiting, me } = session;
   if (!data?.overview) {
     if (waiting.length > 0)

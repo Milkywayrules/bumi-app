@@ -938,14 +938,15 @@ export const id = {
     whichHome: "Yang boleh dibuka",
     private:
       "Semua isi “Hanya saya” jadi bisa dibaca program ini dan siapa pun yang bisa memakai komputernya.",
+    ownerSees: "Pemilik rumah bisa melihat bahwa kamu menyambungkan program, dan kapan terakhir dipakai.",
     may: "Yang boleh dilakukan",
     look: "Melihat saja",
     change: "Melihat dan mengubah",
     lookText:
-      "Bisa membaca tagihan, barang, pembayaran, dan nama orang di rumah. Tidak bisa mengubah apa pun.",
+      "Bisa membaca semua yang dicatat di sana: tagihan, pembayaran, keterangan, plat nomor, nama orang di rumah, dan riwayatnya. Tidak bisa mengubah apa pun.",
     changeText:
       "Bisa juga menambah catatan, mengubahnya, dan menandai beres. Menghapus tetap cuma bisa di sini.",
-    ai: "Kalau program ini dijalankan oleh AI, AI itu ikut membaca isinya.",
+    ai: "Kalau yang menjalankan program ini AI, AI itu ikut membaca isinya.",
     where:
       "Izinkan cuma kalau kamu sendiri yang baru menjalankan perintahnya di komputer ini. Jawabannya dikirim ke {address}. Jangan pernah mengirim alamat halaman berikutnya ke orang lain.",
     allow: "Izinkan",
@@ -954,11 +955,13 @@ export const id = {
     sureLook: "Program ini bisa melihat isinya sampai kamu memutuskannya di pengaturan.",
     sureChange: "Program ini bisa melihat dan mengubah isinya sampai kamu memutuskannya di pengaturan.",
     full: "Sudah terlalu banyak program yang tersambung. Putuskan dulu yang tidak dipakai di pengaturan.",
+    tooMany: "Terlalu sering dicoba. Tunggu dulu, paling lama sampai besok.",
     over: "Permintaan ini sudah tidak berlaku",
     overText:
       "Jalankan lagi perintahnya di terminal, lalu buka halaman yang baru. Setiap permintaan berlaku 10 menit.",
     noHome: "Belum ada yang bisa dibuka",
     noHomeText: "Catat satu tagihan dulu, lalu jalankan lagi perintahnya.",
+    closingText: "Rumahmu sedang ditutup, jadi tidak bisa disambungkan ke program.",
     toStart: "Ke halaman awal",
     list: "Program yang tersambung",
     listText: "Tetap tersambung walau kamu keluar dari semua perangkat.",

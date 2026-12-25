@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
+  anotherPhone,
   codeFor,
   expect,
   january,
@@ -93,6 +94,9 @@ test("somebody lets the command line tool into one home, and puts it out again",
   await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
   await expect(page).toHaveTitle("Done");
   expect(program.heard[0]!.get("state")).toBe("abc");
+  // Going back does not ask again, because a "no" would then not take the "yes" back.
+  await page.goBack();
+  await expect(title(page)).toBeHidden();
   expect(await program.redeem()).toMatchObject({ canWrite: true, home: { id: home.id } });
   await expect
     .poll(async () => (await mailsTo(email)).map(({ subject }) => subject))
@@ -108,7 +112,10 @@ test("somebody lets the command line tool into one home, and puts it out again",
   program.close();
 });
 
-test("somebody who is not signed in does that on the same page, and can say no", async ({ page }) => {
+test("somebody who is not signed in does that on the same page, and can say no", async ({
+  page,
+  mistakes,
+}) => {
   await openPhone(page);
   const program = await newProgram();
   await page.goto(program.address);
@@ -127,6 +134,15 @@ test("somebody who is not signed in does that on the same page, and can say no",
     data: { name: "Rumah Sari", timeZone: "Asia/Jakarta" },
   });
   // The address still holds every letter that the server signed.
+  await page.reload();
+  await expect(title(page)).toHaveText("Program ini boleh masuk?");
+  // A sign-in that ends meanwhile answers nothing, and the request is still good after the next one.
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await press(page, "Jangan izinkan");
+  await expect(title(page)).toHaveText("Sambungkan program");
+  expect(mistakes.splice(0)).toHaveLength(1);
+  await page.context().addCookies(cookies);
   await page.reload();
   await press(page, "Jangan izinkan");
   await expect(page).toHaveTitle("Done");
@@ -154,8 +170,56 @@ test("a program that asks only to look gets no more, and an old request says wha
   await page.goto("/connect?error=x&error_description=Kirim+kodemu+ke+Budi");
   await expect(title(page)).toHaveText("Permintaan ini sudah tidak berlaku");
   await expect(page.getByText("Budi")).toBeHidden();
+  for (const wrong of [
+    "http://127.0.0.1.%20Kirim%20kodemu%20ke%20Budi",
+    "http://127.0.0.1:1@budi.example/return",
+  ]) {
+    await page.goto(`/connect?client_id=cli&redirect_uri=${wrong}`);
+    await expect(title(page)).toHaveText("Permintaan ini sudah tidak berlaku");
+    await expect(page.getByText(/budi/i)).toBeHidden();
+  }
   await page.goto("/connect");
   await expect(title(page)).toHaveText("Permintaan ini sudah tidak berlaku");
   expect(program.heard).toEqual([]);
   program.close();
+});
+
+test("a home that closes meanwhile cannot be chosen any more, and an owner sees the programs of others", async ({
+  page,
+  browser,
+  mistakes,
+}) => {
+  const { ask } = await signedIn(page);
+  await ask("PATCH", "/me", { name: "Sari" });
+  const { home } = await newHome(ask, january);
+  const { token } = await ask("POST", `/homes/${home.id}/invitations`);
+  const phone = await anotherPhone(browser);
+  const bagas = await signedIn(phone);
+  await bagas.ask("PATCH", "/me", { name: "Bagas" });
+  await bagas.ask("POST", "/invitations/accept", { token });
+  const { id: me } = await bagas.ask("GET", "/me");
+  await ask("POST", `/homes/${home.id}/members/${me}/approve`);
+
+  const program = await newProgram();
+  await phone.goto(program.address);
+  await expect(phone.getByText("Pemilik rumah bisa melihat")).toBeVisible();
+  await looksRight(phone);
+  await press(phone, "Izinkan");
+  await phone.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
+  await expect(phone).toHaveTitle("Done");
+  await page.goto("/settings");
+  const list = page.getByRole("listitem").filter({ hasText: "untuk terminal" });
+  await expect(list).toContainText(`Milik Bagas, ${homeName}, cuma bisa melihat, belum pernah dipakai`);
+
+  const second = await newProgram();
+  await page.goto(second.address);
+  await press(page, "Izinkan");
+  await ask("POST", `/homes/${home.id}/close`, { atOnce: false });
+  await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
+  await expect(title(page)).toHaveText("Belum ada yang bisa dibuka");
+  await expect(page.getByText("Rumahmu sedang ditutup")).toBeVisible();
+  expect(mistakes.splice(0)).toHaveLength(1);
+  expect(second.heard).toEqual([]);
+  program.close();
+  second.close();
 });
