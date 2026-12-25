@@ -270,3 +270,190 @@ test("an estimate moves to the official day, and late oil goes on reminding", as
   await page.getByRole("dialog").getByRole("button", { name: "Geser tanggal" }).click();
   await expect(dateOf(page, "Ganti oli")).toContainText("Kamis, 1 April");
 });
+
+test("a vehicle gets another reminder, changes how often, and loses one again", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/motorcycle");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
+  await page.getByLabel("Kilometer sekarang").fill("10900");
+  await button(page, "Simpan pengingat").click();
+
+  await button(page, "Tambah pengingat").click();
+  const dialog = page.getByRole("dialog");
+  // What it has already is not offered again.
+  await expect(dialog.getByRole("radio", { name: "Pajak tahunan" })).toHaveCount(0);
+  await dialog.getByRole("radio", { name: "Ganti oli" }).click();
+  await button(page, "Simpan").click();
+  await expect(dialog.getByText("Bagian ini perlu diisi.")).toBeVisible();
+  await dialog.getByLabel("Terakhir ganti oli").fill("2027-01-01");
+  await dialog.getByLabel("Di kilometer berapa?").fill("10000");
+  await looksRight(page);
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Ganti oli sudah dicatat.")).toBeVisible();
+  await expect(dateOf(page, "Ganti oli")).toContainText("Rabu, 27 Januari atau di 12.000 km");
+  await looksRight(page);
+
+  await button(page, "Ubah Ganti oli").click();
+  await expect(dialog.getByLabel("Dihitung mulai")).toHaveValue("2027-01-01");
+  await dialog.getByLabel("Dihitung mulai").fill("2027-02-01");
+  await button(page, "Simpan").click();
+  await expect(dialog.getByText("Tanggalnya belum tiba.")).toBeVisible();
+  await dialog.getByLabel("Dihitung mulai").fill("2027-01-03");
+  await dialog.getByLabel("Atau tiap berapa kilometer").fill("4000");
+  await looksRight(page);
+  await button(page, "Simpan").click();
+  await expect(page.getByRole("dialog", { name: "Ubah Ganti oli" })).toHaveCount(0);
+  await expect(dateOf(page, "Ganti oli")).toContainText("atau di 14.000 km");
+
+  await button(page, "Ubah Ganti oli").click();
+  await button(page, "Hapus pengingat ini").click();
+  await expect(page.getByText("Pengingat Ganti oli dihapus.")).toBeVisible();
+  await expect(dateOf(page, "Ganti oli")).toHaveCount(0);
+  // The message before it can still be there, with its own button.
+  const news = dialog.filter({ hasText: "Pengingat Ganti oli dihapus." });
+  await news.getByRole("button", { name: "Batalkan" }).click();
+  await expect(page.getByText("Pengingat Ganti oli dikembalikan.")).toBeVisible();
+  await expect(dateOf(page, "Ganti oli")).toContainText("atau di 14.000 km");
+});
+
+test("oil that is due keeps its day, and the change counts from the next one", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/motorcycle");
+  await turnOn(page, "Pajak tahunan");
+  await turnOn(page, "Ganti oli");
+  await page.getByLabel("Terakhir ganti oli").fill("2026-10-01");
+  await button(page, "Simpan pengingat").click();
+  await expect(title(page)).toHaveText("Motor");
+  await button(page, "Ubah Ganti oli").click();
+  await expect(page.getByText("Yang ini sudah waktunya, jadi tanggalnya tetap.")).toBeVisible();
+  await expect(page.getByLabel("Dihitung mulai")).toHaveCount(0);
+  await page.getByLabel("Tiap berapa bulan").fill("6");
+  await looksRight(page);
+  await button(page, "Simpan").click();
+  await expect(dateOf(page, "Ganti oli")).toContainText("1 Januari");
+  await button(page, "Tandai selesai").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Tandai selesai" }).click();
+  await expect(dateOf(page, "Ganti oli")).toContainText("13 Juli");
+  // The history of a vehicle says what each line was for.
+  const history = page.locator("section").filter({ has: page.getByRole("heading", { name: "Riwayat" }) });
+  await expect(history.getByRole("listitem")).toContainText("Ganti oli");
+});
+
+test("a tax day on a closed day, from when it can be paid, and a late payment", async ({ page }) => {
+  await signedIn(page);
+  const add = async (until: string, province: string) => {
+    await page.goto("/add/vehicle/car");
+    await page.getByLabel("Pajak berlaku sampai").fill(until);
+    await page.getByRole("radio", { name: province }).click();
+    await button(page, "Simpan pengingat").click();
+    await expect(title(page)).toHaveText("Mobil");
+  };
+  const tax = dateOf(page, "Pajak tahunan");
+  await add("2027-06-13", "Jawa Barat"); // a Sunday
+  await expect(tax).toContainText("sudah bisa dibayar sekarang");
+  await expect(tax).toContainText("masih bisa dibayar sampai Senin, 14 Juni");
+  await looksRight(page);
+
+  await add("2027-05-16", "Jawa Barat"); // the days after it are collective leave
+  await expect(tax).toContainText("belum pasti hari apa. Biar aman, bayar paling lambat Jumat, 14 Mei");
+
+  await add("2027-08-22", "Provinsi lain");
+  await expect(tax).toContainText("Biar aman, bayar paling lambat Jumat, 20 Agustus");
+  await button(page, "Ubah Mobil").click();
+  await page.getByRole("radio", { name: "Kalimantan Barat" }).click();
+  await expect(page.getByText("cek lagi tanggal pajaknya")).toBeVisible();
+  await looksRight(page);
+  await button(page, "Simpan").click();
+  await expect(tax).toContainText("bisa dibayar mulai Minggu, 23 Mei");
+
+  await add("2027-01-05", "Jawa Barat");
+  await button(page, "Tandai lunas").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Tandai lunas" }).click();
+  await expect(page.getByText("Karena kali ini telat, cocokkan tanggal itu")).toBeVisible();
+});
+
+test("the last missing reminder, and tax that asks where it is paid", async ({ page, mistakes }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/car");
+  await turnOn(page, "Pajak tahunan");
+  await turnOn(page, "STNK dan plat lima tahunan");
+  await page.getByLabel("STNK berlaku sampai").fill("2037-05-14");
+  for (const name of ["Ganti oli", "Servis rutin"]) await turnOn(page, name);
+  await page.getByLabel("Terakhir ganti oli").fill("2027-01-01");
+  await page.getByLabel("Terakhir servis").fill("2027-01-01");
+  await button(page, "Simpan pengingat").click();
+  await expect(title(page)).toHaveText("Mobil");
+
+  await button(page, "Tambah pengingat").click();
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-05-14");
+  await page.getByRole("radio", { name: "Kalimantan Barat" }).click();
+  await button(page, "Simpan").click();
+  await expect(dateOf(page, "Pajak tahunan")).toContainText("Kamis, 13 Mei");
+  await expect(dateOf(page, "Pajak tahunan")).toContainText("bisa dibayar mulai Minggu, 14 Februari");
+
+  // The first try is saved, but its answer gets lost, and then somebody corrects the day.
+  await button(page, "Tambah pengingat").click();
+  await expect(page.getByRole("dialog").getByRole("radio")).toHaveCount(1);
+  await page.locator("input[type=date]").fill("2027-06-01");
+  await page.route(
+    "**/schedules",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Tidak tersambung ke internet.")).toBeVisible();
+  await page.locator("input[type=date]").fill("2027-03-01");
+  await button(page, "Simpan").click();
+  await expect(page.getByText("Asuransi sudah dicatat.")).toBeVisible();
+  await expect(dateOf(page, "Asuransi")).toContainText("Senin, 1 Maret");
+  await expect(button(page, "Tambah pengingat")).toHaveCount(0);
+  expect(mistakes.splice(0)).toHaveLength(1);
+});
+
+test("a moved date does not change the advice about tax, nor the day on a paper", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/car");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-06-11");
+  await page.getByRole("radio", { name: "Jawa Barat" }).click();
+  await turnOn(page, "STNK dan plat lima tahunan");
+  await page.getByLabel("STNK berlaku sampai").fill("2037-02-14");
+  await button(page, "Simpan pengingat").click();
+  const move = async (name: string, day: string) => {
+    await dateOf(page, name).getByRole("button", { name: "Geser atau tunda" }).click();
+    await page.getByLabel("Pindah ke").fill(day);
+    await button(page, "Geser tanggal").click();
+  };
+  const tax = dateOf(page, "Pajak tahunan");
+  await move("Pajak tahunan", "2027-06-13"); // a Sunday, after the last day
+  await expect(tax).toContainText("Minggu, 13 Juni");
+  await expect(tax).toContainText("Pajaknya sudah bisa dibayar sekarang.");
+  await expect(tax).not.toContainText("Samsat");
+
+  const plate = "STNK dan plat lima tahunan";
+  await move(plate, "2027-02-14");
+  await expect(dateOf(page, plate)).toContainText("Minggu, 14 Februari");
+  await button(page, `Ubah ${plate}`).click();
+  await expect(page.getByLabel("Berlaku sampai")).toHaveValue("2037-02-14");
+  await page.getByLabel("Berlaku sampai").fill("2027-02-15");
+  await button(page, "Simpan").click();
+  await expect(dateOf(page, plate)).toContainText("Senin, 15 Februari");
+  await dateOf(page, plate).getByRole("button", { name: "Tandai lunas" }).click();
+  await page.getByLabel("Berlaku lagi sampai").fill("2032-02-15");
+  await page.getByRole("dialog").getByRole("button", { name: "Tandai lunas" }).click();
+  await expect(dateOf(page, plate)).toContainText("15 Februari 2032");
+});
+
+test("on the closed day itself, the tax names no day that is over", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/add/vehicle/car");
+  await page.getByLabel("Pajak berlaku sampai").fill("2027-01-17"); // a Sunday
+  await button(page, "Simpan pengingat").click();
+  const tax = dateOf(page, "Pajak tahunan");
+  await expect(tax).toContainText("bayar paling lambat Jumat, 15 Januari");
+  await page.clock.setFixedTime(new Date(now.getTime() + 3 * 24 * 60 * 60_000));
+  await page.reload();
+  await expect(tax).toContainText("Tanyakan ke Samsat sampai kapan masih bisa dibayar.");
+});

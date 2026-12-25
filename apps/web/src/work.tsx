@@ -7,7 +7,7 @@ import { ApiError } from "./api.ts";
 import { forgetSession } from "./session.ts";
 
 // Somebody else at home was faster, so what this page shows is old.
-export const outdated = ["stale", "already_closed", "not_found"];
+export const outdated = ["stale", "already_closed", "not_found", "home_is_closing"];
 
 /**
  * Runs one thing at a time, and keeps what went wrong until the next try. When the page turns out to be old,
