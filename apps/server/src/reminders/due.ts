@@ -1,4 +1,11 @@
-import { calendar, type Day, dayThatCounts, reminderDays, templateOn } from "@app/contract";
+import {
+  calendar,
+  type Day,
+  dayThatCounts,
+  reminderDays,
+  type ScheduleMode,
+  templateOn,
+} from "@app/contract";
 import { and, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import type { Db } from "../db/as-person.ts";
 import {
@@ -27,6 +34,8 @@ export type Due = {
   dateId: string;
   day: Day | null;
   title: string;
+  mode: ScheduleMode;
+  template: string | null;
   thing: string;
   home: string;
   /** Of the personal space. Outside the app nobody may read its name. */
@@ -115,6 +124,8 @@ export async function dueFor(db: Db, personId: string, channelId: string | null,
         dateId: date.id,
         day: dayThatCounts(date),
         title: schedule.title,
+        mode: schedule.mode,
+        template: schedule.template,
         thing,
         home: home.name,
         personal: home.personalOf !== null,

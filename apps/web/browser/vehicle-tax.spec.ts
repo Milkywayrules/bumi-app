@@ -61,10 +61,14 @@ test("right after a closed day it charges nothing yet", async ({ page }) => {
 });
 
 test("a working day in a year whose holidays we don't know is simply late", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-25T03:00:00Z"));
+  await page.clock.setFixedTime(new Date("2026-12-11T03:00:00Z"));
   await page.goto("/pajak-kendaraan");
-  await page.getByLabel("Pajak berlaku sampai").fill("2026-12-24");
+  await page.getByLabel("Pajak berlaku sampai").fill("2026-12-10");
   await expect(page.getByText("Kalau dibayar hari ini, dihitung 1 bulan.")).toBeVisible();
+  // Christmas is known without the list, and the office opens again on Monday.
+  await page.clock.setFixedTime(new Date("2026-12-28T03:00:00Z"));
+  await page.getByLabel("Pajak berlaku sampai").fill("2026-12-25");
+  await expect(page.getByText("Tanyakan ke Samsat")).toBeVisible();
 });
 
 for (const how of ["refuses", "hangs"])

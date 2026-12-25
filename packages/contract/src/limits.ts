@@ -4,6 +4,8 @@ export const limits = {
   note: 2000,
   forWhom: 40,
   plate: 15,
+  brand: 60,
+  room: 40,
   odometerKm: 9_999_999,
   amountIdr: 999_999_999_999,
   remindDays: 12,

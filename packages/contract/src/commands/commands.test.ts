@@ -42,7 +42,8 @@ test("a new bill needs only its name, its day and how often it comes", () => {
 
 test("every ready-made schedule can be added", () => {
   for (const { mode, everyN, everyUnit, remindDays, thenWeekly, id: template } of templates) {
-    const rule = { mode, anchorDate: "2027-01-20", everyN, everyUnit };
+    const anchorDate = "2027-01-20";
+    const rule = mode === "once" ? { mode, anchorDate } : { mode, anchorDate, everyN, everyUnit };
     expect(wrong(addSchedule, { ...bill, template, rule, remindDays, thenWeekly }), template).toEqual([]);
   }
 });

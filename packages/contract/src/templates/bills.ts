@@ -11,7 +11,7 @@ export type Source = {
 
 export type Template = {
   id: string;
-  kind: "utility" | "vehicle" | "home" | "document" | "other";
+  kind: "utility" | "vehicle" | "appliance" | "home" | "document" | "other";
   mode: ScheduleMode;
   everyN: number;
   everyUnit: EveryUnit;
@@ -90,6 +90,20 @@ const upkeep = {
   beforeClosedDay: false,
 } as const;
 
+// Our own suggestions, unless a source says otherwise. People can change how often.
+const appliance = { ...upkeep, kind: "appliance" } as const;
+
+// Nobody knows the day. The first gap is a guess, and after two purchases we count from those.
+const estimate = {
+  ...monthlyBill,
+  mode: "estimated",
+  everyN: 30,
+  everyUnit: "day",
+  askFor: "last_purchase",
+  remindDays: [-3, 0, 7],
+  beforeClosedDay: false,
+} as const;
+
 const indihome = {
   ...monthlyBill,
   askFor: null,
@@ -117,16 +131,8 @@ export const templates = [
       },
     ],
   },
-  {
-    ...monthlyBill,
-    id: "electricity-token",
-    mode: "estimated",
-    everyN: 30,
-    everyUnit: "day",
-    askFor: "last_purchase",
-    remindDays: [-3, 0, 7],
-    beforeClosedDay: false,
-  },
+  { ...estimate, id: "electricity-token" },
+  { ...estimate, id: "gas-cylinder", kind: "home" },
   { ...monthlyBill, id: "water" },
   {
     ...monthlyBill,
@@ -197,6 +203,8 @@ export const templates = [
   { ...yearlyBill, id: "insurance", kind: "document" },
   { ...monthlyBill, id: "school-fees", kind: "other" },
   { ...monthlyBill, id: "helper-pay", kind: "home", askFor: "agreed_day" },
+  // The holiday moves about eleven days each year, so the day of next year is only a start.
+  { ...yearlyBill, id: "holiday-allowance", kind: "home", askFor: "agreed_day", checkNext: "always" },
   {
     ...yearlyBill,
     id: "vehicle-tax",
@@ -252,6 +260,47 @@ export const templates = [
     ],
   },
   { ...yearlyBill, id: "vehicle-insurance", kind: "vehicle" },
+  {
+    ...appliance,
+    id: "air-conditioner-cleaning",
+    everyN: 3,
+    sources: [
+      {
+        title: "Midea, jadwal service AC",
+        url: "https://www.midea.com/id/blog/2026/jadwal-service-ac",
+        checkedOn,
+      },
+    ],
+  },
+  { ...appliance, id: "fridge-cleaning", everyN: 3 },
+  { ...appliance, id: "washing-machine-cleaning", everyN: 3 },
+  { ...appliance, id: "water-filter-change", everyN: 6 },
+  { ...appliance, id: "water-heater-service", everyN: 12 },
+  {
+    ...appliance,
+    id: "water-tank-cleaning",
+    everyN: 6,
+    sources: [
+      {
+        title: "detikProperti, kapan waktu ideal kuras toren air",
+        url: "https://www.detik.com/properti/tips-dan-panduan/d-8152377/kapan-waktu-ideal-buat-kuras-toren-air-ini-rekomendasinya/amp",
+        checkedOn: "2026-12-25",
+      },
+    ],
+  },
+  { ...appliance, id: "water-pump-service", everyN: 12 },
+  { ...appliance, id: "gas-hose-check", everyN: 12 },
+  { ...appliance, id: "septic-tank-emptying", everyN: 36 },
+  { ...appliance, id: "appliance-service", everyN: 12 },
+  {
+    ...yearlyBill,
+    id: "warranty",
+    kind: "appliance",
+    mode: "once",
+    askFor: "date_on_paper",
+    // There is still time for a repair. After the last day nothing helps any more.
+    remindDays: [-30, -7, 0],
+  },
   {
     ...paper,
     id: "driving-licence",

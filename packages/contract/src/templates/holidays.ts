@@ -42,6 +42,11 @@ const collectiveLeave = [
   "2027-12-24",
 ];
 
+// These are on the same day each year, so we know them before the decree of that year.
+const eachYear = ["01-01", "05-01", "06-01", "08-17", "12-25"];
+/** True also in a year whose decree we don't have. The other holidays of such a year stay unknown. */
+export const isYearlyHoliday = (day: string): boolean => eachYear.includes(day.slice(5));
+
 export const calendar: Calendar = {
   years: holidaySources.map((source) => source.year),
   holidays: new Set(holidays),

@@ -139,6 +139,9 @@ async function save({ db }: AtHome, row: ThingRow, changes: Partial<ThingRow> | 
 const detailsOf = (row: ThingRow): Thing["details"] => ({
   plate: null,
   province: null,
+  brand: null,
+  room: null,
+  boughtOn: null,
   ...(row.details as Partial<Thing["details"]>),
 });
 

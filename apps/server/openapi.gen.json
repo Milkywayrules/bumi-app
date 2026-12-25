@@ -23361,6 +23361,32 @@
                                   "null"
                                 ],
                                 "pattern": "^ID-[A-Z]{2}$"
+                              },
+                              "brand": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 60,
+                                "default": null
+                              },
+                              "room": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "default": null
+                              },
+                              "boughtOn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date",
+                                "default": null
                               }
                             },
                             "required": [
@@ -24041,11 +24067,40 @@
                           "null"
                         ],
                         "pattern": "^ID-[A-Z]{2}$"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "default": null
+                      },
+                      "room": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "default": null
+                      },
+                      "boughtOn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date",
+                        "default": null
                       }
                     },
                     "default": {
                       "plate": null,
-                      "province": null
+                      "province": null,
+                      "brand": null,
+                      "room": null,
+                      "boughtOn": null
                     },
                     "required": [
                       "plate",
@@ -24413,6 +24468,32 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "default": null
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "default": null
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "default": null
                         }
                       },
                       "required": [
@@ -25799,6 +25880,32 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "default": null
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "default": null
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "default": null
                         }
                       },
                       "required": [
@@ -26733,6 +26840,32 @@
                           "null"
                         ],
                         "pattern": "^ID-[A-Z]{2}$"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 60,
+                        "default": null
+                      },
+                      "room": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "default": null
+                      },
+                      "boughtOn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date",
+                        "default": null
                       }
                     },
                     "required": [
@@ -26818,6 +26951,32 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "default": null
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "default": null
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "default": null
                         }
                       },
                       "required": [
@@ -27950,6 +28109,32 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "default": null
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "default": null
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "default": null
                         }
                       },
                       "required": [

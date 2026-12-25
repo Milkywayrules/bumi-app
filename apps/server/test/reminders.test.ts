@@ -103,6 +103,27 @@ test("each person gets one message a day, at their hour and in their language", 
   expect((await john.browser.send("POST", `/api/v1/messages/${message.id}/read`)).status).toBe(404);
 });
 
+test("a token probably runs out and a warranty ends, and neither is a bill that is due", async () => {
+  const { at, person } = await newWorld();
+  const { browser } = await person("sari");
+  const path = await home(browser);
+  const token = { mode: "estimated", anchorDate: "2026-12-17", everyN: 30 };
+  await bill(browser, path, "Token", { template: "electricity-token", remindDays: [-3, 0, 7] }, token);
+  const warranty = { mode: "once", anchorDate: "2027-01-20" };
+  await bill(browser, path, "Kulkas", { title: "Garansi", template: "warranty", remindDays: [-7] }, warranty);
+  expect(await at("2027-01-13T01:00:00Z")).toMatchObject([
+    {
+      text: "- Token: Tagihan, kira-kira habis Sabtu, 16 Januari\n- Kulkas: Garansi, berakhir Rabu, 20 Januari",
+    },
+  ]);
+  expect(await at("2027-01-16T01:00:00Z")).toMatchObject([
+    { text: "- Token: Tagihan, kira-kira habis hari ini" },
+  ]);
+  expect(await at("2027-01-23T01:00:00Z")).toMatchObject([
+    { text: "- Token: Tagihan, mungkin sudah habis sejak Sabtu, 16 Januari" },
+  ]);
+});
+
 test("what is paid, snoozed or closed asks for nothing, and a date that moves asks again", async () => {
   const { at, person, how } = await newWorld();
   const { browser } = await person("sari");

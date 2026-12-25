@@ -3,6 +3,7 @@ import {
   type Day,
   daysBetween,
   isClosedDay,
+  isYearlyHoliday,
   lateTaxInterest,
   lateTaxMonths,
   lateTaxRule,
@@ -98,7 +99,8 @@ function Answer({
       </>
     );
   // On the first days after a closed day, paying can still be in time.
-  if (isClosedDay(dueOn, calendar) && paidLate(dueOn, today, onClosedDay, calendar) !== true)
+  const isClosed = isClosedDay(dueOn, calendar) || isYearlyHoliday(dueOn);
+  if (isClosed && paidLate(dueOn, today, onClosedDay, calendar) !== true)
     return (
       <>
         <p className="text-lg font-bold">{t("over", { day })}</p>

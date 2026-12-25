@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { limits } from "../limits.ts";
-import { id, moment, note, shortText, templateId, text, version } from "../values.ts";
+import { id, localDate, moment, note, shortText, templateId, text, version } from "../values.ts";
 import { addSchedule, schedule } from "./schedules.ts";
 
 export const thingKinds = ["utility", "vehicle", "appliance", "home", "document", "other"] as const;
@@ -17,8 +17,13 @@ const details = z.strictObject({
     .string()
     .regex(/^ID-[A-Z]{2}$/)
     .nullable(),
+  /** Such as "Daikin 1/2 PK". */
+  brand: shortText.max(limits.brand).nullable().default(null),
+  /** Where it stands at home. */
+  room: shortText.max(limits.room).nullable().default(null),
+  boughtOn: localDate.nullable().default(null),
 });
-const noDetails = { plate: null, province: null };
+const noDetails = { plate: null, province: null, brand: null, room: null, boughtOn: null };
 
 const values = {
   name: shortText,

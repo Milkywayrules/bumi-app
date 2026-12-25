@@ -209,7 +209,7 @@ test("work, papers and purchases count from the day they were done", async () =>
   const token = await first({ mode: "estimated", anchorDate: "2026-12-20", everyN: 30 });
   expect(token.day).toBe("2027-01-19");
   expect((await done(token.id, { payment: { amountIdr: 100_000, paidBy: null } })).next.day).toBe(
-    "2027-02-07",
+    "2027-01-27",
   );
 });
 

@@ -174,6 +174,9 @@ export async function finishDate(
   if (!partial) {
     const dates = await datesOf(at.db, schedule);
     const purchases = dates.flatMap((each) => each.settledOn ?? []);
+    // The first time, this is the purchase that somebody named at the start. After a skip it is no purchase.
+    if (schedule.anchorDate !== null && !dates.some((each) => each.status === "skipped"))
+      purchases.push(schedule.anchorDate);
     await close(at, schedule, date, "done", settledOn, {
       type: "done",
       today: at.today,

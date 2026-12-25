@@ -28,3 +28,4 @@ export function consequenceDay(template: Pick<Template, "consequence">, dueOn: D
   if (template.consequence.when === "next_day") return addDays(dueOn, 1);
   return addInterval(`${dueOn.slice(0, 7)}-01`, { n: 1, unit: "month" });
 }
+export * from "./day-means.ts";

@@ -21,7 +21,12 @@ export type Snapshot = {
     | (Row & {
         name: string;
         for_whom: string | null;
-        details: { plate?: string | null };
+        details: {
+          plate?: string | null;
+          brand?: string | null;
+          room?: string | null;
+          boughtOn?: string | null;
+        };
         note: string | null;
         archived_at: string | null;
       })[]
@@ -167,6 +172,10 @@ export async function pageOf(snapshot: Snapshot, { locale, day, home, proofs }: 
         one.archived_at && `<p>${safe(t("archived"))}</p>`,
         one.for_whom && `<p>${safe(t("forWhom", { name: one.for_whom }))}</p>`,
         one.details.plate && `<p>${safe(t("plate", { plate: one.details.plate }))}</p>`,
+        ...(["brand", "room"] as const).map(
+          (key) => one.details[key] && `<p>${safe(t(key, { [key]: one.details[key] }))}</p>`,
+        ),
+        one.details.boughtOn && `<p>${safe(t("boughtOn", { day: written(one.details.boughtOn) }))}</p>`,
         one.note && `<p class="note">${safe(one.note)}</p>`,
         list(rules),
         list(links(one.id)),

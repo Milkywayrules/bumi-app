@@ -1,4 +1,4 @@
-import { addDays, brand, type Day, type Locale } from "@app/contract";
+import { addDays, brand, type Day, dayMeans, type Locale } from "@app/contract";
 import { loadMessages } from "@app/messages";
 import { createFormatter, createTranslator } from "use-intl/core";
 import type { Due } from "./due.ts";
@@ -31,11 +31,13 @@ export async function wordsForDays(locale: Locale, today: Day) {
       month: "long",
       timeZone: "UTC",
     });
-  const when = (day: Day | null) => {
+  const when = (date: { day: Day | null } & Parameters<typeof dayMeans>[0]) => {
+    const { day } = date;
     if (day === null) return t("unknown");
-    if (day === today) return t("today");
-    if (day === addDays(today, 1)) return t("tomorrow");
-    return day < today ? t("late", { day: nameOf(day) }) : t("later", { day: nameOf(day) });
+    const means = dayMeans(date);
+    if (day === today) return t(`${means}.today`);
+    if (day === addDays(today, 1)) return t(`${means}.tomorrow`);
+    return t(`${means}.${day < today ? "late" : "later"}`, { day: nameOf(day) });
   };
   return { when, nameOf };
 }
@@ -50,8 +52,9 @@ export async function textOf(
   const shared = due.filter((one) => !one.personal);
   const hidden = due.length - shared.length;
   const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;
-  const lines = shared.slice(0, mostLines).map(({ thing, title, home, day }) => {
-    const values = { thing: harmless(thing), title: harmless(title), when: when(day) };
+  const lines = shared.slice(0, mostLines).map((one) => {
+    const { thing, title, home } = one;
+    const values = { thing: harmless(thing), title: harmless(title), when: when(one) };
     return manyHomes ? t("lineAtHome", { ...values, home: harmless(home) }) : t("line", values);
   });
   if (shared.length > mostLines) lines.push(t("more", { count: shared.length - mostLines }));

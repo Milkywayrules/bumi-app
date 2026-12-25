@@ -102,6 +102,7 @@ export function EditDialog({
       const done = saved.current;
       const { details } = done.thing;
       const newDetails = {
+        ...details,
         plate: plate.trim() || null,
         // One that we don't list stays until somebody picks another.
         province: province === provinceOf(details.province) ? details.province : provinceCode(province),

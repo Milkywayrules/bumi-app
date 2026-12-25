@@ -71,8 +71,8 @@ test("a reading moves the day of the next oil, and no page becomes old by that",
 
 test("a vehicle keeps its plate and province, and undo brings the old ones back", async () => {
   const { ok, bike, lastChange } = await newBike();
-  expect(bike.details).toEqual({ plate: null, province: null });
-  const details = { plate: "D 1234 ABC", province: "ID-JB" };
+  expect(bike.details).toEqual({ plate: null, province: null, brand: null, room: null, boughtOn: null });
+  const details = { ...bike.details, plate: "D 1234 ABC", province: "ID-JB" };
   const path = `/things/${bike.id}`;
   expect(await ok("PATCH", path, { version: 1, details })).toMatchObject({ version: 2, details });
   // Nothing is different, so nobody gets a new version for it.
