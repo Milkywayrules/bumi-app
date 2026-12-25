@@ -39,7 +39,13 @@ const signIn = (urls: { app_auth: string }) => ({
   DATABASE_AUTH_URL: urls.app_auth,
   AUTH_SECRET: "only for tests ".repeat(3),
 });
-const until = (what: () => boolean) => expect.poll(what, { timeout: 10_000 }).toBe(true);
+const until = async (what: () => boolean, output = () => "") => {
+  try {
+    await expect.poll(what, { timeout: 10_000 }).toBe(true);
+  } catch (error) {
+    throw new Error(`It took too long. The part said: ${output()}`, { cause: error });
+  }
+};
 const stopped = async (child: ChildProcess) => {
   child.kill("SIGTERM");
   return (await once(child, "exit"))[0] as number;
@@ -64,9 +70,14 @@ test("worker and server start on an empty database, give signs of life and stop 
   });
   await until(() => signs.includes("/key/reminders?create=1"));
 
-  const port = String(20_000 + Math.floor(Math.random() * 20_000));
+  // One that was free a moment ago. A number at random can belong to somebody else.
+  const place = createServer().listen(0, "127.0.0.1");
+  await once(place, "listening");
+  const port = String((place.address() as AddressInfo).port);
+  place.close();
+  await once(place, "close");
   const server = run("api", { ...everyPart, PORT: port, DATABASE_WEB_URL: urls.app_web, ...signIn(urls) });
-  await until(() => signs.includes("/key/site?create=1"));
+  await until(() => signs.includes("/key/site?create=1"), server.output);
   expect((await fetch(`http://127.0.0.1:${port}/api/health`)).status).toBe(200);
 
   expect(await stopped(server.child)).toBe(0);
