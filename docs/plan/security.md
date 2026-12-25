@@ -1,6 +1,6 @@
 # Security and privacy
 
-The checklists are OWASP Top 10:2025 and ASVS level 2. This page names what matters for a household.
+We build toward OWASP Top 10:2025 and ASVS level 2. Nobody has gone through the full lists yet, see [the gate](#gate-before-public-sign-up). This page names what matters for a household.
 
 ## Who might attack
 
@@ -15,7 +15,7 @@ The checklists are OWASP Top 10:2025 and ASVS level 2. This page names what matt
 | A bad package | Our server | Seven days of waiting, no install scripts, fixed versions |
 | Whoever gets a backup | Everything | Encrypted before it leaves the server. The storage refuses to delete young copies |
 
-Whoever runs the server can still reach the data. The privacy text says so.
+Whoever runs the server can still reach the data. The privacy text has to say so.
 
 ## Two walls
 
@@ -36,7 +36,7 @@ What a caller must not choose is filled in by the database: who added or decided
 
 **The limit of this wall:** the server tells the database who is asking. Somebody who can run their own SQL as `app_web` can claim to be anyone. So all queries use parameters, and a check in CI refuses SQL that is put together from text.
 
-**What one person can use.** They can make 1,000 changes in their homes a day. A home holds 500 things and 500 schedules, with what is in the bin, and a person can have or join 20 homes. After that the answer is `full`. Two requests of one person run at a time, 30 wait, and the rest gets `too_many`, because the database has few connections. A copy of things takes at most 5,000 open dates along. Copies of a whole home are made one at a time for everybody, and each person can make 20 a day.
+**What one person can use.** They can make 1,000 changes in their homes a day. A home holds 500 things and 500 schedules, with what is in the bin, and a person can have or join 20 homes. A home or person that is full gets `full`, and too many changes get `too_many`. Two requests of one person run at a time, 30 wait, and the rest gets `too_many` as well, because the database has few connections. A copy of things takes at most 5,000 open dates along. Copies of a whole home are made one at a time for everybody, and each person can make 20 a day.
 
 ## Sign-in
 
@@ -48,13 +48,13 @@ What a caller must not choose is filled in by the database: who added or decided
 - The link that ends the emails holds a signed token for one channel of one person. It needs no session, works without an end date and can do nothing else. The worker signs it, and the server has only the public key. In the email it stands behind the `#`, and opening it changes nothing. A mail program sends it in the address, so the proxy in front must not write addresses into a log. That is how Traefik comes.
 - A name that somebody at home typed never brings a web address or a line of its own into an email from us. Numbers stay as they are, so a mail program can still make a link out of a phone number or an address that is only numbers. The one exception is the host of an AI app, in the email that says it was let in, because that is what the person has to compare.
 - Session cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, new after sign-in, 30 days. A list of devices, with "keluar dari semua".
-- A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, connecting Telegram, connecting a program, and deletion requests with more than 10 items.
+- A fresh code for: closing a home, deleting an account, passing on, claiming or taking back ownership, a download, connecting Telegram, connecting a program, and deletion requests with more than 10 items. Changing the email address is not built. It will need one too, because whoever changes it owns the account.
 - The secret of an invitation stands after `#` in the link, so it reaches no log.
-- better-auth keeps the sessions, but none of its own paths are open. Our commands call it, and a test lists every path.
+- better-auth keeps the sessions and the keys of programs. Our commands call it. Only two of its own paths are open, see [AI access](#ai-access), and a test lists every path.
 
 ## Browser
 
-One origin for web and API, so there is no CORS. Requests that change something need our `Origin`. Headers: a strict content security policy without inline scripts except one with a hash, `frame-ancestors 'none'`, `nosniff`, `no-referrer`, HSTS. Text from people is never used as HTML.
+One origin for web and API, so there is no CORS. Requests from a browser that change something need our `Origin`. The others prove themselves with a key, a signed link or a secret. Headers: a strict content security policy without any inline script, `frame-ancestors 'none'`, `nosniff`, `no-referrer`, HSTS. Text from people is never used as HTML.
 
 ## Files
 
@@ -103,17 +103,19 @@ sequenceDiagram
 The webhook compares its secret in constant time and stores each `update_id` once. The secret is derived from the token of the bot, so nobody has to store it. A link works for 10 minutes and one time. The bot first asks "connect to the account of S…?", and a Telegram account that is already linked is never taken over. A button says what was pressed, for which date and in which version, and never who may do it. We look up the person by the Telegram account and run the same command as the page, so somebody who left can press an old button without effect.
 
 - **Agreement:** the page says what Telegram gets to see before it makes a link, and notes the version of that text when the link is used. Making a link needs a fresh code, and an email says that something was connected. Disconnecting ends open links and takes the agreement back, on the page or with `/stop`.
-- **What leaves:** names of things, their bills and homes, first names of people at home in "diurus Bagas" and in news, and days. No amounts, and nothing by name from the private space, which also has no buttons.
+- **What leaves:** names of things, their bills and homes, names of people at home in "diurus Bagas" and in news, and days. No amounts, and nothing by name from the private space, which also has no buttons.
 - **Private chats only.** 40 updates a minute for one Telegram account, and the rest is dropped.
 - **The token** stands in the address of each request, so an error never carries that address and redirects are refused.
 
 ## Browser push
 
-A push address comes from the browser, so it could point at our own network. We accept only HTTPS and the exact hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. We check when saving and again when sending, and never follow a redirect.
+Planned for stage 4b. The database can store a push address already, but no command does it yet and nothing checks it, so whoever builds this adds the check first.
+
+A push address comes from the browser, so it could point at our own network. We will accept only HTTPS and the exact hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. We will check when saving and again when sending, and never follow a redirect.
 
 ## Logs
 
-One JSON line for each request: route, result, time, request id. No addresses, names, amounts, titles, tokens or full IP numbers. The logs of the proxy are off or shortened in the same way. A test sends a marked household through all commands and searches the logs for it.
+One JSON line for each request: route, result, time, request id. No addresses, names, amounts, titles, tokens or full IP numbers. The logs of the proxy are off or shortened in the same way. Tests check that an unknown address and an error leave nothing typed in the logs, and `deploy/test.sh` searches the logs of all parts for passwords. No test yet sends a marked household through all commands.
 
 ## Privacy
 
@@ -126,8 +128,8 @@ This is our reading, not legal advice. We read [PP 33/2026](../research/stack-se
 | Brand, room and day of purchase | The same. Together with a home they say what is in it, so sharing a private thing names them first |
 | What we never ask for | Identity card numbers and photos, location, bank access |
 | Bills and costs | Treated like financial data, the stricter reading |
-| Agreement | Separate for the privacy text, being an adult, Telegram and photos of papers, with version and time, and as easy to take back as to give |
-| Three days | Stopping after a withdrawal, correcting, giving access and reporting a leak each have a limit of 3 × 24 hours. The app does the first three at once, by itself |
+| Agreement | With version and time, and as easy to take back as to give. Telegram has one today. The privacy text, being an adult and photos of papers follow before stage 5 |
+| Three days | Stopping after a withdrawal, correcting, giving access and reporting a leak each have a limit of 3 × 24 hours. The app does the first three at once, by itself. Only an email address cannot be corrected yet |
 | A leak | One page of steps in the repository before outside families join, with the texts ready in Indonesian |
 
 ### Gate before outside families

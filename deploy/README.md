@@ -81,7 +81,7 @@ Try this on staging first. Stored copies are named after their time, such as `ho
    pg_restore --exit-on-error --host <host> --username <administrator> --password --dbname <new name> /tmp/backup
    ```
 
-5. Beside the copy lies `/tmp/backup.sql`. It erases again what was erased since then, also homes whose 30 days were over, keeps away who left, and ends all sessions, AI connections and open invitations. The fetch says how much of each it repeats:
+5. Beside the copy lies `/tmp/backup.sql`. It erases again what was erased since then, also homes whose 30 days were over, keeps away who left, and ends all sessions, AI connections, Telegram links, ownership claims and open invitations. The fetch says how much of each it repeats:
 
    - `unread` is more than 0: something is missing, or somebody planted a file. The log above names each. `kabumi-ops` logs `journal stored` with the name of every part that is ours. Ignore a name only when its logs reach back to that time and do not have it.
    - `erased` is far more than people could have thrown away: stop, because somebody can have broken in. Then leave the lines with `'-infinity'` out.

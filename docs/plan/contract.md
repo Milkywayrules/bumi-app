@@ -10,7 +10,7 @@
 | Money | `amountIdr`, a whole number of rupiah. `null` means unknown, `0` means free. Totals say how many amounts are unknown |
 | Dates | `2027-01-20` for a day, ISO time in UTC for a moment. Never one in place of the other |
 | Ids | UUIDv7. An id is never a secret and never a permission |
-| Adding twice | Adding a thing, schedule or entry, and "done", carry a `clientId`. The second time returns the first result. For "done" without a payment, a date that is already closed with the same values counts as success |
+| Adding twice | Adding a thing, schedule or entry, and "done", carry a `clientId`, and so do a copy and a deletion request. The second time returns the first result. For "done" without a payment, a date that is already closed with the same values counts as success |
 | Editing | Send `version`. An old one gets `409 stale` with the current version. A change that changes nothing writes nothing. A missing field stays as it is, `null` clears it |
 | Lists | `?after=` with a cursor, 50 at a time, 200 at most. The overview cuts each of its lists at 200 and says so with `complete: false` |
 | Unknown fields | Refused, so that a typing mistake cannot pass silently. The answer names the object around them and never the field itself, because somebody typed it |
@@ -34,21 +34,20 @@ The codes are one list in the contract. A missing sentence for a code is a type 
 
 ## Commands
 
-The columns say who may call each one. "Page" means a signed-in person in the web app.
+The columns say who may call each one. The CLI has no command yet for everything that it may call. "Page" means a signed-in person in the web app.
 
 | Command | Request | Page | CLI | AI |
 | --- | --- | --- | --- | --- |
 | Sign in, sign out | `POST /sign-in/code`, `POST /sign-in`, `POST /sign-out` | ✓ | | |
 | Where I am signed in | `GET /devices`, `POST /devices/{id}/off`, `POST /devices/all-off` | ✓ | | |
-| Who am I, language, time, tour | `GET PATCH /me` | ✓ | | |
+| Who am I, language, time, look | `GET PATCH /me` | ✓ | | |
 | Show a code again before a big step | `POST /me/code`, `POST /me/prove` | ✓ | | |
-| Agreements | `GET POST /consents`, `POST /consents/{id}/withdraw` | ✓ | | |
-| Homes | `GET POST /homes`, `PATCH /homes/{homeId}` | ✓ | | |
+| Homes, the private space | `GET POST /homes`, `PATCH /homes/{homeId}`, `POST /private-space` | ✓ | | |
 | Close, reopen | `POST …/close`, `POST …/reopen` | ✓ | | |
 | People, approve, roles | `GET …/members`, `POST …/members/{id}/approve`, `PATCH …/members/{id}` | ✓ | read | read |
 | Leave, remove | `POST …/members/{id}/leave` | ✓ | | |
 | Invite, take back, accept | `GET POST …/invitations`, `POST …/invitations/{id}/revoke`, `POST /invitations/look`, `POST /invitations/accept` | ✓ | | |
-| Claim a home | `POST …/claim`, `…/claim/cancel`, `…/claim/take-back` | ✓ | | |
+| Claim a home | `GET POST …/claim`, `…/claim/cancel`, `…/claim/take-back` | ✓ | | |
 | What needs attention | `GET …/overview` | ✓ | ✓ | ✓ |
 | Things | `GET POST …/things`, `GET PATCH …/things/{id}` | ✓ | ✓ | ✓ |
 | Archive | `POST …/things/{id}/archive` | ✓ | | |
@@ -68,14 +67,14 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Messages in the app | `GET /messages`, `GET /notices`, `POST /messages/{id}/read` | ✓ | | |
 | Channels, Telegram link | `GET /channels`, `PATCH /channels/{id}`, `POST /channels/{id}/disconnect`, `POST /channels/telegram-link`. With browser push also `POST /channels` and `POST /channels/{id}/test` | ✓ | | |
 | Let a program in, or not | `POST /connections/look` (which AI app asks), `POST /connections`, `POST /connections/refuse` | ✓ | | |
-| Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | off, its own |
+| Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |
 | What a program is connected to: its home, its person, look or edit | `GET /connection` | | ✓ | ✓ |
 | Downloads | `GET /downloads`, `POST /homes/{id}/downloads`, `GET /downloads/{id}/link` and `/file` | ✓ | | |
 | Delete account, and what goes with it | `GET POST /me/delete` | ✓ | | |
 
-Without a session work only: `GET /api/health`, the sign-in paths, the addresses that OAuth needs, `POST /telegram` and `POST /mail/events` (bounces), each with its own secret, and `POST /mail/unsubscribe` with a signed link that can do nothing else.
+Without a session work only: `GET /api/health`, the sign-in paths, the addresses that OAuth needs, `POST /telegram` with its own secret, and `POST /mail/unsubscribe` with a signed link that can do nothing else.
 
-**Undo** works on one change, which is everything that one command did (`change_id`). Only a yes to a deletion of several items is several changes, one for each item, so that each can come back alone. It is refused when somebody changed the same rows later, when a payment already hangs on the date that would go away, and after 30 days. It covers edits, done, skip, move, snooze and the bin, and not people, homes, sharing or erasing. The answer to a command names its change in the header `Change-Id`, except after such a yes, so the page can offer "undo" right away.
+**Undo** works on one change, which is everything that one command did (`change_id`). Only a yes to a deletion of several items is several changes, one for each item, so that each can come back alone. It is refused when somebody changed the same rows later, when a payment already hangs on the date that would go away, and after 30 days. It covers adding, edits, archiving, done, skip, move, snooze, "Saya urus", proofs and the bin, and not people, homes, sharing or erasing. The answer to a command names its change in the header `Change-Id`, except after such a yes, so the page can offer "undo" right away.
 
 The history shows one line for each change. It leaves out dates that the app planned by itself, somebody who muted the home or only asked to come in, and everything about a thing that is gone for good.
 
@@ -108,6 +107,8 @@ The answer holds the closed date, the next date and the entry, so that the page 
 - `GET …/things/{id}` and the answer to a new thing hold the schedules with their version, so the page can change them. The last entries come from `GET …/entries?thingId=`.
 - What an entry holds stands in `content`, and its fields depend on `content.kind`. Only fuel has litres, only a payment has kilowatt-hours. A change names only the fields that change, and the kind stays.
 
+Planned, and not there yet: agreements for the privacy text, being an adult and photos (`/consents`, before stage 5), and bounces from the email company (`/mail/events`, with its own secret, or a stranger could silence somebody's reminders).
+
 ## AI tools
 
 | Tool | Does |
@@ -138,7 +139,7 @@ The answer holds the closed date, the next date and the entry, so that the page 
 
 `login`, `logout`, `status`, `due`, `things`, `thing`, `templates`, `add`, `done`, `log`, `request-delete`, `costs`, `history`. `request-delete` prints the link to the page where a person decides.
 
-- `--json` prints exactly what the API returned. Without it, a table for people.
+- `--json` prints exactly what the API returned, and for `templates` the list inside the tool. Without it, a table for people.
 - Results go to stdout, everything else to stderr. Exit codes: 0 fine, 1 failed, 2 wrong use, 3 sign in again, 4 not found, 5 changed by someone else.
 - It never asks a question when no person is at the keyboard, and it has no switch that skips a confirmation.
 - Sign-in opens the browser and returns to a local address. The browser starts with an address that works once, because other users of the computer can see it. Without a browser it prints the link, and the person pastes the final address back.
