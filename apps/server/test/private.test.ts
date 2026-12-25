@@ -56,6 +56,9 @@ async function start() {
     });
   return { sari, bagas, home, mine, shared, own, add, open, all, pay };
 }
+type Dated = { id: string; version: number; day: string; thing: { id: string } };
+const daysOf = (dates: Dated[]) => dates.map(({ day }) => day).toSorted();
+const homeWith = (thingId: string) => ({ clientId: uuid(), name: "x", thingIds: [thingId] });
 const monthly = { mode: "fixed", anchorDate: "2027-01-20", everyN: 1, everyUnit: "month" };
 const without = (dates: Record<string, unknown>[]) =>
   dates.map(({ day, dueOn, movedTo, billedIdr, paidIdr, status }) => ({
@@ -234,6 +237,63 @@ test("anybody can keep a private copy, and the shared one stays as it is", async
   expect(
     await codeOf(bagas, "POST", `/homes/${mine.id}/things/${place.thingId}/copy`, { clientId: uuid() }),
   ).toBe("not_allowed");
+});
+
+test("two people go separate ways, and neither can touch what the other has", async () => {
+  const { sari, bagas, home, shared, add, open, pay } = await start();
+  const listrik = await add(shared);
+  const [air, kos] = [await add(shared), await add(shared)];
+  await pay(
+    shared,
+    (await open(sari, shared)).find((date: Dated) => date.thing.id === listrik.id),
+  );
+  await ok(sari, "POST", `${shared}/things/${kos.id}/archive`, { version: 1, archived: true });
+  const make = { clientId: uuid(), name: "Kos Bagas", thingIds: [listrik.id, air.id, air.id] };
+  expect(await codeOf(bagas, "POST", `${shared}/copy`, { ...make, thingIds: [air.id, kos.id] })).toBe(
+    "not_found",
+  );
+  // The same request twice at once, as when an answer is lost, makes one home.
+  const [made, again] = await Promise.all([
+    ok(bagas, "POST", `${shared}/copy`, make),
+    ok(bagas, "POST", `${shared}/copy`, make),
+  ]);
+  expect(again).toEqual(made);
+  expect(made).toMatchObject({
+    name: "Kos Bagas",
+    role: "owner",
+    personal: false,
+    timeZone: "Asia/Makassar",
+  });
+  const his = `/homes/${made.id}`;
+  const { items } = await ok(bagas, "GET", `${his}/things`);
+  expect(items).toMatchObject([{ note: "nomor 77" }, { note: "nomor 77" }]);
+  // Each goes on where it stood: one month is paid already, and the payment itself stays behind.
+  expect(daysOf(await open(bagas, his))).toEqual(daysOf(await open(bagas, shared)));
+  expect((await ok(bagas, "GET", `${his}/entries`)).items).toEqual([]);
+
+  // Sari sees nothing of it, and what happens in one home does not reach the other.
+  expect(await codeOf(sari, "GET", `${his}/things`)).toBe("not_found");
+  expect((await ok(sari, "GET", "/homes")).items).toHaveLength(2);
+  expect(JSON.stringify(await ok(sari, "GET", `${shared}/history`))).not.toContain("Kos Bagas");
+  await ok(bagas, "POST", `${his}/things/${items[0].id}/delete`, { version: 1 });
+  expect((await ok(sari, "GET", `${shared}/things`)).items).toHaveLength(3);
+  await ok(sari, "POST", `${shared}/close`, { atOnce: false });
+  expect((await ok(bagas, "GET", `${his}/things`)).items).toHaveLength(1);
+  // While the old home is closing there is still time to take something along.
+  await ok(bagas, "POST", `${shared}/copy`, { ...make, clientId: uuid(), thingIds: [air.id] });
+  const { id: bagasId } = await ok(bagas, "GET", "/me");
+  await ok(bagas, "POST", `/homes/${home.id}/members/${bagasId}/leave`);
+  expect(await codeOf(bagas, "POST", `${shared}/copy`, { ...make, clientId: uuid() })).toBe("not_found");
+  expect((await ok(bagas, "GET", "/homes")).items).toHaveLength(2);
+});
+
+test("a private space makes no home, and nobody has more than 20", async () => {
+  const { sari, own, shared, add } = await start();
+  const [mine, ours] = [await add(own), await add(shared)];
+  expect(await codeOf(sari, "POST", `${own}/copy`, homeWith(mine.id))).toBe("not_allowed");
+  expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(mine.id))).toBe("not_found");
+  for (let i = 0; i < 19; i++) await ok(sari, "POST", `${shared}/copy`, homeWith(ours.id));
+  expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(ours.id))).toBe("full");
 });
 
 test("the same client id in both homes does not stop a thing from moving", async () => {

@@ -176,7 +176,7 @@ export const id = {
     leave: {
       action: "Keluar dari rumah ini",
       title: "Keluar dari {home}?",
-      text: "Kamu langsung tidak bisa melihat isinya lagi. Untuk kembali, kamu perlu undangan baru. Salinan catatannya bisa kamu unduh di Pengaturan selama 30 hari.",
+      text: "Kamu langsung tidak bisa melihat isinya lagi. Untuk kembali, kamu perlu undangan baru. Salinan catatannya bisa kamu unduh di Pengaturan selama 30 hari. Kalau tagihannya mau kamu teruskan di rumah baru, buat rumah barunya dulu.",
       done: "Kamu sudah keluar dari {home}.",
     },
   },
@@ -215,6 +215,25 @@ export const id = {
     successorText:
       "Kalau 60 hari tidak ada pemilik yang membuka aplikasi, penghuni lain bisa minta jadi pemilik dan menunggu 30 hari. Orang yang kamu pilih di sini cukup menunggu 14 hari.",
     nobody: "Tidak ada",
+  },
+  newHome: {
+    action: "Buat rumah baru dari sini",
+    offer: "Pindah atau mau punya catatan sendiri?",
+    offerText:
+      "Tagihan dan barang dari sini bisa kamu salin ke rumah baru, jadi tidak perlu dicatat ulang. {home} tetap seperti sekarang.",
+    title: "Rumah baru dari {home}",
+    text: "Penghuninya baru kamu. Sesudah disalin, kedua rumah terpisah: yang diubah atau dihapus di satu rumah tidak mengubah rumah yang lain.",
+    name: "Nama rumah baru",
+    what: "Yang ikut disalin",
+    comes:
+      "Jadwal, keterangan, dan catatan tiap barang ikut, juga nomor platnya. Pembayaran, bukti, dan riwayat tidak ikut. Tagihan yang baru dibayar sebagian dihitung penuh lagi.",
+    stay: "Kamu tetap jadi penghuni {home}, jadi pengingat dari sana tetap datang. Kamu bisa mematikannya di Pengaturan, atau keluar dari rumah itu.",
+    stayClosing: "Ini masih bisa sampai {home} dihapus.",
+    none: "Belum ada yang bisa disalin dari {home}.",
+    needsOne: "Nyalakan paling sedikit satu.",
+    go: "Buat rumah baru",
+    full: "Rumahmu sudah 20. Keluar dulu dari salah satunya, atau tutup yang tidak dipakai.",
+    done: "{home} sudah jadi dan sekarang terbuka di sini.",
   },
   closing: {
     banner: "Rumah ini ditutup. Isinya masih bisa dibaca sampai {day}, lalu dihapus.",

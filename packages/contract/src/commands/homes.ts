@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { limits } from "../limits.ts";
 import { homeTimeZone, id, listOf, moment, shortText, version } from "../values.ts";
 
 export const roles = ["owner", "member"] as const;
@@ -25,6 +26,15 @@ export const homesOfPerson = listOf(home).extend({ waiting: z.array(z.object({ i
 export type HomesOfPerson = z.infer<typeof homesOfPerson>;
 
 export const addHome = z.strictObject({ name: shortText, timeZone: homeTimeZone });
+/**
+ * A new home with a copy of these things, for somebody who goes their own way. The old home stays as it is, and
+ * the two have nothing in common afterwards. Payments, proofs and history stay behind.
+ */
+export const copyHome = z.strictObject({
+  clientId: id,
+  name: shortText,
+  thingIds: z.array(id).min(1).max(limits.things),
+});
 /** The zone counts only when the private space is new. */
 export const openPrivateSpace = z.strictObject({ timeZone: homeTimeZone });
 export const changeHome = z.strictObject({

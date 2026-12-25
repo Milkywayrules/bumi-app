@@ -778,6 +778,7 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     [`POST /things/${thing.id}/archive`]: { ...change, archived: true },
     [`POST /things/${thing.id}/share`]: { ...change, keep: "everything", to: home.id },
     [`POST /things/${thing.id}/copy`]: { clientId: uuid() },
+    "POST /copy": { clientId: uuid(), name: "x", thingIds: [thing.id] },
     [`POST /things/${thing.id}/schedules`]: { clientId: uuid(), title: "x", rule },
     [`PATCH /schedules/${schedule.id}`]: { ...change, title: "x" },
     "GET /occurrences?from=2027-01-01&to=2027-02-01": undefined,

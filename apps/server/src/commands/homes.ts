@@ -158,7 +158,7 @@ export async function mustFitOneMore(db: Db, personId: string): Promise<void> {
 
 type Named = { id: string; name: string };
 
-async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.input<typeof home>[]> {
+export async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.input<typeof home>[]> {
   const rows = await db
     .select({
       id: households.id,

@@ -1,17 +1,26 @@
-import { copyThing, id, limits, placeOfThing, shareThing } from "@app/contract";
-import { and, eq, sql } from "drizzle-orm";
+import { copyHome, copyThing, home as homeAnswer, id, limits, placeOfThing, shareThing } from "@app/contract";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { entries, events, files, households, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
 import { addDates, type DateRow, datesOf, type ScheduleRow } from "../planning.ts";
-import { type AtHome, type Homes, inHome, mustFit, sameVersion, thingRow, type ThingRow } from "./at-home.ts";
+import {
+  type AtHome,
+  type Homes,
+  inHome,
+  mustFit,
+  sameVersion,
+  thingRow,
+  type ThingRow,
+  waitForHome,
+} from "./at-home.ts";
 import { filesMustFit } from "./files.ts";
 import { isKept } from "./bin.ts";
-import { privateSpace } from "./homes.ts";
+import { homesOf, mustFitOneMore, privateSpace } from "./homes.ts";
 import { columnsOf, schedulesOf } from "./schedules.ts";
 
 const inThing = inHome.extend({ thingId: id });
 
-/** Between "Hanya saya" and a shared home. The rules are in docs/plan/data-model.md, "Private things". */
+/** Between "Hanya saya", a shared home and a new one. The rules are in docs/plan/data-model.md, "Private things". */
 export function shareCommands({ atHome, open }: Homes) {
   atHome(
     {
@@ -78,13 +87,60 @@ export function shareCommands({ atHome, open }: Homes) {
         .from(households)
         .where(eq(households.id, home.id));
       const to = await open(db, person, await privateSpace(db, person.id, here!.timeZone), true);
-      const copy =
-        (await copyOf(to, clientId)) ??
-        (await copyTo(at, to, row, clientId, { note: row.note, forWhom: row.forWhom, details: row.details }));
+      const copy = (await copyOf(to, clientId)) ?? (await copyTo(at, to, row, clientId, alongWith(row)));
       return { homeId: to.home.id, thingId: copy };
     },
   );
+
+  atHome(
+    {
+      method: "post",
+      path: "/copy",
+      name: "copyHome",
+      params: inHome,
+      body: copyHome,
+      answer: homeAnswer,
+      refuses: ["not_allowed", "full"],
+      alsoWhileClosing: true,
+    },
+    async (at, { body: { clientId, name, thingIds } }) => {
+      const { db, person } = at;
+      if (at.home.isPrivate) throw new Refusal("not_allowed");
+      // Nobody changes the old home in the middle, and a second request waits for the first.
+      await waitForHome(db, at.home.id);
+      const [before] = await db
+        .select({ homeId: things.householdId })
+        .from(things)
+        .where(and(eq(things.clientId, clientId), ne(things.householdId, at.home.id)));
+      if (before) return (await homesOf(db, person.id, before.homeId))[0]!;
+      const rows = await db
+        .select()
+        .from(things)
+        .where(
+          and(
+            eq(things.householdId, at.home.id),
+            inArray(things.id, thingIds),
+            isNull(things.deletedAt),
+            isNull(things.archivedAt),
+          ),
+        );
+      // The person chose from a page that is old by now.
+      if (rows.length < new Set(thingIds).size) throw new Refusal("not_found");
+      await mustFitOneMore(db, person.id);
+      const { rows: made } = await db.execute<{ id: string }>(
+        sql`select app.create_household(${name}, (select time_zone from app.household where id = ${at.home.id})) as id`,
+      );
+      const to = await open(db, person, id.parse(made[0]?.id), true);
+      // The first one carries the id of the request, so that a repeated request finds this home.
+      for (const [nr, row] of rows.entries())
+        await copyTo(at, to, row, nr === 0 ? clientId : crypto.randomUUID(), alongWith(row));
+      return (await homesOf(db, person.id, to.home.id))[0]!;
+    },
+  );
 }
+
+/** What everybody at home could read already, so it goes along for somebody who lives there. */
+const alongWith = ({ note, forWhom, details }: ThingRow) => ({ note, forWhom, details });
 
 /** True when this person moved the thing there already, and only the answer was lost. */
 async function cameFrom({ db, person }: AtHome, homeId: string, thingId: string): Promise<boolean> {

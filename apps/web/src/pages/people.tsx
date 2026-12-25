@@ -1,6 +1,6 @@
 import type { ClaimState, Home, Member } from "@app/contract";
-import { Button } from "@app/ui";
-import { useLoaderData, useRouteContext, useRouter } from "@tanstack/react-router";
+import { Button, ButtonLink } from "@app/ui";
+import { Link, useLoaderData, useRouteContext, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
@@ -100,6 +100,7 @@ function List({
         {iOwn && !claim.taken && atHome.some(({ role }) => role === "member") && (
           <Successor home={home} members={atHome.filter(({ role }) => role === "member")} />
         )}
+        <NewHomeOffer home={home} />
         {/* Until the owner from before cannot take it back any more, nobody can close it. */}
         {home.role === "owner" && !claim.taken && <End home={home} isAlone={members.length === 1} />}
       </div>
@@ -231,6 +232,22 @@ function Invitations({
       )}
       <Trouble problem={problem} full={t("full")} />
       {token && <InviteDialog home={home} token={token} onClose={() => setToken(null)} />}
+    </section>
+  );
+}
+
+/** For everybody who lives here, also while the home is closing. */
+function NewHomeOffer({ home }: { home: Home }) {
+  const t = useTranslations("newHome");
+  return (
+    <section className="grid gap-3">
+      <Heading>{t("offer")}</Heading>
+      <p>{t("offerText", { home: home.name })}</p>
+      <div>
+        <ButtonLink look="quiet" link={<Link to="/settings/new-home" />}>
+          {t("action")}
+        </ButtonLink>
+      </div>
     </section>
   );
 }

@@ -333,6 +333,17 @@ const people = createRoute({
   },
   component: lazyRouteComponent(() => import("./pages/people.tsx"), "People"),
 });
+const newHome = createRoute({
+  getParentRoute: () => inside,
+  path: "/settings/new-home",
+  loader: async ({ context: { session: known } }) => {
+    const { home: here } = known;
+    if (!here) throw redirect({ to: "/settings", replace: true });
+    const items = await whileAtHome(known, () => api.things(here.id));
+    return { home: here, things: items.filter(({ archivedAt }) => archivedAt === null) };
+  },
+  component: lazyRouteComponent(() => import("./pages/new-home.tsx"), "NewHome"),
+});
 const history = createRoute({
   getParentRoute: () => inside,
   path: "/settings/history",
@@ -385,6 +396,7 @@ export const routeTree = root.addChildren([
     reminders,
     settings,
     people,
+    newHome,
     history,
     bin,
     logo,

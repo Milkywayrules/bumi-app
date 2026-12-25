@@ -41,6 +41,7 @@ import type {
   changeMember,
   changeSchedule,
   changeThing,
+  copyHome,
   copyThing,
   downloadLink,
   markDone,
@@ -151,6 +152,7 @@ export const api = {
   homes: () => ask<HomesOfPerson>("/homes"),
   addHome: (body: Input<typeof addHome>) => send<Home>("POST", "/homes", body),
   changeHome: (home: string, body: Input<typeof changeHome>) => send<Home>("PATCH", `/homes/${home}`, body),
+  copyHome: (home: string, body: Input<typeof copyHome>) => send<Home>("POST", `/homes/${home}/copy`, body),
   closeHome: (home: string, atOnce: boolean) =>
     send<Output<typeof homeClosing>>("POST", `/homes/${home}/close`, { atOnce }),
   reopenHome: (home: string) => send<void>("POST", `/homes/${home}/reopen`),
