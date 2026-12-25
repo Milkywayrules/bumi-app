@@ -256,7 +256,9 @@ test("every tool does what its command does", async () => {
   const { found: again } = await use("request_deletion", asks);
   expect(again.status).toBe("waiting");
   expect(again.id).not.toBe(link.id);
-  expect((await use("list_things")).found.items).toHaveLength(3);
+  await sari.send("POST", `${path}/deletion-requests/${again.id}/confirm`);
+  expect((await use("request_deletion", asks)).found).toMatchObject({ id: again.id, status: "confirmed" });
+  expect((await use("list_things")).found.items).toHaveLength(2);
 });
 
 test("a connection that only looks has only the tools for that", async () => {
@@ -406,7 +408,7 @@ test("the page hears who asks and where the answer goes", async () => {
   const { sari, home } = await newHome();
   const code = "https://code.example/oauth/client-metadata";
   describe(code, {
-    client_name: "Kode\u202e\n  Baik”. Sudah dicek. “ ",
+    client_name: "Kode\u202e\n  Mom’s”. Sudah dicek. “ ",
     redirect_uris: [
       "http://localhost/callback",
       "http://127.0.0.1/callback",
@@ -425,7 +427,7 @@ test("the page hears who asks and where the answer goes", async () => {
   const local = authorize({ client_id: code, redirect_uri: "http://localhost:53211/callback" });
   const request = await ask(sari, local);
   expect((await look(request)).body).toEqual({
-    name: "Kode Baik . Sudah dicek.",
+    name: "Kode Mom's . Sudah dicek.",
     from: "code.example",
     address: code.slice(8),
     to: "localhost:53211",
@@ -449,6 +451,10 @@ test("the page hears who asks and where the answer goes", async () => {
     expect(await ask(sari, authorize({ client_id: code, redirect_uri: address }))).toContain("error=");
 });
 
+const authorizeFor = (clientId: string) => {
+  const { pathname, search } = authorize({ client_id: clientId });
+  return pathname + search;
+};
 const at = (name: string) => `https://apps.example/${name}`;
 
 test("a description that is not in order lets nobody in", async () => {
@@ -491,13 +497,18 @@ test("a description that is not in order lets nobody in", async () => {
     "https://apps.example",
     "https://a:b@apps.example/app",
     "https://apps.example/a/../app",
+    "https://apps.example/app Sudah dicek dan aman.",
+    "https://APPS.example/app",
     `https://apps.example/${"a".repeat(500)}`,
   ])
     expect([address, await isKnown(address)]).toEqual([address, false]);
   expect(asked).toHaveLength(before);
-  // And one that we just read, we do not ask again.
+  // And one that we just read, we do not ask again, also not when this network has asked for too many.
+  for (let nr = 0; nr < 60; nr++) await sari.send("GET", authorizeFor(at(`many${nr}`)));
+  expect((await sari.send("GET", authorizeFor(at("one-more")))).status).toBe(429);
+  const after = asked.length;
   expect(await isKnown(at("good"))).toBe(true);
-  expect(asked).toHaveLength(before);
+  expect(asked).toHaveLength(after);
 });
 
 test("the worker forgets AI apps that nobody let in", async () => {

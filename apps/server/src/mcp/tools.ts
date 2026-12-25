@@ -225,7 +225,7 @@ export const tools: Tool[] = [
       for (let nr = 0; nr < 5; nr++) {
         const clientId = newId(`request ${nr}`);
         asked = (await ask("POST", "/deletion-requests", { ...input, clientId })) as AskedDeletion;
-        if (asked.status === "waiting") break;
+        if (asked.status === "waiting" || asked.status === "confirmed") break;
       }
       return asked;
     },

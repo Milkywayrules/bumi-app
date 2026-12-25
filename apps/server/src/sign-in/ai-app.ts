@@ -43,7 +43,10 @@ export async function learnAiApp(
   clientId: string,
   mayFetch: () => Promise<void>,
 ): Promise<boolean> {
-  if (clientId.length > 500 || validateClientIdUrl(clientId) !== null || new URL(clientId).port) return false;
+  if (clientId.length > 500 || validateClientIdUrl(clientId) !== null) return false;
+  // The page shows this address, so it has to look like one, without spaces and in its only spelling.
+  const url = new URL(clientId);
+  if (url.href !== clientId || url.port) return false;
   const { rowCount } = await auth.query(
     "select from auth.oauth_client where client_id = $1 and updated_at > now() - interval '1 hour'",
     [clientId],
@@ -95,7 +98,8 @@ async function read(get: FetchDescription, clientId: string) {
 const cleanName = (name: string) =>
   name
     .toWellFormed()
-    .replaceAll(/[\p{C}\p{Zl}\p{Zp}\p{Pi}\p{Pf}„‟"]+/gu, " ")
+    .replaceAll("’", "'")
+    .replaceAll(/[\p{C}\p{Zl}\p{Zp}\p{Pi}\p{Pf}„‟"″‶〝〞〟＂❝❞ʺ]+/gu, " ")
     .replaceAll(/\s+/g, " ")
     .trim()
     .slice(0, 40)
