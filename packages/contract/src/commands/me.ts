@@ -21,7 +21,7 @@ export const tourVersion = 1;
 export const tourAnswer = z.strictObject({
   version: z.int().min(1).max(1000),
   status: z.enum(["done", "skipped", "later"]),
-  /** Where they stopped, from 0. */
+  /** Where they stopped, from 0, among the steps that they saw. A home with one bill has only three. */
   step: z.int().min(0).max(3),
 });
 export type TourAnswer = z.infer<typeof tourAnswer>;

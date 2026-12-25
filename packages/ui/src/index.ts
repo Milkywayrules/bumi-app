@@ -18,5 +18,6 @@ export { Scene } from "./scene.tsx";
 export { SoftCard } from "./soft-card.tsx";
 export { type State, Status } from "./status.tsx";
 export { SwitchRow } from "./switch-row.tsx";
+export { focusHeading } from "./focus.ts";
 export { Tour, type TourStep } from "./tour.tsx";
 export { Logo } from "./logo.tsx";

@@ -59,7 +59,7 @@ export const en = {
     example: "See an example first",
   },
   example: {
-    notice: "This is a made-up home. Press anything you like, because nothing is saved.",
+    notice: "This is a made-up home. Press anything you like. Nothing gets added to your own home.",
     pressed: "This is only an example. In your own home, this button really works.",
     own: "Add your first bill",
   },

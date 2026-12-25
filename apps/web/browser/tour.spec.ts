@@ -64,8 +64,11 @@ test("not now is an answer too", async ({ page }) => {
   const { ask } = await signedIn(page);
   await newHome(ask, january);
   await page.goto("/");
-  await page.getByRole("button", { name: "Nanti saja" }).click();
+  await page.getByRole("button", { name: "Nanti saja" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByText("Mau diajak keliling sebentar?")).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+  await expect.poll(async () => (await ask("GET", "/me")).tour?.status).toBe("later");
   await page.reload();
   await expect(heading(page)).toBeVisible();
   await expect(page.getByText("Mau diajak keliling sebentar?")).toHaveCount(0);
@@ -131,17 +134,35 @@ test("with less motion the light jumps", async ({ page }) => {
   for (const duration of durations) expect(Number.parseFloat(duration)).toBeLessThan(0.01);
 });
 
-test("without a connection the question still goes away", async ({ page, mistakes }) => {
-  const { ask } = await signedIn(page, { locale: "en" });
-  await newHome(ask, january);
-  await page.goto("/");
-  await looksRight(page);
-  await page.route("**/api/v1/me", (route) =>
-    route.request().method() === "PATCH" ? route.abort() : route.continue(),
-  );
-  await page.getByRole("button", { name: "Not now" }).click();
-  await expect(page.getByText("Want a quick look around?")).toHaveCount(0);
-  expect(mistakes.splice(0)).toHaveLength(1); // the browser notes the request that failed
+for (const [answer, address] of [
+  ["Nanti saja", "/"],
+  ["Escape", "/?tour=true"],
+] as const)
+  test(`without a connection the page stays after ${answer}`, async ({ page, context, mistakes }) => {
+    const { ask } = await signedIn(page);
+    await newHome(ask, january);
+    await page.goto(address);
+    await expect(heading(page)).toHaveText("Air telat 3 hari");
+    if (answer === "Escape") await expect(step(page)).toBeVisible();
+    else await expect(page.getByRole("button", { name: answer })).toBeVisible();
+    await context.setOffline(true);
+    if (answer === "Escape") await page.keyboard.press(answer);
+    else await page.getByRole("button", { name: answer }).click();
+    await expect(page.getByText("Mau diajak keliling sebentar?")).toHaveCount(0);
+    await expect(step(page)).toHaveCount(0);
+    // The browser notes the answer that did not arrive, and then the questions after it.
+    await expect.poll(() => mistakes.length).toBeGreaterThan(1);
+    await expect(heading(page)).toHaveText("Air telat 3 hari");
+    await expect(heading(page)).toBeFocused();
+    await context.setOffline(false);
+    mistakes.splice(0);
+  });
+
+test("the example opens while the server is away", async ({ page, mistakes }) => {
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 502, body: "" }));
+  await page.goto("/contoh");
+  await expect(heading(page)).toHaveText("Listrik 2 hari lagi");
+  mistakes.splice(0);
 });
 
 test("the example reads well in English", async ({ page }) => {

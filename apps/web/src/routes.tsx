@@ -20,7 +20,7 @@ const root = createRootRouteWithContext()({
   beforeLoad: async ({ location }): Promise<{ session: Session | null }> => {
     // These must also work while the server cannot say who somebody is.
     const path = location.pathname.toLowerCase().replace(/\/$/, "");
-    if (path === "/stop-email" || path === "/pajak-kendaraan") {
+    if (["/stop-email", "/pajak-kendaraan", "/contoh"].includes(path)) {
       const slow = new Promise<null>((done) => void setTimeout(done, 3000, null));
       return { session: await Promise.race([session().catch(() => null), slow]) };
     }

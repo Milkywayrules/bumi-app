@@ -60,7 +60,8 @@ export const id = {
     example: "Lihat contohnya dulu",
   },
   example: {
-    notice: "Ini rumah contoh dan isinya karangan. Kamu boleh pencet-pencet, tidak ada yang tersimpan.",
+    notice:
+      "Ini rumah contoh dan isinya karangan. Kamu boleh pencet-pencet, tidak ada yang masuk ke catatanmu.",
     pressed: "Ini cuma contoh. Di rumahmu sendiri, tombol ini langsung jalan.",
     own: "Catat tagihan pertamamu",
   },

@@ -1,11 +1,11 @@
 import { type TourAnswer, tourVersion } from "@app/contract";
-import { Button, Tour } from "@app/ui";
+import { Button, focusHeading, Tour } from "@app/ui";
 import { useNavigate, useRouteContext, useRouter, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading } from "../page.tsx";
-import { forgetSession } from "../session.ts";
+import { refreshSession } from "../session.ts";
 
 type Step = "first" | "next" | "calendar" | "add" | "own";
 const steps = {
@@ -26,10 +26,9 @@ export function useTour(which: keyof typeof steps) {
   const answer = async (status: TourAnswer["status"], step = 0) => {
     if (!session) return;
     setHasAnswered(true);
-    // Without a connection we ask once more another day.
+    // Without a connection the page stays as it is, and we ask again another time.
     await api.changeMe({ tour: { version: tourVersion, status, step } }).catch(() => undefined);
-    forgetSession();
-    await router.invalidate();
+    if (await refreshSession()) await router.invalidate();
   };
   const tour = runs && (
     <Tour
@@ -56,7 +55,11 @@ export function useTour(which: keyof typeof steps) {
   return {
     tour,
     start: () => setRuns(true),
-    later: () => void answer("later"),
+    later: () => {
+      void answer("later");
+      // The button that had the focus is gone now.
+      requestAnimationFrame(() => focusHeading({ preventScroll: true }));
+    },
     /** Whoever answered once is not asked again. */
     isOffered: !runs && !hasAnswered && session !== null && session.me.tour?.version !== tourVersion,
   };
