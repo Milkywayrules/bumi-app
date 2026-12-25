@@ -6,7 +6,7 @@ Continuous flow, with no sprints, estimates or standups. Work is pulled when the
 
 | What | Where |
 | --- | --- |
-| What we work toward | A milestone, named after its outcome |
+| What we work toward | The stages in [the plan](plan/README.md#build-order) |
 | One piece of work | An issue that fits one pull request |
 | The state of all work | `python3 scripts/board.py` |
 | What was decided, and what we learned | `docs/decisions/` and `docs/lessons/`, listed by `bash scripts/list.sh` |
@@ -22,13 +22,10 @@ stateDiagram-v2
   NotShaped --> Ready: has checks, nothing blocks it
   NotShaped --> Blocked: names an open issue
   Blocked --> Ready: that issue closes
-  Ready --> InProgress: captain assigns a thread
-  InProgress --> InReview: reviewed, pull request open
-  InReview --> InProgress: a check fails
+  Ready --> InReview: a thread built it, reviews passed, pull request open
   InReview --> Done: merged
-  InProgress --> Ready: thread stopped, notes in the issue
-  InProgress --> WaitsForOwner: on the owner's list
-  WaitsForOwner --> InProgress: answered
+  Ready --> WaitsForOwner: on the owner's list
+  WaitsForOwner --> Ready: answered
   Done --> NotShaped: it comes back
   Done --> [*]
 ```
@@ -47,9 +44,9 @@ Blocked by #12
 
 The board gives a state only to issues and pull requests of the crew. Text by strangers, comments included, is an idea at most and never a task note.
 
-Only two labels are set by hand: `doing` when a thread starts, and `needs-owner` when only the owner can answer. Everything else follows from checklists, links and pull requests. An issue that will not be done is closed as not planned, with a reason.
+The only label set by hand is `needs-owner`, when only the owner can answer. Everything else follows from checklists, links and pull requests. Which thread builds what stands in the captain's list of threads. An issue that will not be done is closed as not planned, with a reason.
 
-**Ready** means that someone can say what is true afterwards, how to check it and what is left out. **Done** means that the checks pass, a fresh reviewer has read the final commit, `ci` is green, nothing else still says the old thing, and the report says what was not checked. A milestone closes only after the tester has used the result. While there is no screen yet, a builder who did not write it follows the checks instead.
+**Ready** means that someone can say what is true afterwards, how to check it and what is left out. **Done** means that the checks pass, a fresh reviewer has read the final commit, `ci` is green, nothing else still says the old thing, and the report says what was not checked. A stage is finished only after Nilam, the tester, has used the result.
 
 A one-page spec comes first when the work is risky, changes the API contract or the data model, or needs more than three issues.
 
@@ -57,12 +54,11 @@ A one-page spec comes first when the work is risky, changes the API contract or 
 
 | Open at the same time | Limit |
 | --- | --- |
-| Issues in progress | 2 at first. The captain raises it, up to 4, in `scripts/board.py` while conflicts and rework stay rare |
+| Threads that build | 2 at first. The captain raises it, up to 4, while conflicts and rework stay rare |
 | Pull requests in review | 3. At 3, builders help to finish them |
 | Questions with the owner | 3. The rest is decided by the captain or waits |
-| Outcomes | 1 |
 
-Research, reviews and drafts that only add their own files don't count as in progress. The board shows when a limit is broken, and the captain keeps to them.
+Research, reviews and drafts that only add their own files don't count. The board shows when one of the last two is broken, and the captain keeps to them.
 
 ## Side by side without collisions
 
@@ -108,7 +104,7 @@ A bug starts with a failing test. A security problem is never a public issue: it
 ```mermaid
 stateDiagram-v2
   [*] --> Staging: merged to main
-  Staging --> Checked: tester goes through the milestone
+  Staging --> Checked: tester goes through the stage
   Staging --> Staging: problem found and fixed
   Checked --> OwnerApproves: first launch
   Checked --> Production: later releases
@@ -135,7 +131,7 @@ stateDiagram-v2
   Measured --> Idea
 ```
 
-A change after the approval cancels it. Drafts, plans, timing and numbers stay in the private project files.
+A batch goes to the owner once a week at most. A change after the approval cancels it. Drafts, plans, timing and numbers stay in the private project files.
 
 ## Questions for the owner
 
@@ -157,9 +153,9 @@ The crew earns more freedom one kind of action at a time: after five approvals i
 
 ## Retrospective
 
-After each milestone, after each P0, and once a week while we build. Laras leads it and has not written the code.
+After each stage and after each P0. Laras leads it and has not written the code.
 
 1. Collect the lessons, reopened issues, review findings and corrections from the owner since the last one.
 2. For each lesson, ask whether the mistake came back. If it did, move it to a [stronger guard](lessons/README.md).
-3. Delete a rule that nobody needed. Rules grow faster than they are used.
-4. Write at most three changes, each as an issue or in the same pull request, and add them to the weekly report.
+3. Ask every thread which members, skills and rules it used, and what cost time. Delete what nobody needed, because rules grow faster than they are used.
+4. Write the changes, each as an issue or in the same pull request, and add them to the report.

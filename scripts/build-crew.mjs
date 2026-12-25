@@ -24,14 +24,14 @@ function readPart(folder, name) {
   const path = `crew/${folder}/${name}.md`;
   if (/^[a-z][a-z-]*$/.test(name) && existsSync(join(root, path))) return read(path);
   errors.push(`crew/roster.json uses "${name}", but ${path} does not exist`);
-  return "";
+  return null;
 }
 
 function parseRole(name) {
   const text = readPart("roles", name);
-  const match = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const match = text?.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (!match) {
-    if (text) errors.push(`crew/roles/${name}.md needs a header between --- lines`);
+    if (text !== null) errors.push(`crew/roles/${name}.md needs a header between --- lines`);
     return null;
   }
   const fields = Object.fromEntries(
@@ -47,13 +47,13 @@ function checkMember(id, member) {
   const where = `crew/roster.json: "${id}"`;
   if (!/^[a-z]+$/.test(id)) errors.push(`${where} must be lowercase letters`);
   for (const key of Object.keys(member)) {
-    if (!["team", "role", "personalities", "joins"].includes(key)) errors.push(`${where} has an unknown field "${key}"`);
+    if (!["team", "role", "personalities", "helper"].includes(key)) errors.push(`${where} has an unknown field "${key}"`);
   }
   if (id === leader ? member.team !== null : !teams.includes(member.team)) {
     errors.push(`${where} needs a team: ${id === leader ? "null" : teams.join(", ")}`);
   }
-  if ("joins" in member && (typeof member.joins !== "string" || !member.joins.trim() || id === leader)) {
-    errors.push(`${where} needs a condition in "joins", and the ${leader} cannot wait`);
+  if ("helper" in member && (member.helper !== true || id === leader)) {
+    errors.push(`${where}: "helper" can only be true, and the ${leader} is not a helper`);
   }
   if (typeof member.role !== "string") errors.push(`${where} needs a role`);
   if (!Array.isArray(member.personalities) || member.personalities.length === 0) {
@@ -64,16 +64,17 @@ function checkMember(id, member) {
 function build(id, member) {
   const role = parseRole(member.role);
   const tones = member.personalities.map((name) => {
-    const text = readPart("personalities", name).trim();
+    const text = (readPart("personalities", name) ?? "").trim();
     if (!text) errors.push(`crew/personalities/${name}.md is empty`);
     if (text.split("\n").length > maxPersonalityLines) {
       errors.push(`crew/personalities/${name}.md is longer than ${maxPersonalityLines} lines`);
     }
     return `**${name[0].toUpperCase()}${name.slice(1)}.** ${text.replace(/\n/g, " ")}`;
   });
-  // The captain leads the others and is not loaded as a helper. A member with "joins" still waits.
-  if (!role || id === leader) return null;
+  if (!role) return null;
   if (!role.body) errors.push(`crew/roles/${member.role}.md has no text below its header`);
+  // The captain leads the others and is not loaded as a helper, so only the text counts.
+  if (id === leader) return null;
   if (!role.title || !role.description || !role.tools) {
     errors.push(`crew/roles/${member.role}.md needs a title, a description and tools`);
     return null;
@@ -83,7 +84,8 @@ function build(id, member) {
   }
   if (role.model && !models.includes(role.model)) errors.push(`crew/roles/${member.role}.md has an unknown model "${role.model}"`);
   if (role.effort && !efforts.includes(role.effort)) errors.push(`crew/roles/${member.role}.md has an unknown effort "${role.effort}"`);
-  if (member.joins) return null;
+  // The descriptions of helpers are loaded in every session, so only those that threads call are built.
+  if (!member.helper) return null;
   const name = id[0].toUpperCase() + id.slice(1);
   return `---
 name: ${id}

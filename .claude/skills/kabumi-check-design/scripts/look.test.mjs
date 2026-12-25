@@ -45,16 +45,16 @@ test("finds planted faults and takes pictures", { skip: !chrome && "no Chrome" }
     <div style="width:80px;overflow:hidden;white-space:nowrap">A label that is much too long</div>
     ${'<div class="card"></div>'.repeat(5)}<div style="width:600px">wide</div><div style="position:relative;height:30px"><span>First</span><span style="position:absolute;left:10px;top:0">Second</span></div><button style="width:30px;height:60px">B</button><p style="position:relative;left:-60px;width:200px">Too far left</p><a href="#main" style="position:absolute;left:-999px">Skip</a>
     <div style="width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><a href="#row" style="display:block;height:50px"><span>Inside a clipped row</span></a></div><div role="radio" style="width:10px;height:60px">R</div><div style="height:600px;overflow:auto"><div style="height:3000px"></div></div><div style="position:relative;height:30px"><b>24</b><svg width=16 height=16 style="position:absolute;left:4px;top:2px"><circle r=8 /></svg></div>
-    <button style="width:50px;height:50px;padding:0;white-space:nowrap">Catat pengeluaran</button><a href="x" style="display:contents">Boxless</a><br><button style="height:50px"><svg width=16 height=16></svg> Fine</button><img src="missing.png" width=50 height=50><script>console.error("planted")</script>`);
+    <button style="width:50px;height:50px;padding:0;white-space:nowrap">Catat pengeluaran</button><br><a href="x" style="display:contents"><span>Boxless</span></a><br><div style="display:flex;width:200px"><button style="width:100px;height:50px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Shortened on the left side</button><button style="width:100px;height:50px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Shortened on the right side</button></div><div style="position:relative;height:60px"><div style="overflow:hidden;height:20px"><span style="position:absolute;top:30px;left:0">Escaped menu</span></div><span style="position:absolute;top:30px;left:0">Under it</span></div><button style="height:50px"><svg width=16 height=16></svg> Fine</button><img src="missing.png" width=50 height=50><script>console.error("planted")</script>`);
   const { phone, desktop } = await look(file, { out: join(dir, "out"), wait: 0 });
   assert.match(phone.scrolls_sideways, /390 px/);
   assert.equal(desktop.scrolls_sideways, false);
   assert.deepEqual(phone.outside_the_screen, ["wide", "Too far left"]);
-  assert.deepEqual(phone.cut_off_text, ["A label that is much too long", "Inside a clipped row"]);
+  assert.deepEqual(phone.cut_off_text, ["A label that is much too long", "Inside a clipped row", "Shortened on the left side", "Shortened on the right side"]);
   assert.deepEqual(phone.text_under_13px, ["Tiny words"]);
   assert.deepEqual(phone.targets_under_24px, ["Close: 20x20", "R: 10x60"]);
   assert.deepEqual(phone.targets_under_44px, ["B: 30x60"]);
-  assert.deepEqual(phone.words_that_collide, ["First / Second"]);
+  assert.deepEqual(phone.words_that_collide, ["First / Second", "Escaped menu / Under it"]);
   assert.deepEqual(phone.words_over_an_icon, ["24"]);
   assert.deepEqual(phone.words_wider_than_their_button, ["Catat pengeluaran"]);
   assert.equal(phone.said_more_than_once["Same words"], 2);
