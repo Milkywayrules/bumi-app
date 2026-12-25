@@ -48,8 +48,8 @@ export function Frame() {
 }
 
 function Outside() {
-  // The scene of the first page needs room beside its picture.
-  const width = useLocation().pathname === "/" ? "max-w-5xl" : "max-w-2xl";
+  // The scene of the first page and of the example needs room beside its picture.
+  const width = ["/", "/contoh"].includes(useLocation().pathname) ? "max-w-5xl" : "max-w-2xl";
   return (
     <>
       <header className={`mx-auto flex ${width} items-center justify-between gap-4 p-4`}>
@@ -83,7 +83,7 @@ function Inside({ session: { me, home, waiting } }: { session: Session }) {
         label={t("label")}
         places={[
           { icon: "home", label: t("home"), link: <Link to="/" /> },
-          { icon: "calendar", label: t("calendar"), link: <Link to="/calendar" /> },
+          { icon: "calendar", label: t("calendar"), link: <Link to="/calendar" data-tour="calendar" /> },
           { icon: "list", label: t("things"), link: <Link to="/things" /> },
           { icon: "people", label: t("settings"), link: <Link to="/settings" /> },
         ]}

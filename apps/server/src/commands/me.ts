@@ -6,6 +6,7 @@ import {
   logoLook,
   me,
   officialLogo,
+  tourAnswer,
 } from "@app/contract";
 import { eq, sql } from "drizzle-orm";
 import type { Pool } from "pg";
@@ -63,11 +64,12 @@ async function readMe(db: Db, person: Person, now: Date): Promise<z.input<typeof
       logo: personSettings.logo,
       logoExtra: personSettings.logoExtra,
       logoExtraUntil: personSettings.logoExtraUntil,
+      tour: personSettings.tour,
     })
     .from(people)
     .innerJoin(personSettings, eq(personSettings.personId, people.id))
     .where(eq(people.id, person.id));
-  const { logo, logoExtra, logoExtraUntil, remindAt, ...rest } = row!;
+  const { logo, logoExtra, logoExtraUntil, remindAt, tour, ...rest } = row!;
   const isOver = logoExtraUntil === null || logoExtraUntil < dayIn(rest.timeZone, now);
   return {
     ...rest,
@@ -75,6 +77,8 @@ async function readMe(db: Db, person: Person, now: Date): Promise<z.input<typeof
     email: person.email,
     // An older server can meet a name that only the newer one knows.
     logo: logoLook.safeParse(logo).data ?? officialLogo,
+    // The database starts with an empty object.
+    tour: tourAnswer.safeParse(tour).data ?? null,
     logoExtra: isOver ? null : (logoExtraNames.find((name) => name === logoExtra) ?? null),
   };
 }

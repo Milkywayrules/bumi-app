@@ -26,6 +26,7 @@ export function Settings() {
   const { session } = useRouteContext({ from: "/inside" });
   const { me, home, homes, waiting, personal } = session;
   const mine = useTranslations("private");
+  const tour = useTranslations("tour");
   const copies = useTranslations("downloads");
   const connect = useTranslations("connect");
   const { programs } = useLoaderData({ from: "/inside/settings" });
@@ -85,6 +86,14 @@ export function Settings() {
         </Part>
         <Part title={t("look")}>
           <Look me={me} />
+        </Part>
+        <Part title={tour("again")}>
+          <p className="text-ink-quiet">{tour("againText")}</p>
+          <div>
+            <ButtonLink look="quiet" link={<Link to="/" search={{ tour: true }} />}>
+              {tour("start")}
+            </ButtonLink>
+          </div>
         </Part>
         <Part title={copies("title")}>
           <Downloads />

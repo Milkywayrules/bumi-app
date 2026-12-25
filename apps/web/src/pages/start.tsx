@@ -13,9 +13,14 @@ export function Start() {
         title={<PageTitle title={t("title")} />}
         detail={t("intro", { name: brand.name })}
         actions={
-          <ButtonLink look="scene" link={<Link to="/sign-in" />}>
-            {t("signIn")}
-          </ButtonLink>
+          <>
+            <ButtonLink look="scene" link={<Link to="/sign-in" />}>
+              {t("signIn")}
+            </ButtonLink>
+            <ButtonLink look="scene-quiet" link={<Link to="/contoh" />}>
+              {t("example")}
+            </ButtonLink>
+          </>
         }
       />
       <p className="mt-6 text-ink-quiet">{t("notYet")}</p>

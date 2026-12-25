@@ -929,6 +929,38 @@
                         "flower",
                         null
                       ]
+                    },
+                    "tour": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "done",
+                            "skipped",
+                            "later"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "status",
+                        "step"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -940,7 +972,8 @@
                     "remindAt",
                     "iconPack",
                     "logo",
-                    "logoExtra"
+                    "logoExtra",
+                    "tour"
                   ]
                 }
               }
@@ -1086,6 +1119,35 @@
                     ],
                     "additionalProperties": false
                   },
+                  "tour": {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "done",
+                          "skipped",
+                          "later"
+                        ]
+                      },
+                      "step": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 3
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "status",
+                      "step"
+                    ],
+                    "additionalProperties": false
+                  },
                   "logoExtra": {
                     "type": [
                       "string",
@@ -1228,6 +1290,38 @@
                         "flower",
                         null
                       ]
+                    },
+                    "tour": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "done",
+                            "skipped",
+                            "later"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "status",
+                        "step"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -1239,7 +1333,8 @@
                     "remindAt",
                     "iconPack",
                     "logo",
-                    "logoExtra"
+                    "logoExtra",
+                    "tour"
                   ]
                 }
               }

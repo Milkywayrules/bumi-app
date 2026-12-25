@@ -42,9 +42,14 @@ async function whileAtHome<Data>(known: Session, load: () => Promise<Data>): Pro
 
 // Strangers get the first page without what only people with an account need.
 const Home = lazyRouteComponent(() => import("./pages/home.tsx"), "Home");
+/** Starts the tour with the page. */
+const withTour = ({ tour }: Record<string, unknown>): { tour?: true | undefined } => ({
+  tour: tour === true ? true : undefined,
+});
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
+  validateSearch: withTour,
   component: function StartOrHome() {
     return home.useRouteContext().session ? <Home /> : <Start />;
   },
@@ -145,6 +150,14 @@ const vehicleTax = createRoute({
   getParentRoute: () => root,
   path: "/pajak-kendaraan",
   component: lazyRouteComponent(() => import("./pages/vehicle-tax.tsx"), "VehicleTax"),
+});
+
+/** For everybody, like the page above. */
+const example = createRoute({
+  getParentRoute: () => root,
+  path: "/contoh",
+  validateSearch: withTour,
+  component: lazyRouteComponent(() => import("./pages/example.tsx"), "Example"),
 });
 
 /** Everything below needs somebody who is signed in. */
@@ -385,6 +398,7 @@ export const routeTree = root.addChildren([
   deletion,
   stopEmail,
   vehicleTax,
+  example,
   inside.addChildren([
     add,
     addOne,
