@@ -33,7 +33,9 @@ export function Scene({ item, title, detail, more, actions }: Props) {
         <div className="type-display text-scene wrap-anywhere [&>*]:text-[length:inherit] [&>*]:font-[inherit]">
           {title}
         </div>
-        <p className="mt-2.5 mb-4 font-medium md:mt-3.5 md:mb-6 md:text-lg">
+        {/* A little wider than the buttons, or a usual sentence with its link just misses one line at 360 px.
+            In px, because larger text would push the words past the edge. */}
+        <p className="-mx-[8px] mt-2.5 mb-4 font-medium md:mx-0 md:mt-3.5 md:mb-6 md:text-lg">
           <span>{detail}</span>
           {more && (
             <>

@@ -52,7 +52,7 @@ function Outside() {
   const width = ["/", "/contoh"].includes(useLocation().pathname) ? "max-w-5xl" : "max-w-2xl";
   return (
     <>
-      <header className={`mx-auto flex ${width} items-center justify-between gap-4 p-4`}>
+      <header className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4`}>
         <Link to="/" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold">
           <Logo className="size-10" />
           {brand.name}
@@ -138,7 +138,7 @@ function LanguageChoice() {
   const t = useTranslations("app");
   const { locale, choose } = useLanguage();
   return (
-    <fieldset className="flex gap-1">
+    <fieldset className="flex min-w-0 flex-wrap gap-1">
       <legend className="sr-only">{t("language")}</legend>
       {locales.map((one) => (
         <label
