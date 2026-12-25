@@ -1,6 +1,6 @@
-# Bumi
+# Kabumi
 
-Bumi is an open source web app for the everyday business of running a home: bills, vehicles, appliances, and the dates nobody should have to remember alone. It is made for households in Indonesia first, in Indonesian and English.
+Kabumi is an open source web app for the everyday business of running a home: bills, vehicles, appliances, and the dates nobody should have to remember alone. It is made for households in Indonesia first, in Indonesian and English.
 
 **Status: planning.** There is nothing to install yet.
 
@@ -13,7 +13,7 @@ Bumi is an open source web app for the everyday business of running a home: bill
 - **Shared households**, where everyone sees the same list.
 - **A command line tool and an MCP server**, so that an AI assistant can help, with a person confirming every deletion.
 
-Bumi records and reminds. It never moves money.
+Kabumi records and reminds. It never moves money.
 
 ## Find your way
 
@@ -27,4 +27,4 @@ Bumi records and reminds. It never moves money.
 
 ## License
 
-[AGPL-3.0](LICENSE). You may use, change and host Bumi. If you offer a changed version to others over a network, you must share your changes under the same license.
+[AGPL-3.0](LICENSE). You may use, change and host Kabumi. If you offer a changed version to others over a network, you must share your changes under the same license.

@@ -22,9 +22,9 @@ This repository holds the parts that a plugin cannot provide: the always-on rule
 
 | Skill | Use it for |
 | --- | --- |
-| [bumi-write-like-a-human](../.claude/skills/bumi-write-like-a-human/SKILL.md) | Every text that people read, in Indonesian and English |
-| [bumi-design-screen](../.claude/skills/bumi-design-screen/SKILL.md) | Every new or reworked screen: brief, lo-fi, look, object drawings, hi-fi, prototype |
-| [bumi-check-design](../.claude/skills/bumi-check-design/SKILL.md) | Every design before the owner sees it: pictures, measurements and a judge with fresh eyes |
+| [kabumi-write-like-a-human](../.claude/skills/kabumi-write-like-a-human/SKILL.md) | Every text that people read, in Indonesian and English |
+| [kabumi-design-screen](../.claude/skills/kabumi-design-screen/SKILL.md) | Every new or reworked screen: brief, lo-fi, look, object drawings, hi-fi, prototype |
+| [kabumi-check-design](../.claude/skills/kabumi-check-design/SKILL.md) | Every design before the owner sees it: pictures, measurements and a judge with fresh eyes |
 
 ## Copied from others
 
@@ -60,7 +60,7 @@ What we take from the two reference repositories:
 
 | From | Pattern |
 | --- | --- |
-| Both | One folder for each skill, named after its command, with a shared prefix. Ours is `bumi-`. |
+| Both | One folder for each skill, named after its command, with a shared prefix. Ours is `kabumi-`. |
 | Both | `disable-model-invocation: true` for a command that only a person should start. |
 | dioilham-skills | A short skill fits one screen: one line on the situation, then the exact shape of the answer. |
 | dioilham-skills | The name says what the person means, such as `dio-stop-exploring-pick-one`. |
@@ -72,7 +72,7 @@ We leave out their integrity hashes and version files. Those protect skills that
 
 ```markdown
 ---
-name: bumi-<what-it-does>
+name: kabumi-<what-it-does>
 description: <What it does>. Use when <the situations that should start it>.
 ---
 

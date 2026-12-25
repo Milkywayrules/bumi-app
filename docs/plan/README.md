@@ -1,6 +1,6 @@
 # Technical plan
 
-How Bumi is built, for the people who build it. The [product proposal](../research/household-features/product-proposal.md) says what and why. This plan says how, and in which order.
+How Kabumi is built, for the people who build it. The [product proposal](../research/household-features/product-proposal.md) says what and why. This plan says how, and in which order.
 
 | Read | For |
 | --- | --- |
@@ -77,7 +77,7 @@ deploy           one Dockerfile, a compose file for every environment, and a tes
 
 `packages/contract` imports nothing from the others, and `apps/web` never imports from `apps/server`. `scripts/check-layout.mjs` checks this and says what each part may import.
 
-**The name can still change.** It appears in `packages/contract/src/brand.ts` (product name, short name, name of the command, support address) and in the setting `PUBLIC_URL`. Packages are called `@app/…`, tables, roles, buckets, scopes and settings have neutral names. A check fails when the name appears anywhere else in the code.
+**The code knows the name in one place,** `packages/contract/src/brand.ts` (product name, short name, name of the command, support address). Packages are called `@app/…`, and tables, roles, buckets, scopes and settings have neutral names. A check fails when the name appears anywhere else in `apps` or `packages`. The services in `deploy/` carry it too, see [the decision](../decisions/2026-12-25-the-name-is-kabumi.md).
 
 ## Build order
 

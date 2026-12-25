@@ -75,7 +75,7 @@ A proof goes through our server in both directions, and nobody ever gets an addr
 ```mermaid
 sequenceDiagram
   participant A as AI app or CLI
-  participant B as Bumi
+  participant B as Kabumi
   actor P as Person
   A->>B: Connect
   B->>P: Sign in, choose one home, read or edit

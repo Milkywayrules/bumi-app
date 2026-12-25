@@ -1,6 +1,6 @@
 # Taste: what the owner decided
 
-Rules for the look of Bumi that came from the owner's choices and corrections. Read them before you design.
+Rules for the look of Kabumi that came from the owner's choices and corrections. Read them before you design.
 
 - **One big scene, large dates, a money list and soft cards.** [The decision](/docs/decisions/2026-12-24-look-of-the-app.md) has the parts and the reasons. Drawn household objects are the heart of it, because older people recognise them and young people enjoy them.
 - **The calendar stays.** Seeing which bill falls on which day is useful.
@@ -15,4 +15,4 @@ Rules for the look of Bumi that came from the owner's choices and corrections. R
 2. Write it for the next, different screen. "The water card needs more space" is too narrow, and "more space" is too wide.
 3. Add the reason. If the owner gave none, ask for it or write "reason not given".
 4. Write the decision, not what was said or how. This repository is public.
-5. If a script can check it, put it into `bumi-check-design` and shorten the rule.
+5. If a script can check it, put it into `kabumi-check-design` and shorten the rule.

@@ -5,9 +5,9 @@
 | File | For |
 | --- | --- |
 | [Dockerfile](Dockerfile) | The three images |
-| [compose.yaml](compose.yaml) | One environment: `bumi-web`, `bumi-server`, `bumi-worker`, `bumi-ops` |
+| [compose.yaml](compose.yaml) | One environment: `kabumi-web`, `kabumi-server`, `kabumi-worker`, `kabumi-ops` |
 | [compose.test.yaml](compose.test.yaml), [test.sh](test.sh) | Tries all of it, from an empty database to a restored backup |
-| [Caddyfile](Caddyfile) | What `bumi-web` sends itself, and what it hands to the server |
+| [Caddyfile](Caddyfile) | What `kabumi-web` sends itself, and what it hands to the server |
 | [staging.yml](../.github/workflows/staging.yml) | Every merge: build, try, publish, tell the server, look whether it arrived |
 
 ## A new environment
@@ -16,7 +16,7 @@ It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database alr
 
 1. After the very first merge, check that the three packages of the repository are public in GitHub, or the server may not download them. In a public repository they usually are.
 2. Make a resource of the type Docker Compose from this repository, branch `main`, file `deploy/compose.yaml`.
-3. **Turn on raw Compose deployment.** Without it, Coolify gives every part the settings of all. `bumi-server`, `bumi-worker` and `bumi-ops` then refuse to start, but `bumi-web` does not notice. If that ever happened, replace all passwords and keys.
+3. **Turn on raw Compose deployment.** Without it, Coolify gives every part the settings of all. `kabumi-server`, `kabumi-worker` and `kabumi-ops` then refuse to start, but `kabumi-web` does not notice. If that ever happened, replace all passwords and keys.
 4. Turn off automatic deployment, because the images are not ready at the moment of a push. Keep preview deployments off, because a stranger could bring another compose file.
 5. Fill in the settings below. Set no domain in Coolify, because the compose file already names it for the proxy.
 6. Copy `SERVICE_HEX_64_BACKUP` into the password manager of the owner. **Without it no backup can be read.** It must never change while old backups matter. When this environment replaces a lost one, enter its old key here before the first deployment.
@@ -28,13 +28,13 @@ It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database alr
    | `weekly/` | 34 days | 35 days |
    | `journal/` | 59 days | 60 days |
 
-8. Deploy. Run `env` in the terminal of `bumi-web`, and look that it shows no password or key.
-9. Give each sign in the alarm service the time from [the plan](../docs/plan/hosting.md#alarms). Then stop `bumi-worker` for 15 minutes and look whether the owner gets the email.
+8. Deploy. Run `env` in the terminal of `kabumi-web`, and look that it shows no password or key.
+9. Give each sign in the alarm service the time from [the plan](../docs/plan/hosting.md#alarms). Then stop `kabumi-worker` for 15 minutes and look whether the owner gets the email.
 
 | Setting | Value |
 | --- | --- |
 | `APP_ENV` | `staging` or `production` |
-| `STACK_NAME` | A different one for each environment, such as `bumi-staging` |
+| `STACK_NAME` | A different one for each environment, such as `kabumi-staging` |
 | `IMAGE_TAG` | `staging`, which follows every merge |
 | `PUBLIC_HOST`, `PUBLIC_URL` | `<domain>` and `https://<domain>` |
 | `PROXY_NETWORK` | The id of this resource, from its address in Coolify. Coolify makes a network with that name for the proxy |
@@ -67,9 +67,9 @@ Set `IMAGE_TAG` to the full commit that worked, and deploy. The database stays a
 
 Try this on staging first. Stored copies are named after their time, such as `hourly/2027-01-20T080000Z`.
 
-1. Stop `bumi-server` and `bumi-worker`. If the old database still works, wait two minutes, so that `bumi-ops` stores the last notes about what was erased and who left.
-2. Make a new, empty database next to the old one. Keep the old one. On another database server the logins are missing, so before this, start `bumi-worker` there once with any other empty database. It makes them.
-3. In the terminal of `bumi-ops`, fetch the copy. After a loss, name the last good one instead of `newest`, because an empty new app makes copies too. Do the same when `newest` fails or is far bigger than usual.
+1. Stop `kabumi-server` and `kabumi-worker`. If the old database still works, wait two minutes, so that `kabumi-ops` stores the last notes about what was erased and who left.
+2. Make a new, empty database next to the old one. Keep the old one. On another database server the logins are missing, so before this, start `kabumi-worker` there once with any other empty database. It makes them.
+3. In the terminal of `kabumi-ops`, fetch the copy. After a loss, name the last good one instead of `newest`, because an empty new app makes copies too. Do the same when `newest` fails or is far bigger than usual.
 
    ```bash
    node src/fetch-backup.ts newest /tmp/backup
@@ -83,7 +83,7 @@ Try this on staging first. Stored copies are named after their time, such as `ho
 
 5. Beside the copy lies `/tmp/backup.sql`. It erases again what was erased since then, also homes whose 30 days were over, keeps away who left, and ends all sessions, AI connections and open invitations. The fetch says how much of each it repeats:
 
-   - `unread` is more than 0: something is missing, or somebody planted a file. The log above names each. `bumi-ops` logs `journal stored` with the name of every part that is ours. Ignore a name only when its logs reach back to that time and do not have it.
+   - `unread` is more than 0: something is missing, or somebody planted a file. The log above names each. `kabumi-ops` logs `journal stored` with the name of every part that is ours. Ignore a name only when its logs reach back to that time and do not have it.
    - `erased` is far more than people could have thrown away: stop, because somebody can have broken in. Then leave the lines with `'-infinity'` out.
 
    ```bash
@@ -94,4 +94,4 @@ Try this on staging first. Stored copies are named after their time, such as `ho
 
    Then remove both files, also when a step failed: `rm /tmp/backup /tmp/backup.sql`
 
-6. Change `DATABASE_NAME` and `DATABASE_ADMIN_URL` to the new name, and deploy the whole resource. A restart is not enough: it keeps the old settings, and `bumi-ops` would go on copying the old database.
+6. Change `DATABASE_NAME` and `DATABASE_ADMIN_URL` to the new name, and deploy the whole resource. A restart is not enough: it keeps the old settings, and `kabumi-ops` would go on copying the old database.

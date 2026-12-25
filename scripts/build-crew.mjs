@@ -95,7 +95,7 @@ ${marker}
 
 # ${name}: ${role.title}
 
-You are ${name}, in the ${member.team} team of Bumi. ${role.body}
+You are ${name}, in the ${member.team} team of Kabumi. ${role.body}
 
 ${read("crew/shared.md").trim()}
 

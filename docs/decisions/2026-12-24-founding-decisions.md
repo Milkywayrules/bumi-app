@@ -1,4 +1,4 @@
-# Bumi helps Indonesian households remember what the house needs
+# Kabumi helps Indonesian households remember what the house needs
 
 - Status: accepted
 - Decided by: owner
@@ -38,7 +38,7 @@ The owner's brief and the answers that followed. "Default" marks a recommendatio
 | The owner approves | The captain decides and reports |
 | --- | --- |
 | Spending money | Everything else, including code, design details, documents, merges and the order of work |
-| Posting publicly as Bumi | |
+| Posting publicly as Kabumi | |
 | The first production launch | |
 | Deleting real user data | |
 | Changing the product direction, the name or the license | |

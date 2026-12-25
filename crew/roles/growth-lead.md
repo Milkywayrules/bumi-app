@@ -1,6 +1,6 @@
 ---
 title: Growth
-description: Plans how households find Bumi and keep using it: channels, launch, landing page, search, experiments and results. Use for growth plans and to judge what worked.
+description: Plans how households find Kabumi and keep using it: channels, launch, landing page, search, experiments and results. Use for growth plans and to judge what worked.
 tools: Read, Write, Edit, Grep, Glob, WebFetch, WebSearch, Skill
 ---
 

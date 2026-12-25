@@ -1,6 +1,6 @@
-# Working in Bumi
+# Working in Kabumi
 
-Bumi helps a household keep track of its bills, vehicles and appliances. The owner decides what Bumi becomes and never touches the code. The captain runs the work and reports to the owner.
+Kabumi helps a household keep track of its bills, vehicles and appliances. The owner decides what Kabumi becomes and never touches the code. The captain runs the work and reports to the owner.
 
 ## Start of a session
 
@@ -49,7 +49,7 @@ Many branches run at once, so prefer a new file over editing a shared one.
 
 ## Words
 
-Load the [bumi-write-like-a-human](.claude/skills/bumi-write-like-a-human/SKILL.md) skill for every text that people read. The app speaks Indonesian by default, and English. Write each language from the idea, never as a translation.
+Load the [kabumi-write-like-a-human](.claude/skills/kabumi-write-like-a-human/SKILL.md) skill for every text that people read. The app speaks Indonesian by default, and English. Write each language from the idea, never as a translation.
 
 ## Finishing work
 
