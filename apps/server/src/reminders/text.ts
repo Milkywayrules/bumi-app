@@ -12,8 +12,9 @@ const mostLines = 20;
  */
 export const harmless = (text: string) =>
   text
+    .replaceAll(/(?!\s)[\p{Cc}\p{Cf}]/gu, "") // first, because one can stand between two spaces
     .replaceAll(/\s+/g, " ")
-    .replaceAll(/[\p{Cc}\p{Cf}]/gu, "")
+    .trim()
     .replaceAll("://", " ")
     // A letter written as %63 is a letter again in an address.
     .replaceAll(/[%\uFE6A\uFF05](?=[0-9a-f\uFF10-\uFF19\uFF21-\uFF26\uFF41-\uFF46]{2})/giu, "% ")

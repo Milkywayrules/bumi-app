@@ -21,8 +21,10 @@ export function CardDialog({ item, name, day, onClose }: Props) {
     try {
       await navigator.share({ files: [picture] });
     } catch (error) {
-      // Somebody who closes the list of apps did not make a mistake.
-      if (!(error instanceof DOMException && error.name === "AbortError")) say({ text: t("shareFailed") });
+      // Somebody who closes the list of apps, or presses twice, did not make a mistake.
+      const isFine =
+        error instanceof DOMException && ["AbortError", "InvalidStateError"].includes(error.name);
+      if (!isFine) say({ text: t("shareFailed") });
     }
   };
   return (
