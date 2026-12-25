@@ -127,6 +127,8 @@ test("nobody leaves others without an owner, unless the home is closing", async 
   expect(await goes(sari)).toEqual({ Kos: "leave" });
   await ok(sari, "POST", "/me/delete");
   expect((await ok(bagas, "GET", "/homes")).items).toHaveLength(1);
+  // It keeps nobody, although it has no owner.
+  await ok(bagas, "POST", `/homes/${home.id}/members/${bagas.id}/leave`);
 });
 
 test("with another owner it goes, and a home where somebody just left keeps its 30 days", async () => {
@@ -142,4 +144,39 @@ test("with another owner it goes, and a home where somebody just left keeps its 
   expect(await count(`app.household where id = '${empty.id}' and ${open}`)).toBe(1);
   expect(await count(`app.household where id = '${two.id}' and deleted_at is null`)).toBe(1);
   expect(await count(`app.person_setting where person_id = '${sari.id}'`)).toBe(0);
+});
+
+test("nothing stays that a running command made, or that broke halfway", async () => {
+  const sari = await signIn("sari");
+  const personal = (await ok(sari, "POST", "/private-space", { timeZone: "Asia/Jakarta" })).id;
+  const home = await newHome(sari, "Rumah");
+  // The step in the database is done, and the one after it broke. A second try finishes it.
+  const erase = async (who: Someone) => {
+    const client = await admin.connect();
+    await client.query("select set_config('app.person_id', $1, false)", [who.id]);
+    await client.query("select app.erase_me()");
+    client.release(true);
+  };
+  await erase(sari);
+  expect((await sari.browser.send("GET", "/api/v1/me")).status).toBe(200);
+  await ok(sari, "POST", "/me/delete");
+  expect((await sari.browser.send("GET", "/api/v1/me")).status).toBe(401);
+
+  // Or nobody tries again, and two commands were late.
+  const bagas = await signIn("bagas");
+  await erase(bagas);
+  const { rows } = await admin.query(
+    `insert into app.household (name, time_zone, personal_of)
+     values ('x', 'Asia/Jakarta', $1), ('y', 'Asia/Jakarta', null) returning id`,
+    [bagas.id],
+  );
+  const late = rows.map(({ id }) => id as string);
+  for (const id of late) await letIn({ id }, bagas, "owner");
+  await work();
+  await work();
+  await work();
+  expect((await bagas.browser.send("GET", "/api/v1/me")).status).toBe(401);
+  expect(await count(`app.person_setting where person_id in ('${sari.id}', '${bagas.id}')`)).toBe(0);
+  expect(await count(`app.household where id in ('${personal}', '${home.id}', '${late[0]}')`)).toBe(0);
+  expect(await count(`app.household where id = '${late[1]}' and erase_after > now()`)).toBe(1);
 });

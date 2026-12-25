@@ -655,7 +655,7 @@ export const en = {
     action: "Delete account",
     title: "Delete your account?",
     now: 'Your account goes right away, and nobody can bring it back. Everything under "Only me", your reminders and the copies you have not downloaded go with it. Download a copy first if you still need your notes.',
-    erase: "{homes} goes too, because nobody else is there.",
+    erase: "{homes} will go too, because nobody else is there.",
     leave: "You leave {homes}. What you wrote down there stays for the others, without your name.",
     done: "Your account is gone",
     after: "Thank you for trying this. If you want to start again, the same email works for a new account.",

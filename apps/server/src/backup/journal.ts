@@ -167,7 +167,10 @@ delete from auth."user" u using said
 delete from auth.code;
 commit;
 -- Somebody can have become an owner after this copy, and the one before has left. See deploy/README.md.
+-- Where nobody lives any more, the worker closes the home by itself.
 select id as home_without_owner from app.household h where not exists (
   select from app.membership m where m.household_id = h.id and m.role = 'owner' and m.left_at is null
+) and exists (
+  select from app.membership m where m.household_id = h.id and m.approved_at is not null and m.left_at is null
 );
 `;

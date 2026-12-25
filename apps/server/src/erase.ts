@@ -28,6 +28,19 @@ const isOver = sql`t.deleted_at < now() - interval '30 days'`;
  */
 export async function eraseHomes(pool: Pool, storage: FileStorage, stopped?: AbortSignal): Promise<void> {
   const db = drizzle(pool);
+  // A command that still ran while somebody ended their account can have made a home, and a restored backup can
+  // bring one back. Nobody could ever open or close it.
+  await db.execute(sql`
+    update app.household h set deleted_at = coalesce(h.deleted_at, now()), erase_after = '-infinity'
+    from app.person p left join app.person_setting s on s.person_id = p.id
+    where p.id = h.personal_of and (h.erase_after is null or h.erase_after > now())
+      and (p.erased_at is not null or s.erase_requested_at is not null)
+  `);
+  await db.execute(sql`
+    update app.household h set deleted_at = coalesce(h.deleted_at, now()), erase_after = now() + interval '30 days'
+    where h.erase_after is null and h.personal_of is null and not exists (select from app.membership m
+      where m.household_id = h.id and m.approved_at is not null and m.left_at is null)
+  `);
   await db.execute(sql`
     insert into app.journal (kind, object)
     select 'erase', ${line("household")} from app.household t
@@ -101,6 +114,8 @@ async function eraseAccount(db: NodePgDatabase, storage: FileStorage, id: string
     await tx.execute(sql`delete from app.telegram_link where person_id = ${id}`);
     await tx.execute(sql`delete from app.channel where person_id = ${id}`);
     await tx.execute(sql`delete from app.delivery where person_id = ${id}`);
+    // What the program called itself, such as the name of a laptop.
+    await tx.execute(sql`update app.ai_connection set client_name = '' where person_id = ${id}`);
     await tx.execute(sql`delete from app.consent where person_id = ${id}`);
     // The row stays without a name, because old payments of others point to it.
     await tx.execute(sql`update app.person set name = null, erased_at = now() where id = ${id}`);
