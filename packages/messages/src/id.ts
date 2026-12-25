@@ -938,7 +938,8 @@ export const id = {
     whichHome: "Yang boleh dibuka",
     private:
       "Semua isi “Hanya saya” jadi bisa dibaca program ini dan siapa pun yang bisa memakai komputernya.",
-    ownerSees: "Pemilik rumah bisa melihat bahwa kamu menyambungkan program, dan kapan terakhir dipakai.",
+    ownerSees:
+      "Pemilik rumah bisa melihat bahwa kamu menyambungkan program, boleh apa saja, dan kapan terakhir dipakai. Pemilik juga bisa memutuskannya.",
     may: "Yang boleh dilakukan",
     look: "Melihat saja",
     change: "Melihat dan mengubah",
@@ -961,6 +962,7 @@ export const id = {
       "Jalankan lagi perintahnya di terminal, lalu buka halaman yang baru. Setiap permintaan berlaku 10 menit.",
     noHome: "Belum ada yang bisa dibuka",
     noHomeText: "Catat satu tagihan dulu, lalu jalankan lagi perintahnya.",
+    waitingText: "Pemilik rumah belum mengizinkanmu masuk. Setelah diizinkan, jalankan lagi perintahnya.",
     closingText: "Rumahmu sedang ditutup, jadi tidak bisa disambungkan ke program.",
     toStart: "Ke halaman awal",
     list: "Program yang tersambung",

@@ -55,8 +55,7 @@ function build(): Command {
     .helpOption("-h, --help", t("help"))
     .helpCommand(false)
     .configureHelp({ styleTitle: (title) => headings[title] ?? title })
-    .exitOverride()
-    .action(() => root.help({ error: true }));
+    .exitOverride();
   const add = (name: keyof typeof abouts, argument?: "which" | "name") => {
     const command = root
       .command(name)
@@ -114,7 +113,14 @@ function build(): Command {
     if (json) return outJson(thing);
     out(`${clean(thing.name)} (${thing.kind})`);
     if (thing.note) out(clean(thing.note));
-    outTable(thing.schedules.map((one) => [one.title, often(one.rule), money(one.expectedIdr), codeOf(one)]));
+    outTable(
+      thing.schedules.map((one) => [
+        one.title,
+        often(one.rule),
+        one.expectedIdr === null ? "" : money(one.expectedIdr),
+        codeOf(one),
+      ]),
+    );
     const last = await api.inHome<Page<Entry>>("GET", `/entries?${search({ thingId: id, limit: "10" })}`);
     if (last.items.length === 0) return;
     out(`\n${t("lastEntries")}`);

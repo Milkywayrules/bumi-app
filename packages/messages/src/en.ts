@@ -935,7 +935,8 @@ export const en = {
     whichHome: "What it may open",
     private:
       "This program can then read everything in “Only me”, and so can anybody who can use its computer.",
-    ownerSees: "The owner of the home can see that you connected a program, and when it was last used.",
+    ownerSees:
+      "The owner of the home can see that you connected a program, what it may do and when it was last used, and can disconnect it.",
     may: "What it may do",
     look: "Only look",
     change: "Look and change",
@@ -958,6 +959,7 @@ export const en = {
     overText: "Run the command in the terminal again and open the new page. Each request lasts 10 minutes.",
     noHome: "There is nothing to open yet",
     noHomeText: "Add a bill first, then run the command again.",
+    waitingText: "The owner of the home hasn't let you in yet. Run the command again once they have.",
     closingText: "Your home is closing, so no program can be connected to it.",
     toStart: "Go to the start",
     list: "Connected programs",

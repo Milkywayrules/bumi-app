@@ -49,7 +49,7 @@ function ToStart() {
 
 type AskProps = { session: Session; request: string; address: string; onOver: () => void };
 
-function Ask({ session: { me, home, homes, personal }, request, address, onOver }: AskProps) {
+function Ask({ session: { me, home, homes, waiting, personal }, request, address, onOver }: AskProps) {
   const t = useTranslations("connect");
   const mine = useTranslations("private")("title");
   const { busy, problem, run } = useWork();
@@ -80,7 +80,9 @@ function Ask({ session: { me, home, homes, personal }, request, address, onOver 
   if (!chosen)
     return (
       <Page title={t("noHome")}>
-        <p className="mt-4 max-w-lg">{t(homes.length > 0 ? "closingText" : "noHomeText")}</p>
+        <p className="mt-4 max-w-lg">
+          {t(homes.length > 0 ? "closingText" : waiting.length > 0 ? "waitingText" : "noHomeText")}
+        </p>
         <ToStart />
       </Page>
     );

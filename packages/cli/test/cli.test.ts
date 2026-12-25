@@ -19,6 +19,10 @@ test("it prints its version", () => {
   });
 });
 
+test("a command that does not exist is named", () => {
+  expect(run("dance").stderr).toContain("dance");
+});
+
 test("help is a result, so it goes to stdout", () => {
   expect(run("--help")).toEqual({ status: 0, stdout: expect.stringContaining("Usage:"), stderr: "" });
   // The app speaks Indonesian, unless the computer speaks English.
