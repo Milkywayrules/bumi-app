@@ -13,6 +13,7 @@ const more = [
   "property-tax",
   "rent",
   "insurance",
+  "driving-licence",
   "other",
 ] as const;
 /** What somebody can add now. The other templates follow with the pages that they need. */
@@ -28,6 +29,10 @@ export type Variant = (typeof variants)[keyof typeof variants][number];
 
 export const templateOf = (name: Exclude<BillName, "other"> | Variant, day: Day) => templateOn(name, day)!;
 
+/** They ask for more than a date, so each has a longer form. */
+export const vehicles = ["motorcycle", "car"] as const;
+export type VehicleName = (typeof vehicles)[number];
+
 export function ChooseBill({ on }: { on?: Day | undefined }) {
   const t = useTranslations("add");
   const link = (what: BillName) => <Link to="/add/$what" params={{ what }} search={on ? { on } : {}} />;
@@ -40,6 +45,14 @@ export function ChooseBill({ on }: { on?: Day | undefined }) {
             item={itemOf({ template: name, kind: "utility" })}
             name={t(`names.${name}`)}
             link={link(name)}
+          />
+        ))}
+        {vehicles.map((name) => (
+          <SoftCard
+            key={name}
+            item={itemOf({ template: name, kind: "vehicle" })}
+            name={t(`names.${name}`)}
+            link={<Link to="/add/vehicle/$what" params={{ what: name }} />}
           />
         ))}
       </ul>

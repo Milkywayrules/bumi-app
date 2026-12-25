@@ -8,6 +8,7 @@ import { askedFor, useWords } from "../say.ts";
 import { shrink } from "../shrink.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 import { AmountField, useAmounts } from "./amount-field.tsx";
+import { isWork, useDateName, useFinishLabel } from "./date-name.ts";
 import type { Household } from "./household.ts";
 import { useUndo } from "./undo.ts";
 
@@ -59,7 +60,13 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
   const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
   const wrong = useFieldError(problem);
   const fields = useTranslations("fields");
-  const thing = date.thing.name;
+  const thing = useDateName()(date);
+  const finish = useFinishLabel()(date);
+  const work = isWork(date);
+  const { countsKm } = date.schedule;
+  const isPaper = date.schedule.mode === "from_document";
+  const [km, setKm] = useState("");
+  const [newDue, setNewDue] = useState("");
   const undoOf = useUndo(homeId);
   const dayError = day === "" ? fields("required") : day > today ? fields("date_in_future") : undefined;
 
@@ -74,6 +81,8 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
         version: date.version,
         settledOn: day,
         payment: { amountIdr: read(amount), paidBy, partial },
+        ...(countsKm && { odometerKm: read(km)! }),
+        ...(isPaper && !partial && newDue !== "" && { newDueOn: newDue }),
       });
       const change = lastChange();
       // The second try after a lost answer gives back what the first one noted, so the form does not decide.
@@ -82,13 +91,13 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
       let text = isOpen
         ? t("partialDone", { thing, amount: words.money(noted ?? 0) })
         : next?.day
-          ? t("doneNext", { thing, day: words.day(next.day) })
-          : t("done", { thing });
+          ? t(work ? "workNext" : "doneNext", { thing, day: words.day(next.day) })
+          : t(work ? "workDone" : next?.needsDate ? "needsNewDue" : "done", { thing });
       if (file && entry) {
         setSending(true);
         // The payment is noted already, so a photo that fails must not look like a failed payment.
         await sendProof(homeId, entry, file).catch(
-          () => (text = t(isOpen ? "partPhotoFailed" : "photoFailed", { thing })),
+          () => (text = t(isOpen ? "partPhotoFailed" : work ? "workPhotoFailed" : "photoFailed", { thing })),
         );
         setSending(false);
       }
@@ -102,8 +111,8 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
     <Dialog
       open={open}
       onOpenChange={(next) => !busy && onOpenChange(next)}
-      title={t("title", { thing })}
-      description={t("text")}
+      title={t(work ? "workTitle" : "title", { thing })}
+      description={t(work ? "workText" : "text")}
       closeLabel={app("close")}
     >
       <form
@@ -112,29 +121,42 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
           event.preventDefault();
           // Without an amount nobody knows what is left.
           const needsAmount = partial && !read(amount);
-          setMissing(needsAmount);
-          if (!dayError && !needsAmount) void save();
+          const needsKm = countsKm && read(km) === null;
+          setMissing(needsAmount || needsKm);
+          if (!dayError && !needsAmount && !needsKm) void save();
         }}
         className="grid gap-5"
       >
+        {countsKm && (
+          <AmountField
+            label={t("km")}
+            help={t("kmHelp")}
+            name="km"
+            value={km}
+            onChange={setKm}
+            error={(missing && read(km) === null && fields("required")) || wrong("odometerKm")}
+          />
+        )}
         <AmountField
-          label={t("amount")}
+          label={t(work ? "cost" : "amount")}
           {...(!partial && { help: t("amountHelp") })}
           value={amount}
           onChange={setAmount}
           error={(missing && partial && !read(amount) && fields("required")) || wrong("amountIdr")}
         />
-        <SwitchRow
-          label={t("partial")}
-          detail={t("partialText")}
-          checked={partial}
-          onChange={(on) => {
-            setPartial(on);
-            // The whole amount is not a part, and two quick taps would leave a bill of nothing open.
-            if (on && amount === whole) setAmount("");
-            if (!on && amount === "") setAmount(whole);
-          }}
-        />
+        {!work && (
+          <SwitchRow
+            label={t("partial")}
+            detail={t("partialText")}
+            checked={partial}
+            onChange={(on) => {
+              setPartial(on);
+              // The whole amount is not a part, and two quick taps would leave a bill of nothing open.
+              if (on && amount === whole) setAmount("");
+              if (!on && amount === "") setAmount(whole);
+            }}
+          />
+        )}
         {household.several && (
           <div className="grid gap-2">
             {/* The group below has the same name for a screen reader. */}
@@ -145,7 +167,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
           </div>
         )}
         <TextField
-          label={t("day")}
+          label={t(work ? "workDay" : "day")}
           name="day"
           type="date"
           max={today}
@@ -153,6 +175,17 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
           onValueChange={setDay}
           error={dayError ?? wrong("settledOn")}
         />
+        {isPaper && !partial && (
+          <TextField
+            label={t("newDue")}
+            help={t("newDueHelp")}
+            name="new-due"
+            type="date"
+            value={newDue}
+            onValueChange={setNewDue}
+            error={wrong("newDueOn")}
+          />
+        )}
         <FileField
           label={t("photo")}
           help={t("photoHelp")}
@@ -164,7 +197,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
         />
         <Trouble problem={problem} />
         <Button type="submit" wide disabled={busy}>
-          {sending ? t("sending") : t(partial ? "savePart" : "save")}
+          {sending ? t("sending") : partial ? t("savePart") : finish}
         </Button>
       </form>
     </Dialog>

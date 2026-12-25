@@ -27,6 +27,7 @@ import type {
   Thing,
   WholeThing,
   addHome,
+  addEntry,
   addThing,
   changeDate,
   changeHome,
@@ -193,6 +194,8 @@ export const api = {
     send<Output<typeof settled>>("POST", `/homes/${home}/occurrences/${id}/skip`, body),
   markDone: (home: string, id: string, body: Input<typeof markDone>) =>
     send<Output<typeof settled>>("POST", `/homes/${home}/occurrences/${id}/done`, body),
+  addEntry: (home: string, body: Input<typeof addEntry>) =>
+    send<Entry>("POST", `/homes/${home}/entries`, body),
   entries: (home: string, thingId: string, after?: string) =>
     ask<Page<Entry>>(`/homes/${home}/entries?${search({ thingId, after })}`),
 

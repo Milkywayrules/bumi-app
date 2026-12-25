@@ -4,6 +4,7 @@ import { Link, useLoaderData, useNavigate, useSearch } from "@tanstack/react-rou
 import { useTranslations } from "use-intl";
 import { useLanguage } from "../language.tsx";
 import { Heading, PageTitle } from "../page.tsx";
+import { useDateName } from "../parts/date-name.ts";
 import { usePrivate } from "../parts/private.ts";
 import { useToThing } from "../parts/to-thing.tsx";
 import { askedFor, isLate, useWords } from "../say.ts";
@@ -21,6 +22,7 @@ export function Calendar() {
   const chosen = day ?? null;
   const { labelOf } = usePrivate();
   const linkTo = useToThing();
+  const nameOf = useDateName();
 
   const say = (date: DueDate) => (date.status === "open" ? words.when(date.day, today) : t("paid"));
   const marks: Record<Day, DayMark[]> = {};
@@ -29,7 +31,7 @@ export function Calendar() {
     (marks[date.day!] ??= []).push({
       item: itemOf(date.thing),
       state,
-      text: `${date.thing.name}, ${say(date)}`,
+      text: `${nameOf(date)}, ${say(date)}`,
     });
   }
   const holidays = Object.fromEntries(
@@ -68,7 +70,7 @@ export function Calendar() {
                   <BillRow
                     key={date.id}
                     item={itemOf(date.thing)}
-                    name={date.thing.name}
+                    name={nameOf(date)}
                     detail={chosen ? say(date) : `${words.day(date.day!)}, ${say(date)}`}
                     state={isLate(date, today) ? "late" : undefined}
                     {...(date.status === "open" && amount !== null && { amount: words.money(amount) })}

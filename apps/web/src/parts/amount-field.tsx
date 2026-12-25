@@ -10,15 +10,16 @@ type Props = {
   /** As it was typed. */
   value: string;
   onChange: (value: string) => void;
+  name?: string;
 };
 
-/** Money. It gets its dots when the person leaves it, so that nothing jumps while they type. */
-export function AmountField({ value, onChange, ...words }: Props) {
+/** Money or kilometres. It gets its dots when the person leaves it, so that nothing jumps while they type. */
+export function AmountField({ value, onChange, name = "amount", ...words }: Props) {
   const { read, write } = useAmounts();
   return (
     <TextField
       {...words}
-      name="amount"
+      name={name}
       inputMode="numeric"
       autoComplete="off"
       value={value}

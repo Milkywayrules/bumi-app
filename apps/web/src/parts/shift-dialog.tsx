@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api, lastChange } from "../api.ts";
 import { useWords } from "../say.ts";
+import { useDateName } from "./date-name.ts";
 import { useUndo } from "./undo.ts";
 import { Trouble, useFieldError, useSave } from "../work.tsx";
 
@@ -36,6 +37,7 @@ export function ShiftDialog({ homeId, today, date, repeats, several, open, onClo
   const { busy, problem, show, run } = useSave({ onOld: onClose });
   const wrong = useFieldError(problem);
   const undoOf = useUndo(homeId);
+  const nameOf = useDateName();
   const { id, version } = date;
   const work = {
     move: () => api.changeDate(homeId, id, { version, movedTo: movedTo === date.dueOn ? null : movedTo }),
@@ -60,7 +62,7 @@ export function ShiftDialog({ homeId, today, date, repeats, several, open, onClo
           void run(async () => {
             await work();
             const change = lastChange();
-            await show(t(`${way}.done`, { thing: date.thing.name, day: words.day(day) }), undoOf([change]));
+            await show(t(`${way}.done`, { thing: nameOf(date), day: words.day(day) }), undoOf([change]));
             onClose();
           });
         }}
