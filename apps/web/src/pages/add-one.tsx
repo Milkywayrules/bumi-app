@@ -7,7 +7,7 @@ import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { AddForm } from "../parts/add-form.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
-import { type BillName, templateOf, type Variant, variants } from "../parts/choose-bill.tsx";
+import { type BillName, templateOf, type Variant, variants } from "../parts/names.ts";
 import { useNewPlace } from "../parts/new-place.tsx";
 import { todayIn, useWords } from "../say.ts";
 import { useFieldError, useWork } from "../work.tsx";

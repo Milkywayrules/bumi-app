@@ -1,5 +1,5 @@
 import type { BinItem, Home } from "@app/contract";
-import { Button } from "@app/ui";
+import { Button, Empty } from "@app/ui";
 import { useLoaderData } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
@@ -30,7 +30,13 @@ function List({ home, items }: { home: Home; items: BinItem[] }) {
   return (
     <Page title={t("title")}>
       <p className="mt-3 text-lg text-ink-quiet">{home.personal ? onlyMe : home.name}</p>
-      <p className="mt-3 max-w-2xl text-ink-quiet">{t(items.length > 0 ? "text" : "empty")}</p>
+      {items.length > 0 ? (
+        <p className="mt-3 max-w-2xl text-ink-quiet">{t("text")}</p>
+      ) : (
+        <div className="mt-6">
+          <Empty face="asleep">{t("empty")}</Empty>
+        </div>
+      )}
       <ul className="mt-6 grid max-w-2xl list-none gap-2">
         {items.map((item) => {
           const { id, type, version, goneAt, entry } = item;

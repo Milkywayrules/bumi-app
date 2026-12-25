@@ -21,6 +21,9 @@ export const Late: Story = {
   args: { detail: "telat 3 hari", state: "late", amount: "Rp\u00a0128.500", action: pay },
 };
 export const Later: Story = { args: { item: "router", name: "Internet", amount: "Rp\u00a0385.000" } };
+export const Millions: Story = {
+  args: { item: "receipt", name: "Sewa rumah", detail: "7 hari lagi", amount: "Rp\u00a012.500.000" },
+};
 export const WithoutAmount: Story = {
   args: { item: "scooter", name: "Motor Bagas", detail: "Ganti oli 290 km lagi" },
 };

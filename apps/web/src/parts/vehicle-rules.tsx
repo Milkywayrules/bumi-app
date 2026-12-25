@@ -3,7 +3,7 @@ import { Choice, TextField } from "@app/ui";
 import { useTranslations } from "use-intl";
 import { useWords } from "../say.ts";
 import { NumberField, useAmounts } from "./amount-field.tsx";
-import type { VehicleName } from "./choose-bill.tsx";
+import type { VehicleName } from "./names.ts";
 import { useRules } from "./rules.ts";
 
 const work = ["oil", "service"] as const;

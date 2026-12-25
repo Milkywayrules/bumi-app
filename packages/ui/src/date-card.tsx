@@ -19,7 +19,7 @@ export function DateCard({ item, name, number, unit, link }: Props) {
       <span aria-hidden="true" className="type-outline ps-0.5 pe-3 text-[8.75rem] select-none">
         {number}
       </span>
-      <span className="relative flex min-h-43 w-31 flex-col items-center justify-between rounded-control bg-poster px-2 py-2.5 text-center leading-tight text-on-tint">
+      <span className="relative flex min-h-43 w-31 self-stretch flex-col items-center justify-between rounded-control bg-poster px-2 py-2.5 text-center leading-tight text-on-tint">
         <span className="text-sm font-semibold">
           <span className="sr-only">{number} </span>
           {unit}

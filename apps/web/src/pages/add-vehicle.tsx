@@ -7,7 +7,7 @@ import { api, ApiError } from "../api.ts";
 import { Page } from "../page.tsx";
 import { AddForm, RuleSwitches, useAdded } from "../parts/add-form.tsx";
 import { NumberField, useAmounts } from "../parts/amount-field.tsx";
-import type { VehicleName } from "../parts/choose-bill.tsx";
+import type { VehicleName } from "../parts/names.ts";
 import { useNewPlace } from "../parts/new-place.tsx";
 import {
   type Province,
