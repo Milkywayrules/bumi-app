@@ -66,6 +66,7 @@ test("a program asks, and only the person puts it into the bin", async () => {
   expect(status).toBe(200);
   expect(body).toEqual({
     id: body.id,
+    status: "waiting",
     url: `${publicUrl}/deletion/${home.id}/${body.id}`,
     expiresAt: expect.any(String),
   });
@@ -88,7 +89,7 @@ test("a program asks, and only the person puts it into the bin", async () => {
     id: body.id,
     status: "waiting",
     expiresAt: body.expiresAt,
-    program: { personId: expect.any(String), kind: "cli", name: "" },
+    program: { personId: expect.any(String), kind: "cli", from: null },
     reason: "Pemiliknya sudah setuju.",
     items: [
       {
@@ -123,7 +124,13 @@ test("a program asks, and only the person puts it into the bin", async () => {
 });
 
 test("a schedule and a payment are shown as they are, and go together", async () => {
-  const { path, sari, thing, entry, schedule, ask, look, decide } = await newHome();
+  const { path, sari, home, thing, entry, schedule, ask, look, decide } = await newHome();
+  await query(
+    adminUrl,
+    `insert into app.file (household_id, entry_id, name, media_type, bytes, status, uploaded_by, storage_key)
+     select $1, $2, 'x.pdf', 'application/pdf', 1, 'ready', person_id, $3 from app.membership where household_id = $1`,
+    [home.id, entry.id, "c".repeat(64)],
+  );
   const { body } = await ask([target("schedules", schedule), target("entries", entry)]);
   expect(await look(body.id)).toMatchObject({
     reason: null,
@@ -133,6 +140,7 @@ test("a schedule and a payment are shown as they are, and go together", async ()
         type: "entries",
         title: null,
         entry: { kind: "payment", happenedOn: "2027-01-02", amountIdr: 350_000, note: "lewat bank" },
+        proofs: 1,
       },
     ],
   });
@@ -307,6 +315,46 @@ test("the page says what a program renamed before it asked", async () => {
   expect((await look(his.id)).items).toMatchObject([
     { byProgram: true, formerNames: ["Listrik rumah"], thing: { name: "Percobaan" } },
   ]);
+  // Back to its name, so there is nothing to compare any more.
+  await program.call("PATCH", `/homes/${home.id}/things/${thing.id}`, { version: 3, name: "Listrik rumah" });
+  const { body: back } = await ask([target("entries", entry)]);
+  expect((await look(back.id)).items).toMatchObject([{ byProgram: true, formerNames: ["Percobaan"] }]);
+  await query(adminUrl, "update app.event set at = now() - interval '31 days' where object_id = $1", [
+    thing.id,
+  ]);
+  expect((await look(back.id)).items).toMatchObject([{ byProgram: false, formerNames: [] }]);
+});
+
+test("the page does not tell others at home the names from before somebody shared the thing", async () => {
+  const { sari, home, path, addThing, program, ask, look } = await newHome();
+  const { body: own } = await sari.send("POST", "/api/v1/private-space", { timeZone: "Asia/Jakarta" });
+  const mine = await addThing("Kado untuk Bagas", sari, `/api/v1/homes/${own.id}`);
+  const inPrivate = await connect(sari, own.id);
+  const { body: renamed } = await inPrivate.call("PATCH", `/homes/${own.id}/things/${mine.id}`, {
+    version: 1,
+    name: "Paket",
+  });
+  const shared = await sari.send("POST", `/api/v1/homes/${own.id}/things/${mine.id}/share`, {
+    keep: "everything",
+    version: renamed.version,
+    to: home.id,
+  });
+  expect(shared.status).toBe(200);
+  const { body: now } = await sari.send("GET", `${path}/things/${mine.id}`);
+  const { body } = await ask([target("things", now)]);
+  expect((await look(body.id)).items).toMatchObject([{ byProgram: false, formerNames: [] }]);
+  await program.call("PATCH", `/homes/${home.id}/things/${mine.id}`, { version: now.version, name: "Kotak" });
+  const { body: later } = await ask([target("things", { ...now, version: now.version + 1 })]);
+  expect((await look(later.id)).items).toMatchObject([{ byProgram: true, formerNames: ["Paket"] }]);
+});
+
+test("a program that is switched off in the same moment asks for nothing", async () => {
+  const { program, thing, home } = await newHome();
+  const row = `insert into app.deletion_request (household_id, connection_id, targets) values ($1, $2, $3)`;
+  const values = [home.id, program.id, JSON.stringify([target("things", thing)])];
+  await query(adminUrl, row, values);
+  await query(adminUrl, "update app.ai_connection set revoked_at = now() where id = $1", [program.id]);
+  await expect(query(adminUrl, row, values)).rejects.toThrow("switched off");
 });
 
 test("more than ten things need a fresh code", async () => {

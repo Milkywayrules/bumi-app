@@ -13,6 +13,7 @@ import type { z } from "zod";
 import { aiConnections, deletionRequests, entries, events, files, schedules, things } from "../db/tables.ts";
 import type { Db } from "../db/as-person.ts";
 import { Refusal } from "../http/refusal.ts";
+import { hostOf } from "../sign-in/ai-app.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 import { type AtHome, type HomeCommands, inHome, notInBin, sameVersion } from "./at-home.ts";
 
@@ -54,7 +55,7 @@ async function show(at: AtHome, { type, id: wanted }: Target): Promise<DeletionI
       .where(and(eq(entries.thingId, wanted), isNull(entries.deletedAt)));
     return {
       ...nothing,
-      ...(await changedByProgram(at, [wanted])),
+      ...(await changedByProgram(at, [wanted], [row!.name])),
       thing: row!,
       schedules: await inIt(schedules),
       entries: await inIt(entries),
@@ -67,7 +68,11 @@ async function show(at: AtHome, { type, id: wanted }: Target): Promise<DeletionI
       .from(schedules)
       .innerJoin(things, eq(things.id, schedules.thingId))
       .where(eq(schedules.id, wanted));
-    return { ...nothing, ...(await changedByProgram(at, [wanted, row!.thing.id])), ...row! };
+    return {
+      ...nothing,
+      ...(await changedByProgram(at, [wanted, row!.thing.id], [row!.title, row!.thing.name])),
+      ...row!,
+    };
   }
   const [row] = await db
     .select({
@@ -84,32 +89,40 @@ async function show(at: AtHome, { type, id: wanted }: Target): Promise<DeletionI
     .where(eq(entries.id, wanted));
   return {
     ...nothing,
-    ...(await changedByProgram(at, [wanted, row!.thing.id])),
+    ...(await changedByProgram(at, [wanted, row!.thing.id], [row!.thing.name])),
     ...row!,
     proofs: await proofs(eq(files.entryId, wanted)),
   };
 }
 
-/** A program that was tricked could give a bill a harmless name, and then ask to delete it. */
-async function changedByProgram({ db, home }: AtHome, ids: string[]) {
-  const changes = await db
-    .select({ before: events.before })
+/**
+ * A program that was tricked could give a bill a harmless name, and then ask to delete it. `now` are the names
+ * of today. What happened before somebody shared the thing stays private.
+ */
+async function changedByProgram({ db, home }: AtHome, ids: string[], now: (string | null)[]) {
+  const isShared = sql<boolean>`${events.after} ->> 'moved' = 'here'`;
+  const updates = await db
+    .select({ before: events.before, isShared })
     .from(events)
     .where(
       and(
         eq(events.householdId, home.id),
         inArray(events.objectId, ids),
         eq(events.action, "update"),
-        isNotNull(events.connectionId),
+        or(isNotNull(events.connectionId), isShared),
         gt(events.at, sql`now() - interval '30 days'`),
       ),
     )
     .orderBy(events.id);
+  const changes = updates.slice(updates.findLastIndex((one) => one.isShared) + 1);
   const names = changes.flatMap(({ before }) => {
     const { name, title } = before as { name?: string; title?: string };
     return name ?? title ?? [];
   });
-  return { byProgram: changes.length > 0, formerNames: [...new Set(names)] };
+  return {
+    byProgram: changes.length > 0,
+    formerNames: [...new Set(names)].filter((name) => !now.includes(name)),
+  };
 }
 
 const step = (db: Db, nr: string) => db.execute(sql`select set_config('app.step', ${nr}, true)`);
@@ -141,7 +154,7 @@ async function open(at: AtHome, requestId: string, hold = false) {
 
 async function shown(at: AtHome, { row, targets, status }: Awaited<ReturnType<typeof open>>) {
   const [program] = await at.db
-    .select({ personId: aiConnections.personId, kind: aiConnections.via, name: aiConnections.clientName })
+    .select({ personId: aiConnections.personId, kind: aiConnections.via, client: aiConnections.oauthClient })
     .from(aiConnections)
     .where(eq(aiConnections.id, row.connectionId));
   const items: DeletionItem[] = [];
@@ -150,7 +163,9 @@ async function shown(at: AtHome, { row, targets, status }: Awaited<ReturnType<ty
     id: row.id,
     status,
     expiresAt: row.expiresAt.toISOString(),
-    program: program ?? null,
+    program: program
+      ? { personId: program.personId, kind: program.kind, from: hostOf(program.client) }
+      : null,
     reason: row.reason,
     items,
   };
@@ -205,6 +220,7 @@ export function deletionsCommands(atHome: HomeCommands, publicUrl: string, mustB
       if (!row) throw new Refusal("not_found");
       return {
         id: row.id,
+        status: (await open(at, row.id)).status,
         url: `${publicUrl}/deletion/${home.id}/${row.id}`,
         expiresAt: row.expiresAt.toISOString(),
       };

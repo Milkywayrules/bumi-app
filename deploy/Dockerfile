@@ -28,7 +28,9 @@ COPY --from=server-files /out /app
 WORKDIR /app/apps/server
 USER node
 ARG APP_VERSION=dev
-ENV NODE_ENV=production APP_VERSION=$APP_VERSION
+# A stranger can name an address whose name server never answers. The library that reads it stops at 16 such
+# lookups, and Node does half as many at once as this number. Ours for the database must never wait behind them.
+ENV NODE_ENV=production APP_VERSION=$APP_VERSION UV_THREADPOOL_SIZE=64
 CMD ["node", "src/api.ts"]
 
 FROM postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5 AS ops

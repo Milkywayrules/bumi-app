@@ -45,6 +45,7 @@ export function buildApp(urls: LoginUrls, publicUrl: string, changed: Partial<Ne
     ai,
     auth,
     storedKey: storedKey(secret),
+    getDescription: async () => Response.error(),
     library: openLibrary(auth, { publicUrl, secret }),
     seal,
     sendMail: async (mail) => void mails.push(mail),

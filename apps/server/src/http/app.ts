@@ -26,9 +26,12 @@ import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.
 import { thingsCommands } from "../commands/things.ts";
 import { type Bot, webhookPath } from "../telegram/bot.ts";
 import { telegramWebhook } from "../telegram/webhook.ts";
+import { aiApps, mcpPath } from "../mcp/route.ts";
+import { insideCalls } from "../mcp/inside.ts";
 import type { FileStorage } from "../files/storage.ts";
 import type { Pool } from "pg";
 import { errorKind, log } from "../log.ts";
+import type { FetchDescription } from "../sign-in/ai-app.ts";
 import type { storedKey } from "../sign-in/library.ts";
 import { commands, type Env } from "./command.ts";
 import { Refusal } from "./refusal.ts";
@@ -43,6 +46,8 @@ export type Needs = SignInNeeds & {
   storedKey: ReturnType<typeof storedKey>;
   version: string;
   files: FileStorage;
+  /** How to get the description of an AI app that asks to be let in. */
+  getDescription: FetchDescription;
   /** Null when this environment has none, and then nobody is offered Telegram. */
   bot: Bot | null;
   /** Whether the database answers and has the tables that this version needs. */
@@ -63,11 +68,13 @@ const healthRoute = createRoute({
 export function createApp(needs: Needs): OpenAPIHono<Env> {
   const { version, isReady, publicUrl, library, web, ai, seal, files } = needs;
   const app = new OpenAPIHono<Env>();
+  const inside = insideCalls();
 
   app.use(async (c, next) => {
     const started = performance.now();
     // Made here, because a caller could put anything into a header.
     c.set("requestId", randomUUID());
+    c.set("inside", inside.callerOf(c.req.raw));
     await next();
     c.header("X-Request-Id", c.get("requestId"));
     c.header("Strict-Transport-Security", "max-age=31536000");
@@ -95,7 +102,8 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
     // A mail program has no page. It sends a signed token and no cookie, so there is nothing to steal.
     // Telegram has neither, and says a secret that we gave it.
     // A program says a key, which no browser adds by itself, and then its cookie does not count.
-    if ([stopEmailsPath, webhookPath, oauthPaths.token].includes(c.req.path) || hasKey(c)) return next();
+    if ([stopEmailsPath, webhookPath, oauthPaths.token, mcpPath].includes(c.req.path)) return next();
+    if (hasKey(c) || c.get("inside")) return next();
     if (changes && c.req.header("Origin") !== publicUrl) return refuse(c, new Refusal("wrong_origin"));
     await next();
   });
@@ -106,7 +114,11 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   });
 
   const [inBrowser, asProgram] = [personOf(library), programOf(needs)];
-  const ours = commands(app, (c) => (hasKey(c) ? asProgram(c) : inBrowser(c)));
+  const ours = commands(app, (c) => {
+    const known = c.get("inside");
+    if (known) return Promise.resolve(known);
+    return hasKey(c) ? asProgram(c) : inBrowser(c);
+  });
   const mustBeFresh = signInCommands(ours, needs);
   const now = needs.now ?? (() => new Date());
   meCommands(ours, web, now);
@@ -131,6 +143,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   shareCommands(homes);
   closingCommands(atHome, mustBeFresh);
   claimsCommands(atHome, mustBeFresh);
+  aiApps(app, needs, (request, person) => app.fetch(inside.as(person, request)), now);
 
   app.notFound((c) => refuse(c, new Refusal("not_found")));
   app.onError((error, c) => {

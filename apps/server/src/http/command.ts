@@ -10,7 +10,8 @@ import { inTurn } from "./turns.ts";
 export type Program = { connectionId: string; homeId: string; canWrite: boolean; isClosing: boolean };
 /** With a program there is no browser, so it has neither a session nor an address. */
 export type Person = { id: string; email: string; sessionId: string; program?: Program };
-export type Env = { Variables: { requestId: string } };
+/** `inside` is who asks, when a tool for AI apps calls a command. */
+export type Env = { Variables: { requestId: string; inside?: Person | undefined } };
 export type App = OpenAPIHono<Env>;
 
 /** Finds out who asks, or null. */

@@ -97,6 +97,7 @@ for part in bumi-web bumi-server; do
   ! has "$part" "ADMIN\|BACKUP\|WORKER\|SERVICE_" || fail "$part has the settings of another part"
 done
 has bumi-server DATABASE_WEB_URL || fail "looking at the settings does not work"
+has bumi-server "UV_THREADPOOL_SIZE=64" || fail "slow name servers can hold up the server"
 
 # The page
 curl -s "$site/" | grep -q '<div id="root"' || fail "the page is not ours"

@@ -129,7 +129,7 @@ test("a request that is out of date deletes nothing, also on a page that was ope
   await looksRight(page);
   await ask("PATCH", `/homes/${home.id}/things/${things[0]!.id}`, { version: 1, name: "Air PAM" });
   await press(page, "Delete");
-  await expect(title(page)).toHaveText("This has changed since");
+  await expect(title(page)).toHaveText("This request no longer counts");
   await looksRight(page);
 });
 

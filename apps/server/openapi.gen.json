@@ -18602,6 +18602,12 @@
                           "name": {
                             "type": "string"
                           },
+                          "from": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "canWrite": {
                             "type": "boolean"
                           },
@@ -18623,6 +18629,7 @@
                           "personId",
                           "kind",
                           "name",
+                          "from",
                           "canWrite",
                           "since",
                           "usedAt"
@@ -18748,6 +18755,940 @@
           },
           "403": {
             "description": "not_allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "broken",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/look": {
+      "post": {
+        "operationId": "lookAtProgram",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "request"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "onComputer": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "from",
+                    "address",
+                    "to",
+                    "onComputer"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sign_in_needed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "wrong_origin, not_allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "too_large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "about:blank"
+                      ]
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "wrong_code",
+                        "sign_in_needed",
+                        "fresh_code_needed",
+                        "not_allowed",
+                        "only_reads",
+                        "wrong_origin",
+                        "not_found",
+                        "stale",
+                        "changed_since",
+                        "already_closed",
+                        "bin_not_empty",
+                        "last_owner",
+                        "home_is_closing",
+                        "full",
+                        "gone",
+                        "too_large",
+                        "wrong_type",
+                        "too_many",
+                        "broken",
+                        "not_ready"
+                      ]
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "wrong_format",
+                              "too_short",
+                              "too_long",
+                              "too_small",
+                              "too_big",
+                              "not_an_option",
+                              "date_in_past",
+                              "date_in_future",
+                              "date_too_far",
+                              "odometer_required"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "status",
+                    "code",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "wrong_type",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -69792,6 +70733,16 @@
                       "type": "string",
                       "format": "uuid"
                     },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "confirmed",
+                        "refused",
+                        "outdated",
+                        "expired"
+                      ]
+                    },
                     "url": {
                       "type": "string"
                     },
@@ -69802,6 +70753,7 @@
                   },
                   "required": [
                     "id",
+                    "status",
                     "url",
                     "expiresAt"
                   ]
@@ -70859,14 +71811,17 @@
                             "mcp"
                           ]
                         },
-                        "name": {
-                          "type": "string"
+                        "from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "personId",
                         "kind",
-                        "name"
+                        "from"
                       ]
                     },
                     "reason": {
@@ -71746,14 +72701,17 @@
                             "mcp"
                           ]
                         },
-                        "name": {
-                          "type": "string"
+                        "from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "personId",
                         "kind",
-                        "name"
+                        "from"
                       ]
                     },
                     "reason": {
@@ -72742,14 +73700,17 @@
                             "mcp"
                           ]
                         },
-                        "name": {
-                          "type": "string"
+                        "from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "personId",
                         "kind",
-                        "name"
+                        "from"
                       ]
                     },
                     "reason": {

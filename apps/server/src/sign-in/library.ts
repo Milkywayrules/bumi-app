@@ -30,6 +30,9 @@ export const scopes = ["read", "write", "offline_access"] as const;
 
 /** What a key opens. A key for one of our addresses is worth nothing at another. */
 export const apiOf = (publicUrl: string) => `${publicUrl}/api`;
+export const mcpOf = (publicUrl: string) => `${publicUrl}/mcp`;
+/** How the library names itself in every answer. */
+export const issuerOf = (publicUrl: string) => `${publicUrl}/api/auth`;
 
 /** The connection that the person is making right now, so that the library writes it into the key. */
 const chosen = new AsyncLocalStorage<string>();
@@ -95,7 +98,10 @@ export function openLibrary(pool: Pool, { publicUrl, secret }: { publicUrl: stri
         },
         scopes: [...scopes],
         grantTypes: ["authorization_code", "refresh_token"],
-        resources: [{ identifier: apiOf(publicUrl), name: "api" }],
+        resources: [
+          { identifier: apiOf(publicUrl), name: "api" },
+          { identifier: mcpOf(publicUrl), name: "mcp" },
+        ],
         // `connections.ts` checks that a program asks for its own address.
         enforcePerClientResources: false,
         // We look at the connection in every call anyway. A signed key would only need more keys to guard.

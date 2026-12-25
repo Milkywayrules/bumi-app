@@ -97,9 +97,9 @@ function Ask({ session: { me, homes, personal }, homeId, asked }: AskProps) {
   const named =
     program === null || program.personId !== me.id
       ? t("somebody")
-      : program.kind === "cli"
+      : program.from === null
         ? connect("terminal", { name: brand.name })
-        : program.name;
+        : connect("app.from", { from: program.from });
   const [first] = items;
   return (
     <Page

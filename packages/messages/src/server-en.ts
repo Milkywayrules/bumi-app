@@ -66,7 +66,7 @@ export const serverEn = {
     program: {
       private: "“Only me”",
       subject: "A program is connected to {home}",
-      text: "The {name} command line tool was just connected to {home} with your account. {canWrite, select, true {It can see what you keep there, add to it and change it.} other {It can only look at what you keep there.}}\n\nWasn't that you? Disconnect it here: {url}",
+      text: "{from, select, none {The {name} command line tool} other {An AI app from {from}}} was just connected to {home} with your account. {canWrite, select, true {It can see what you keep there, add to it and change it.} other {It can only look at what you keep there.}}\n\nWasn't that you? Disconnect it here: {url}",
     },
     news: {
       wants_to_join: {

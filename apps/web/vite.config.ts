@@ -5,7 +5,8 @@ import { defineConfig } from "vite";
 import { headers } from "./headers.ts";
 
 // The browser tests start a server of their own.
-const proxy = { "/api": process.env["API_URL"] ?? "http://127.0.0.1:3000" };
+const server = process.env["API_URL"] ?? "http://127.0.0.1:3000";
+const proxy = { "/api": server, "/mcp": server, "/.well-known": server };
 
 export default defineConfig({
   plugins: [
