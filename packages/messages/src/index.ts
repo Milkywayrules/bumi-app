@@ -1,6 +1,6 @@
 /// <reference types="use-intl" />
 import type { Locale } from "@app/contract";
-import { id } from "./id.ts";
+import type { id } from "./id.ts";
 
 export type Sentences<T> = { readonly [Key in keyof T]: T[Key] extends string ? string : Sentences<T[Key]> };
 
@@ -9,7 +9,7 @@ export type Messages = Sentences<typeof id>;
 
 /** Loads one language only, so that nobody downloads the other one. */
 export const loadMessages: Record<Locale, () => Promise<Messages>> = {
-  id: () => Promise.resolve(id),
+  id: async () => (await import("./id.ts")).id,
   en: async () => (await import("./en.ts")).en,
 };
 

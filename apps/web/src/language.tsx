@@ -43,17 +43,23 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (shown?.locale === wanted) return;
     let current = true;
-    const load = async () => {
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const load = async (isSecond = false) => {
       const messages = await loadMessages[wanted]().catch(() => null);
       if (!current) return;
-      // The download failed. Indonesian is always here, and the next click tries again.
-      if (!messages) return want(shown?.locale ?? "id");
+      // The download failed. The language before stays, and the next click tries again.
+      if (!messages && (shown || wanted !== "id")) return want(shown?.locale ?? "id");
+      // Without any language there is nothing to show yet, so it goes on trying. Some browsers remember that a
+      // download failed, and forget it only with the page.
+      if (!messages)
+        return void (again = setTimeout(() => (isSecond ? location.reload() : void load(true)), 2_000));
       document.documentElement.lang = wanted;
       show({ locale: wanted, messages });
     };
     void load();
     return () => {
       current = false;
+      clearTimeout(again);
     };
   }, [wanted, shown]);
 

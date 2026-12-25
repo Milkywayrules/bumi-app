@@ -142,6 +142,23 @@ test.describe("with a browser in another language", () => {
   });
 });
 
+test.describe("when even the first language does not arrive", () => {
+  test.use({ locale: "id-ID" });
+
+  for (const [failures, how] of [
+    [1, "asks for it again"],
+    [2, "starts again after the second time"],
+  ] as const)
+    test(`the page ${how}`, async ({ page, mistakes }) => {
+      let tries = 0;
+      await page.route("**/id-*.js", (route) => (++tries <= failures ? route.abort() : route.continue()));
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tagihan rumah, tercatat rapi");
+      expect(tries).toBe(failures + 1);
+      mistakes.splice(0); // the browser notes the failed download
+    });
+});
+
 test.describe("while the other language loads", () => {
   test.use({ locale: "id-ID" });
 
