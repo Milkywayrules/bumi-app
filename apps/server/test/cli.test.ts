@@ -272,10 +272,14 @@ test("done never closes something else than what was named, or the next bill by 
   await json("add", "Air", "--date", day(-20), "--every", "1m");
   const late = ["done", "air", "--amount", "90000", "--on", day(-18)];
   expect([(await run(...late)).code, (await run(...late)).code]).toEqual([0, 2]);
-  // Water is often bought before the guessed day.
-  await json("add", "Galon", "--mode", "estimated", "--every", "7d", "--date", day(-6));
-  expect((await run("done", "galon", "--on", day(-5))).code).toBe(0);
+  // Water is often bought before the guessed day, which is tomorrow and then in a week.
+  await json("add", "Galon", "--mode", "estimated", "--every", "7d", "--date", day(-7));
+  expect((await run("done", "galon", "--on", day(-2))).code).toBe(0);
   expect([(await run("done", "galon")).code, (await run("done", "galon")).code]).toEqual([0, 2]);
+  // Weekly work can be a day early.
+  await json("add", "Kebun", "--every", "7d", "--date", day(-6));
+  expect((await run("done", "kebun", "--on", day(-6))).code).toBe(0);
+  expect([(await run("done", "kebun")).code, (await run("done", "kebun")).code]).toEqual([0, 2]);
   // The code of the schedule, as "thing" shows it, means its oldest open date.
   const [, schedule] = /Cuci .*([\da-f]{6})/.exec((await run("thing", "avanza")).stdout)!;
   expect((await run("done", schedule!)).stderr).toMatch(/^Avanza, Cuci tanggal /);
