@@ -976,6 +976,35 @@ export const id = {
     off: "Putuskan",
     isOff: "Program itu sudah diputuskan.",
   },
+  deletion: {
+    signIn: "Ada yang minta dihapus",
+    signInText: "Masuk dulu. Setelah itu kamu bisa lihat apa yang mau dihapus, dan memutuskannya.",
+    title: "Hapus {name}?",
+    titleMany: "{count, plural, other {Hapus # catatan ini?}}",
+    text: "{program} minta ini dihapus dari {home}. Belum ada yang dihapus.",
+    somebody: "Program milik orang lain di rumah",
+    goesToo:
+      "{schedules, plural, =0 {} other {# jadwal}}{both, select, yes { dan } other {}}{entries, plural, =0 {} other {# catatan}} di dalamnya ikut terhapus",
+    reason: "Alasan yang ditulis programnya",
+    careful:
+      "Program bisa salah paham, atau tertipu tulisan yang dibacanya. Hapus cuma kalau kamu memang mau.",
+    back: "Yang dihapus masih bisa dikembalikan dari tempat sampah selama 30 hari.",
+    confirm: "Hapus",
+    refuse: "Jangan hapus",
+    confirmed: "Sudah dihapus",
+    confirmedText: "Masih bisa dikembalikan dari tempat sampah selama 30 hari.",
+    refused: "Tidak jadi dihapus",
+    refusedText: "Semuanya tetap ada. Programnya tidak bisa menghapus tanpa izin dari sini.",
+    outdated: "Catatannya sudah berubah",
+    outdatedText:
+      "Ada yang diubah atau dihapus setelah program memintanya, jadi permintaan ini batal dan tidak menghapus apa pun. Kalau masih perlu, minta programnya sekali lagi.",
+    expired: "Permintaan ini sudah lewat",
+    expiredText:
+      "Permintaan hapus cuma berlaku 30 menit. Permintaan ini tidak menghapus apa pun. Kalau masih perlu, minta programnya sekali lagi.",
+    unknown: "Permintaan ini tidak ditemukan",
+    unknownText: "Mungkin sudah lama, atau dari rumah yang tidak kamu tinggali. Kamu masuk sebagai {email}.",
+    toBin: "Buka tempat sampah",
+  },
   goingAway: {
     text: "Kalau tidak mau pakai lagi, kamu bisa menghapus akunmu dan semua yang cuma kamu yang lihat.",
     needsOwner:

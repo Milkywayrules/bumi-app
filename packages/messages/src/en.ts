@@ -973,6 +973,35 @@ export const en = {
     off: "Disconnect",
     isOff: "That program is disconnected.",
   },
+  deletion: {
+    signIn: "Somebody has to decide",
+    signInText: "Sign in first. Then you see what a program wants to delete, and you say yes or no.",
+    title: "Delete {name}?",
+    titleMany: "{count, plural, other {Delete these # things?}}",
+    text: "{program} asks to delete this from {home}. Nothing is deleted yet.",
+    somebody: "The program of somebody else at home",
+    goesToo:
+      "{schedules, plural, =0 {} =1 {1 schedule} other {# schedules}}{both, select, yes { and } other {}}{entries, plural, =0 {} =1 {1 entry} other {# entries}} in it will go too",
+    reason: "The reason that the program wrote",
+    careful:
+      "Programs misunderstand things, and text that they read can trick them. Only delete this if you want it gone.",
+    back: "You can bring it back from the bin for 30 days.",
+    confirm: "Delete",
+    refuse: "Keep it",
+    confirmed: "Deleted",
+    confirmedText: "You can still bring it back from the bin for 30 days.",
+    refused: "Nothing was deleted",
+    refusedText: "Everything is still there. The program can't delete anything without a yes on this page.",
+    outdated: "This has changed since",
+    outdatedText:
+      "Something here was changed or deleted after the program asked, so this request no longer counts and deleted nothing. Ask the program again if you still need it.",
+    expired: "This request is too old",
+    expiredText:
+      "A request to delete something lasts 30 minutes. This one deleted nothing. Ask the program again if you still need it.",
+    unknown: "We can't find this request",
+    unknownText: "It may be old, or from a home that you don't live in. You are signed in as {email}.",
+    toBin: "Open the bin",
+  },
   goingAway: {
     text: "If you do not need this any more, you can delete your account and everything that only you can see.",
     needsOwner:

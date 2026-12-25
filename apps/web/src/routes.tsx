@@ -107,6 +107,23 @@ const connect = createRoute({
   loader: () => openedWith,
   component: lazyRouteComponent(() => import("./pages/connect.tsx"), "Connect"),
 });
+/** Where a program sends somebody who has to say yes before anything is deleted. */
+const deletion = createRoute({
+  getParentRoute: () => root,
+  path: "/deletion/$homeId/$requestId",
+  loader: async ({ context: { session: known }, params: { homeId, requestId } }) => {
+    if (!known) return null;
+    try {
+      return await api.deletionRequest(homeId, requestId);
+    } catch (error) {
+      // Also for somebody who signed in with another email, so the page says that.
+      if (error instanceof ApiError && ["not_found", "invalid"].includes(error.code))
+        return "unknown" as const;
+      throw error;
+    }
+  },
+  component: lazyRouteComponent(() => import("./pages/deletion.tsx"), "Deletion"),
+});
 const stopEmail = createRoute({
   getParentRoute: () => root,
   path: "/stop-email",
@@ -343,6 +360,7 @@ export const routeTree = root.addChildren([
   signIn,
   join,
   connect,
+  deletion,
   stopEmail,
   vehicleTax,
   inside.addChildren([
