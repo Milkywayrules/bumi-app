@@ -63,6 +63,7 @@ export const serverId = {
       text: "Telegram {person} baru saja disambungkan ke akun {name}-mu. Pengingat dan kabar rumah masuk ke sana juga, dan bisa ditandai beres dari sana.\n\nBukan kamu? Putuskan di sini: {url}",
     },
     program: {
+      private: "“Hanya saya”",
       subject: "Ada program yang tersambung ke {home}",
       text: "Program {name} untuk terminal baru saja disambungkan ke {home} pakai akunmu. {canWrite, select, true {Program ini bisa melihat catatan di sana, menambah, dan mengubahnya.} other {Program ini cuma bisa melihat catatan di sana.}}\n\nBukan kamu? Putuskan di sini: {url}",
     },

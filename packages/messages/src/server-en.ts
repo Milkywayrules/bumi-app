@@ -64,6 +64,7 @@ export const serverEn = {
       text: "The Telegram of {person} was just connected to your {name} account. Reminders and news from home now go there too, and can be answered there.\n\nWasn't that you? Disconnect it here: {url}",
     },
     program: {
+      private: "“Only me”",
       subject: "A program is connected to {home}",
       text: "The {name} command line tool was just connected to {home} with your account. {canWrite, select, true {It can see what you keep there, add to it and change it.} other {It can only look at what you keep there.}}\n\nWasn't that you? Disconnect it here: {url}",
     },

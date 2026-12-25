@@ -7,7 +7,7 @@ import { Refusal } from "./refusal.ts";
 import { inTurn } from "./turns.ts";
 
 /** A program that a person let into one home, such as the command line tool. */
-export type Program = { connectionId: string; homeId: string; canWrite: boolean };
+export type Program = { connectionId: string; homeId: string; canWrite: boolean; isClosing: boolean };
 /** With a program there is no browser, so it has neither a session nor an address. */
 export type Person = { id: string; email: string; sessionId: string; program?: Program };
 export type Env = { Variables: { requestId: string } };
@@ -78,7 +78,8 @@ export function commands(app: App, whoAsks: WhoAsks) {
       ...(method === "get" ? [] : (["wrong_origin"] as const)),
       ...(programs === true && method !== "get" ? (["only_reads"] as const) : []),
       // Of a program, which hears it for every command that is not for programs.
-      ...(findPerson ? [programs ? ("home_is_closing" as const) : ("not_allowed" as const)] : []),
+      ...(findPerson && !programs ? (["not_allowed"] as const) : []),
+      ...(programs === true ? (["home_is_closing"] as const) : []),
       ...(body || takesBytes ? (["wrong_type", "too_large"] as const) : []),
       ...refuses,
       "broken",
@@ -116,6 +117,8 @@ export function commands(app: App, whoAsks: WhoAsks) {
       const person = findPerson && (await findPerson(c));
       if (person?.program) {
         if (!programs) throw new Refusal("not_allowed");
+        // The database shows a program nothing of such a home. It can still say goodbye.
+        if (person.program.isClosing && programs !== "off") throw new Refusal("home_is_closing");
         if (method !== "get" && programs !== "off" && !person.program.canWrite)
           throw new Refusal("only_reads");
       }

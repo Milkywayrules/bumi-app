@@ -281,12 +281,15 @@ test("a request that comes again after its thing went into the bin says so", asy
 
 test("a home that is closing says so, and works again when it opens", async () => {
   const { sari, homeId } = await newHome();
-  const { call } = await connect(sari, homeId);
+  const { call, id } = await connect(sari, homeId);
   const { status, body } = await sari.send("POST", `/api/v1/homes/${homeId}/close`, { atOnce: false });
   expect([status, body?.code]).toEqual([expect.any(Number), undefined]);
   expect(await call("GET", "/connection")).toMatchObject({ status: 409, body: { code: "home_is_closing" } });
   await sari.send("POST", `/api/v1/homes/${homeId}/reopen`);
   expect((await call("GET", "/connection")).status).toBe(200);
+  await sari.send("POST", `/api/v1/homes/${homeId}/close`, { atOnce: false });
+  expect((await call("POST", `/connections/${id}/off`)).status).toBe(204);
+  expect((await call("GET", "/connection")).status).toBe(401);
 });
 
 test("a program sees one home, and no proof, bin, setting or other home", async () => {
@@ -421,6 +424,34 @@ test("a key to renew works once, and somebody with an old copy ends only that co
   expect((await renew(two.keys.refresh_token)).status).toBe(200);
 });
 
+test("an old copy ends only its connection, also when the clock of the server is ahead", async () => {
+  const { sari, homeId } = await newHome();
+  const one = await connect(sari, homeId);
+  const two = await connect(sari, homeId);
+  await renew(one.keys.refresh_token);
+  // For the database there are 5 seconds left, and for the library none.
+  await query(
+    adminUrl,
+    `update auth.oauth_refresh_token set rotation_replay_expires_at = now() + interval '5 seconds'
+     where reference_id = '${one.id}' and revoked is not null`,
+  );
+  vi.useFakeTimers({ now: Date.now() + 7000, toFake: ["Date"] });
+  expect((await renew(one.keys.refresh_token)).status).toBe(400);
+  vi.useRealTimers();
+  expect((await two.call("GET", "/connection")).status).toBe(200);
+  expect((await sari.send("GET", "/api/v1/connections")).body.items).toHaveLength(1);
+});
+
+test("nobody can use up the emails of everybody by connecting programs", async () => {
+  const { sari, homeId } = await newHome();
+  const { request } = await newProgram().ask(sari);
+  for (let i = 0; i < 10; i++) {
+    const { body } = await allow(sari, request, homeId);
+    expect(body.url).toBeTruthy();
+  }
+  expect((await allow(sari, request, homeId)).body.code).toBe("too_many");
+});
+
 test("several commands that renew at the same moment get the same keys", async () => {
   const { sari, homeId } = await newHome();
   const { keys } = await connect(sari, homeId);
@@ -510,6 +541,7 @@ test("the connection of somebody who left is over, and an owner can end that of 
     `update app.ai_connection set created_at = now() - interval '1 day' where id = '${three.id}'`,
   );
   expect((await three.call("GET", "/connection")).status).toBe(401);
+  expect((await renew(three.keys.refresh_token)).status).toBe(400);
 });
 
 test("somebody who has to leave while they connect a program connects nothing", async () => {
@@ -615,6 +647,10 @@ test("connecting a program needs a fresh code, and an email says that it happene
   await finished();
   expect(mails).toMatchObject([{ subject: "Ada program yang tersambung ke Rumah Sari" }]);
   expect(mails[0]!.text).toContain("cuma bisa melihat");
+  const { body: own } = await sari.send("POST", "/api/v1/private-space", { timeZone: "Asia/Jakarta" });
+  await allow(sari, request, own.id);
+  await finished();
+  expect(mails[1]!.subject).toBe("Ada program yang tersambung ke “Hanya saya”");
   // A program that asked only to look cannot get more.
   const asked = await newProgram().ask(await newPerson(), { scope: "read offline_access" });
   expect((await allow(sari, asked.request, homeId)).body.code).toBe("invalid");

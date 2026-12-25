@@ -79,8 +79,7 @@ export const programOf = ({ auth, ai, publicUrl, storedKey: stored }: Needs): Wh
     );
     const [found] = rows;
     if (!found) return null;
-    if (found.isClosing) throw new Refusal("home_is_closing");
-    const { personId, isNews, isClosing: _, ...program } = found;
+    const { personId, isNews, ...program } = found;
     if (isNews) {
       await auth.query("update app.ai_connection set last_used_at = now() where id = $1", [
         program.connectionId,
@@ -151,7 +150,9 @@ export function connectionsCommands(
       `select t.reference_id as id, c.id is not null as "isOn",
          t.revoked is not null and coalesce(t.rotation_replay_expires_at < now() + interval '10 seconds', true) as "isUsed"
        from auth.oauth_refresh_token t
-       left join app.ai_connection c on c.id = t.reference_id and c.revoked_at is null
+       left join (app.ai_connection c join app.membership m
+           on m.household_id = c.household_id and m.person_id = c.person_id and c.created_at >= m.joined_at)
+         on c.id = t.reference_id and c.revoked_at is null
        where t.token = $1`,
       [stored(key, "refresh_token")],
     );
@@ -192,8 +193,8 @@ export function connectionsCommands(
     }
   }
 
-  /** Somebody else can have done it on an open phone. */
-  async function tellByEmail(person: Person, home: string, canWrite: boolean): Promise<void> {
+  /** Somebody else can have done it on an open phone. `home` is null for the private space. */
+  async function tellByEmail(person: Person, home: string | null, canWrite: boolean): Promise<void> {
     // As a code, because it is about who gets into the account.
     if (!(await takeEmail(web, "code", mailPerDay))) return log("no emails left to say what connected");
     const [settings] = await asPerson(web, person.id, (db) =>
@@ -206,7 +207,7 @@ export function connectionsCommands(
     const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.program" });
     const values = {
       name: brand.name,
-      home: plain(home),
+      home: home === null ? t("private") : plain(home),
       canWrite: String(canWrite),
       url: `${publicUrl}/settings`,
     };
@@ -237,12 +238,13 @@ export function connectionsCommands(
       // Also to look. Somebody with an open phone could otherwise read private things for a long time.
       await mustBeFresh(person);
       // Only a home where they live now, and one that stays.
-      const home = await enter(person, homeId, true, async ({ db }) => {
-        const [{ name } = { name: "" }] = await db
+      const home = await enter(person, homeId, true, async ({ db, home: { isPrivate } }) => {
+        if (isPrivate) return null;
+        const [row] = await db
           .select({ name: households.name })
           .from(households)
           .where(eq(households.id, homeId));
-        return name;
+        return row!.name;
       });
       const { rows } = await auth.query<{ on: number }>(
         `select count(*)::int as "on" from app.ai_connection where person_id = $1 and revoked_at is null`,
@@ -250,6 +252,9 @@ export function connectionsCommands(
       );
       if (rows[0]!.on >= limits.connections)
         throw new Refusal("full", { params: { most: limits.connections } });
+      // Each one sends an email, and those are few.
+      const seconds = await secondsToWait(auth, seal("programs connected", person.id), 10, 24 * 60 * 60);
+      if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
       const connectionId = randomUUID();
       const scope = wants.filter((one) => canWrite || one !== "write").join(" ");
       const back = await withConnection(connectionId, () => answer(c, request, true, scope));
