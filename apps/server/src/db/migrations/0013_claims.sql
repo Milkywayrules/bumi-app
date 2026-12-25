@@ -96,10 +96,9 @@ begin
     n := n + 1;
     update app.membership set role = 'member' where household_id = home and person_id = taken and role = 'owner' and left_at is null;
     if found then perform app.notify(taken, jsonb_build_object('code', 'taken_back', 'home', home, 'person', me)); end if;
+    -- Whoever took over by surprise is not the one to trust next time.
+    update app.household set successor_id = null where id = home and successor_id = taken;
   end loop;
-  -- Whoever took over by surprise is not the one to trust next time.
-  update app.household h set successor_id = null where h.id = home
-    and exists (select from app.ownership_claim where household_id = home and claimant_id = h.successor_id and status = 'taken_back');
   return n > 0;
 end $$;
 

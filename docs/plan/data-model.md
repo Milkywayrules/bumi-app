@@ -51,7 +51,7 @@ So the wall between households also protects private things. Totals, history, do
 - An invitation works once and lasts 7 days. The person then waits, sees nothing, and an owner approves by name.
 - An owner cannot remove or demote another owner, only step back. A home always has an owner. One exception: somebody who took over more than 30 days ago can remove an owner who has been silent for 60 days.
 - **An owner who is gone.** After 60 days without any activity, somebody who has been a member for 90 days can claim ownership. The named successor waits 14 days, others 30. Every member is told at once, and the owner again each week on every channel. Any activity of the owner on the page, in Telegram or with the CLI ends the claim, and the same person cannot try again for 90 days. That also counts for whoever stops their own claim, or was second to somebody else.
-- A finished claim adds an owner and removes nobody. For 30 days the old owner can take the home back. Until then nobody can remove them, name another owner, empty the bin, close the home, change the successor or claim it again.
+- A finished claim adds an owner and removes nobody. For 30 days the old owner can take the home back. Until then nobody can remove them, name another owner, empty the bin, close the home, choose another successor or claim it again.
 
 ## Dates
 

@@ -148,6 +148,11 @@ test("a member takes over a home whose owner is gone, and the owner can take it 
   await work();
   await ok(sari, "POST", `${path}/claim/take-back`);
   expect(await chosen()).toBe(null);
+  // Chosen again on purpose, and there is nothing to take back.
+  const { version: newest } = (await ok(sari, "GET", "/homes")).items[0];
+  await ok(sari, "PATCH", path, { version: newest, successorId: rani.id });
+  await ok(sari, "POST", `${path}/claim/take-back`);
+  expect(await chosen()).toBe(rani.id);
 });
 
 test("an owner who opens the app ends a claim, and whoever asked hears it", async () => {
