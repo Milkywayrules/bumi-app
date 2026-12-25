@@ -79,6 +79,14 @@ test("two people see the next date on a small phone, under a title of two lines"
   await phone.goto("/");
   await expect(title(phone)).toHaveText("Air rumah ibu telat 3 hari");
   await expect(button(phone, "Saya urus")).toBeVisible();
+  // Fonts differ a little from phone to phone, so the sentence needs room to spare.
+  const spare = await phone.getByRole("link", { name: "Lihat detail" }).evaluate((link) => {
+    const sentence = link.closest("p")!;
+    const words = document.createRange();
+    words.selectNodeContents(sentence);
+    return sentence.clientWidth - words.getBoundingClientRect().width;
+  });
+  expect(spare).toBeGreaterThan(8);
   const dates = phone.getByRole("list", { name: "Tanggal berikutnya" });
   const top = (await dates.getByText("20", { exact: true }).first().boundingBox())!.y;
   const menu = (await phone.getByRole("navigation").boundingBox())!.y;
