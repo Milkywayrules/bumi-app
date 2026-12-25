@@ -15,7 +15,8 @@ import type { Db } from "../db/as-person.ts";
 import { Refusal } from "../http/refusal.ts";
 import { hostOf } from "../sign-in/ai-app.ts";
 import type { MustBeFresh } from "./sign-in.ts";
-import { type AtHome, type HomeCommands, inHome, notInBin, sameVersion } from "./at-home.ts";
+import { type AtHome, type HomeCommands, inHome } from "./at-home.ts";
+import { notInBin, sameVersion } from "./rows.ts";
 
 type Target = z.output<typeof Asked>["targets"][number];
 const tables = { things, schedules, entries } satisfies Record<(typeof deletable)[number], unknown>;

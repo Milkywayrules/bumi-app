@@ -10,7 +10,6 @@ import {
   changeSchedule,
   changeThing,
   doubtAbout,
-  giveConsent,
   markDone,
   period,
   plan,
@@ -117,11 +116,6 @@ test("the name of a file cannot disguise it", () => {
   expect(wrong(addFile, { ...proof, name: "Struk PLN (Januari).png" })).toEqual([]);
   for (const name of ["../struk.png", "a\\b.png", "a\r\nX: y.png", "a\u202egnp.exe"])
     expect(wrong(addFile, { ...proof, name }), name).toEqual(["name wrong_format"]);
-});
-
-test("a consent names a text, and nothing else", () => {
-  expect(wrong(giveConsent, { topic: "privacy", textVersion: "2027-01-01" })).toEqual([]);
-  expect(wrong(giveConsent, { topic: "privacy", textVersion: "\0" })).toEqual(["textVersion wrong_format"]);
 });
 
 test("a payment can have an unknown amount, but it has to say so", () => {

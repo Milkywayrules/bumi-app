@@ -4,7 +4,7 @@
 
 ## Answer
 
-Build Bumi as one server and one worker on Node 26, with PostgreSQL 18 as the only database, a separate web app, and one contract for web, CLI and AI. The design is in [the plan](../../plan/README.md), the reasons are in [the decisions](../../decisions/README.md). This page holds the evidence.
+Build Kabumi as one server and one worker on Node 26, with PostgreSQL 18 as the only database, a separate web app, and one contract for web, CLI and AI. The design is in [the plan](../../plan/README.md), the reasons are in [the decisions](../../decisions/README.md). This page holds the evidence.
 
 ## Reasoning
 

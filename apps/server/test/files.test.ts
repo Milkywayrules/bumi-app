@@ -9,17 +9,14 @@ import { clean } from "../src/files/clean.ts";
 import { openFiles } from "../src/files/storage.ts";
 import { forgetUploads } from "../src/files/uploads.ts";
 import { passOn } from "../src/http/bytes.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, idOf, newApp, publicUrl, uuid } from "./client.ts";
 import { film, noted as photos, plain } from "./photos.ts";
 import { query } from "./postgres.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 afterEach(() => void vi.unstubAllGlobals());
 
-const { app, files, newBrowser, adminUrl, urls } = await newApp();
-const uuid = () => crypto.randomUUID();
-let people = 0;
-const newPerson = () => newBrowser().signIn(`orang${++people}@example.com`);
+const { app, files, newBrowser, adminUrl, urls, letIn, newPerson } = await newApp();
 
 const pdf = Buffer.from("%PDF-1.7\n%%EOF\n");
 const wholeOf = (file: Buffer): Buffer | string => {
@@ -59,13 +56,7 @@ async function newHome() {
   return { sari, home, thing, entry, announce, add };
 }
 
-async function join(home: string, who: Browser) {
-  const { id } = (await who.send("GET", "/api/v1/me")).body;
-  await query(
-    adminUrl,
-    `insert into app.membership (household_id, person_id, role, approved_at) values ('${home.split("/")[4]}', '${id}', 'member', now())`,
-  );
-}
+const join = async (home: string, who: Browser) => letIn(home.split("/")[4]!, await idOf(who));
 
 /** Bytes are not JSON, so this goes past the helper of the browser. */
 async function raw(

@@ -1,4 +1,4 @@
-# Bumi stores no children's data and is for adults only
+# Kabumi stores no children's data and is for adults only
 
 - Status: accepted
 - Decided by: captain

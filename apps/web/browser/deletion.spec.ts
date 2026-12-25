@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { programAt } from "./program.ts";
 import {
   anotherPhone,
   type Ask,
@@ -22,32 +22,11 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 });
 /** A program that this person let into a home. It can call the server, and ask to delete something. */
 async function letIn(page: Page, ask: Ask, homeId: string) {
   const { baseURL } = test.info().project.use;
-  const verifier = randomBytes(32).toString("base64url");
-  const returnTo = "http://127.0.0.1:53682/return";
-  const asked = new URLSearchParams({
-    response_type: "code",
-    client_id: "cli",
-    redirect_uri: returnTo,
-    scope: "read write offline_access",
-    state: "abc",
-    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
-    code_challenge_method: "S256",
-    resource: `${baseURL}/api`,
-  });
-  const question = await page.request.get(`/api/auth/oauth2/authorize?${asked}`, { maxRedirects: 0 });
+  const { address, keyFor } = programAt("http://127.0.0.1:53682/return");
+  const question = await page.request.get(address, { maxRedirects: 0 });
   const signed = new URL(question.headers()["location"]!, baseURL).search.slice(1);
   const { url } = await ask("POST", "/connections", { request: signed, homeId, canWrite: true });
-  const answer = await fetch(`${baseURL}/api/auth/oauth2/token`, {
-    method: "POST",
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      client_id: "cli",
-      code: new URL(url).searchParams.get("code")!,
-      code_verifier: verifier,
-      redirect_uri: returnTo,
-    }),
-  });
-  const { access_token: key } = (await answer.json()) as { access_token: string };
+  const key = await keyFor(new URL(url).searchParams.get("code")!);
   const call = async (method: string, path: string, body: unknown) => {
     const told = await fetch(`${baseURL}/api/v1/homes/${homeId}${path}`, {
       method,

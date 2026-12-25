@@ -21,7 +21,8 @@ import { secondsToWait } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import { dayIn } from "../time.ts";
 import { type Bot, type ChatMessage, rewrite, sendTo, webhookPath } from "./bot.ts";
-import { datesNow, messageOf, plain, tomorrow } from "./dates.ts";
+import { plain } from "../reminders/text.ts";
+import { datesNow, messageOf, tomorrow } from "./dates.ts";
 import { disconnect, hashOf } from "./link.ts";
 
 // Only what we use. Telegram adds fields whenever it likes.

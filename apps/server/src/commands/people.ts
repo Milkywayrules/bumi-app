@@ -9,13 +9,15 @@ import {
   newInvitation,
   useInvitation,
 } from "@app/contract";
-import { and, asc, eq, gt, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, type SQL, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { asPerson, type Db } from "../db/as-person.ts";
+import { livesThere } from "../db/conditions.ts";
 import { invitations, memberships } from "../db/tables.ts";
 import type { commands, Person } from "../http/command.ts";
-import { Refusal } from "../http/refusal.ts";
-import { type AtHome, type Homes, inHome, mentioned, waitForHome } from "./at-home.ts";
+import { byTheRules, Refusal } from "../http/refusal.ts";
+import { type AtHome, type Homes, inHome, waitForHome } from "./at-home.ts";
+import { mentioned } from "./rows.ts";
 import { mustFitOneMore } from "./homes.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 
@@ -77,7 +79,7 @@ export function peopleCommands(
         throw new Refusal("full", { params: { most: limits.invitations } });
       const token = randomBytes(32).toString("base64url");
       // The personal space is for one, and the database refuses an invitation to it.
-      const [row] = await notForMe(
+      const [row] = await byTheRules(
         db
           .insert(invitations)
           .values({ householdId: home.id, tokenHash: hashOf(token), createdBy: person.id })
@@ -159,7 +161,7 @@ export function peopleCommands(
     },
     async (at, { params }) => {
       mustOwn(at);
-      const { rows } = await notForMe(
+      const { rows } = await byTheRules(
         at.db.execute<{ done: boolean }>(
           sql`select app.approve_member(${at.home.id}, ${params.personId}) as done`,
         ),
@@ -184,12 +186,7 @@ export function peopleCommands(
       // A new owner can close the home and remove others, so an open phone is not enough.
       if (body.role === "owner" && !isMe) await mustBeFresh(person);
       const changes = mentioned(body);
-      const here = and(
-        eq(memberships.householdId, home.id),
-        eq(memberships.personId, personId),
-        isNotNull(memberships.approvedAt),
-        isNull(memberships.leftAt),
-      );
+      const here = and(eq(memberships.householdId, home.id), eq(memberships.personId, personId), livesThere);
       await mustChange(db, here, changes);
     },
   );
@@ -261,18 +258,6 @@ async function mustChange(
   changes: Partial<typeof memberships.$inferInsert>,
 ): Promise<void> {
   if (Object.keys(changes).length === 0) return;
-  const { rowCount } = await notForMe(db.update(memberships).set(changes).where(where));
+  const { rowCount } = await byTheRules(db.update(memberships).set(changes).where(where));
   if (rowCount === 0) throw new Refusal("not_found");
-}
-
-/** The rules about owners live in the database, where nobody can go around them. This gives them a code. */
-export async function notForMe<T>(work: PromiseLike<T>): Promise<T> {
-  try {
-    return await work;
-  } catch (error) {
-    const { code, constraint } = ((error as Error).cause ?? error) as { code?: string; constraint?: string };
-    if (constraint === "household_needs_owner") throw new Refusal("last_owner");
-    if (code === "42501") throw new Refusal("not_allowed");
-    throw error;
-  }
 }

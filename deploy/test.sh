@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export IMAGE_TAG="${1:-dev}" IMAGES=local PULL_POLICY=never
 random() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 STACK_NAME="deploy-test-$(random 4)"
-export STACK_NAME APP_ENV=local PUBLIC_HOST=bumi-web PUBLIC_URL=http://bumi-web:8080 HEALTHCHECKS_PING_KEY=key
+export STACK_NAME APP_ENV=local PUBLIC_HOST=kabumi-web PUBLIC_URL=http://kabumi-web:8080 HEALTHCHECKS_PING_KEY=key
 export DATABASE_NETWORK="$STACK_NAME-database" PROXY_NETWORK="$STACK_NAME-outside" DATABASE_HOST=database
 DATABASE_PASSWORD="$(random 16)"
 SERVICE_PASSWORD_WEB="$(random 16)"
@@ -84,7 +84,7 @@ done
 docker network create "$DATABASE_NETWORK" >/dev/null
 docker network create "$PROXY_NETWORK" >/dev/null
 compose up --detach
-site="http://$(compose port bumi-web 8080)"
+site="http://$(compose port kabumi-web 8080)"
 
 until_ok "an empty database becomes a healthy app" 90 gives /api/health 200
 [[ "$(curl -s "$site/api/health")" == *"\"version\":\"$IMAGE_TAG\""* ]] || fail "it does not say its version"
@@ -93,11 +93,11 @@ until_ok "the worker works" 30 heard reminders
 
 # Each part has its own settings and no others.
 has() { compose exec -T "$1" env | grep -q "$2"; }
-for part in bumi-web bumi-server; do
+for part in kabumi-web kabumi-server; do
   ! has "$part" "ADMIN\|BACKUP\|WORKER\|SERVICE_" || fail "$part has the settings of another part"
 done
-has bumi-server DATABASE_WEB_URL || fail "looking at the settings does not work"
-has bumi-server "UV_THREADPOOL_SIZE=64" || fail "slow name servers can hold up the server"
+has kabumi-server DATABASE_WEB_URL || fail "looking at the settings does not work"
+has kabumi-server "UV_THREADPOOL_SIZE=64" || fail "slow name servers can hold up the server"
 
 # The page
 curl -s "$site/" | grep -q '<div id="root"' || fail "the page is not ours"
@@ -117,7 +117,7 @@ ok "the page has its headers and addresses"
 post() { curl -s -o /dev/null -w '%{http_code}' -b "$cookies" -c "$cookies" -H "Origin: $PUBLIC_URL" --json "$2" "$site$1"; }
 cookies="$(mktemp)"
 [[ "$(post /api/v1/sign-in/code '{"email":"sari@example.com","locale":"id"}')" == 204 ]] || fail "asking for a code does not work"
-code_came() { code="$(compose logs --no-color bumi-server | sed -n 's/.*Kode masukmu: \([0-9]\{6\}\).*/\1/p' | tail -1)" && [[ -n "$code" ]]; }
+code_came() { code="$(compose logs --no-color kabumi-server | sed -n 's/.*Kode masukmu: \([0-9]\{6\}\).*/\1/p' | tail -1)" && [[ -n "$code" ]]; }
 until_ok "a code comes by email" 10 code_came
 [[ "$(post /api/v1/sign-in "{\"code\":\"$code\"}")" == 204 ]] || fail "the code does not sign in"
 [[ "$(curl -s -b "$cookies" "$site/api/v1/me")" == *'"email":"sari@example.com"'* ]] || fail "the session does not work"
@@ -131,10 +131,10 @@ bill="{\"clientId\":\"$(uuid)\",\"title\":\"Tagihan\",\"rule\":{\"mode\":\"once\
 send "/api/v1/homes/$home/things" "{\"clientId\":\"$(uuid)\",\"kind\":\"utility\",\"name\":\"Listrik\",\"schedules\":[$bill]}" >/dev/null
 zone=UTC && [[ "$(date -u +%-H)" -ge 5 ]] || zone=Asia/Singapore
 sql "update app.person_setting set remind_at = '05:00', time_zone = '$zone'" >/dev/null
-reminded() { compose logs --no-color bumi-worker | grep -q "Listrik: Tagihan, sudah lewat"; }
+reminded() { compose logs --no-color kabumi-worker | grep -q "Listrik: Tagihan, sudah lewat"; }
 until_ok "a reminder comes by email" 45 reminded
 [[ "$(curl -s -b "$cookies" "$site/api/v1/messages")" == *'"name":"Listrik"'* ]] || fail "the app does not show the reminder"
-stop="$(compose logs --no-color bumi-worker | sed -n 's/.*stop-email#\([^ ]*\).*/\1/p' | tail -1)"
+stop="$(compose logs --no-color kabumi-worker | sed -n 's/.*stop-email#\([^ ]*\).*/\1/p' | tail -1)"
 gives /stop-email 200 || fail "the page of the link does not open"
 [[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$site/api/v1/mail/unsubscribe?token=$stop")" == 204 ]] || fail "the link does not end the emails"
 [[ "$(sql "select status from app.channel")" == off ]] || fail "the emails go on"
@@ -157,18 +157,18 @@ rm "$photo"
 ok "a photo is stored without its place, and opens only for the family"
 
 # The backup
-copies() { [[ "$(compose logs --no-color bumi-ops | grep -c "backup stored")" -ge "$1" ]]; }
+copies() { [[ "$(compose logs --no-color kabumi-ops | grep -c "backup stored")" -ge "$1" ]]; }
 until_ok "a backup is stored and restored in a test" 60 heard backup
-compose logs --no-color bumi-ops | grep -q "backup restored in a test" || fail "the restore test did not run"
+compose logs --no-color kabumi-ops | grep -q "backup restored in a test" || fail "the restore test did not run"
 stored() { compose exec -T storage find /data/test-backups -type f -path "*$1*"; }
 [[ -n "$(stored hourly/)" && -n "$(stored weekly/)" ]] || fail "the storage has no hourly or no weekly copy"
 if compose exec -T storage grep -rqa "PGDMP\|migration" /data/test-backups; then fail "the backup can be read by anyone"; fi
-if compose logs --no-color bumi-ops | grep "does not open" | grep -q '"kind":"weekly"'; then fail "the weekly copy does not open"; fi
+if compose logs --no-color kabumi-ops | grep "does not open" | grep -q '"kind":"weekly"'; then fail "the weekly copy does not open"; fi
 ok "nobody can read the backup without the key"
 
 # The first copy is older than the bill, so we need another.
 compose exec -T storage sh -c "rm /data/test-backups/hourly/*"
-compose restart --timeout 5 bumi-ops
+compose restart --timeout 5 kabumi-ops
 until_ok "a copy with the bill is stored" 30 copies 2
 
 # Erasing for good: at once the backups know it, then the photo goes, and a restore repeats it.
@@ -176,20 +176,20 @@ until_ok "a copy with the bill is stored" 30 copies 2
 [[ "$(post "/api/v1/homes/$home/things/$thing/erase" '{}')" == 20? ]] || fail "a bill cannot be erased"
 noted() { [[ -n "$(stored journal/)" && "$(sql "select count(*) from app.journal where copied_at is null")" == 0 ]]; }
 until_ok "the backups know what is erased" 90 noted
-compose restart --timeout 5 bumi-worker # else it looks at the bin only once an hour
+compose restart --timeout 5 kabumi-worker # else it looks at the bin only once an hour
 erased() { [[ "$(sql "select count(*) from app.thing")" == 0 && -z "$(compose exec -T storage find /data/test-files/files -type f)" ]]; }
 until_ok "then the bill and its photo are erased" 30 erased
 rm "$cookies"
 
 # The steps of deploy/README.md for a real restore, with a copy from before
 sql "create database restored" >/dev/null
-compose exec -T bumi-ops node src/fetch-backup.ts newest /tmp/backup >/dev/null
-compose exec -T bumi-ops cat /tmp/backup |
+compose exec -T kabumi-ops node src/fetch-backup.ts newest /tmp/backup >/dev/null
+compose exec -T kabumi-ops cat /tmp/backup |
   compose exec -T database pg_restore --username postgres --dbname restored --exit-on-error
 [[ "$(sql "select count(*) from migration.done" --dbname restored)" == "$(sql "select count(*) from migration.done")" ]] ||
   fail "the restored database misses something"
 [[ "$(sql "select count(*) from app.thing where deleted_at is null" --dbname restored)" == 1 ]] || fail "the old copy does not have the bill"
-compose exec -T bumi-ops cat /tmp/backup.sql |
+compose exec -T kabumi-ops cat /tmp/backup.sql |
   compose exec -T database psql --username postgres --dbname restored --set ON_ERROR_STOP=1 --quiet
 [[ "$(sql "select count(*) from app.thing where deleted_at = '-infinity'" --dbname restored)" == 1 ]] || fail "a restore brings back what was erased"
 [[ "$(sql "select count(*) from auth.session" --dbname restored)" == 0 ]] || fail "somebody is still signed in after a restore"
@@ -199,17 +199,17 @@ ok "a backup comes back by hand"
 for time in 2099-01-01T000000Z "$(date -u +%Y-%m-%dT%H%M%SZ)"; do
   compose exec -T storage sh -c "echo planted > /data/test-backups/hourly/$time"
 done
-compose exec -T bumi-ops sh -c "mkdir -p /tmp/backups && touch /tmp/backups/left"
-compose restart --timeout 5 bumi-ops
+compose exec -T kabumi-ops sh -c "mkdir -p /tmp/backups && touch /tmp/backups/left"
+compose restart --timeout 5 kabumi-ops
 restarted=$SECONDS
 until_ok "planted files do not stop the backups" 30 copies 3
 heard_again() { [[ "$SECONDS" -gt $((restarted + 9)) ]] && heard backup; }
 until_ok "and that is no reason for an alarm" 40 heard_again
-! compose exec -T bumi-ops test -e /tmp/backups/left || fail "a killed round leaves its files"
+! compose exec -T kabumi-ops test -e /tmp/backups/left || fail "a killed round leaves its files"
 
 # The restore test itself has to notice a copy that misses something.
 # shellcheck disable=SC2016 # JavaScript, not bash
-compose exec -T bumi-ops node --input-type=module --eval '
+compose exec -T kabumi-ops node --input-type=module --eval '
   const { restoreWorks } = await import("/app/apps/server/src/backup/restore.ts");
   const works = (rows) => restoreWorks("/tmp/backup", { owner: "postgres", counts: rows }, "/tmp/try");
   process.exit((await works([{ table: "app.person", rows: "1" }])) ? 1 : 0);
@@ -218,16 +218,16 @@ ok "the restore test refuses other rows"
 
 # The alarms
 compose stop --timeout 5 storage
-compose restart --timeout 5 bumi-ops # else it asks the storage only for the next copy, in an hour
+compose restart --timeout 5 kabumi-ops # else it asks the storage only for the next copy, in an hour
 until_ok "a storage that is away raises the alarm" 30 silent backup
-compose stop --timeout 5 bumi-worker
+compose stop --timeout 5 kabumi-worker
 until_ok "a stopped worker raises the alarm" 30 silent reminders
 heard site || fail "a stopped worker took the site down"
 compose stop --timeout 5 database
 until_ok "without the database the server says so" 30 gives /api/health 503
 until_ok "and that raises the alarm" 30 silent site
 gives / 200 || fail "the page needs the database"
-compose stop --timeout 5 bumi-server
+compose stop --timeout 5 kabumi-server
 [[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Secret: typed-by-a-person' "$site/api/x?q=typed-by-a-person")" == 502 ]] ||
   fail "the page does not say that the server is away"
 # A server that breaks off in the middle of an answer

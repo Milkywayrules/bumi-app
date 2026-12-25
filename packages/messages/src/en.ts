@@ -1166,7 +1166,6 @@ export const en = {
     wrong_origin: "This request did not come from our page, so we refused it.",
     not_found: "This does not exist, or you have no access to it.",
     stale: "Somebody just changed this. Look at the newest version, then try again.",
-    changed_since: "This changed after the request was made. Ask again.",
     already_closed: "This was already marked as done.",
     bin_not_empty: "There is still something in the bin. Empty it first, then try again.",
     last_owner: "This home needs an owner. Choose somebody to take over first.",

@@ -4,7 +4,7 @@ Which working method makes screens by an AI crew look professional, and which ex
 
 ## Answer
 
-We wrote two skills of our own, [bumi-design-screen](/.claude/skills/bumi-design-screen/SKILL.md) and [bumi-check-design](/.claude/skills/bumi-check-design/SKILL.md), and copied one for the last polish. The public skills with the most users are made for marketing pages, or bring hooks and programs that we don't want in every session.
+We wrote two skills of our own, [kabumi-design-screen](/.claude/skills/kabumi-design-screen/SKILL.md) and [kabumi-check-design](/.claude/skills/kabumi-check-design/SKILL.md), and copied one for the last polish. The public skills with the most users are made for marketing pages, or bring hooks and programs that we don't want in every session.
 
 The method: decide the structure in grey before the look, compare several versions, write the look down as decisions, look at the real picture, let fresh eyes find the defects, and leave taste to the owner.
 
@@ -65,7 +65,7 @@ The method: decide the structure in grey before the look, compare several versio
 
 ## Unverified
 
-- No study tests our whole procedure. In one first use, on Bumi's own home screen, the fresh judge helped most, followed by the lo-fi rule about what comes first and the list of hard states. The steps for choosing a look, comparing versions and polishing are untried. This was one designer and one screen, without a comparison.
+- No study tests our whole procedure. In one first use, on Kabumi's own home screen, the fresh judge helped most, followed by the lo-fi rule about what comes first and the list of hard states. The steps for choosing a look, comparing versions and polishing are untried. This was one designer and one screen, without a comparison.
 - We found no fair test of public design skills with human judges.
 - Maker, critic and judge may be the same model, with the same blind spots. Only people from real households can close that gap.
 - Several web pages were read through a tool that returns extracts, so their wording was not compared with the raw page.

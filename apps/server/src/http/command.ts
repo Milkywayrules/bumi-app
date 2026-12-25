@@ -55,6 +55,8 @@ export type Asked<Params, Search, Body> = {
  * answer too, so that a column that nobody meant to show never leaves the server.
  */
 export function commands(app: App, whoAsks: WhoAsks) {
+  // By name, or the OpenAPI file would repeat it for every answer that can go wrong.
+  const wrong = app.openAPIRegistry.register("Problem", problem.clone());
   function add<Params, Search, Body, Answer>(
     command: Command<Params, Search, Body, Answer>,
     findPerson: ((c: Context<Env>) => Promise<Person>) | null,
@@ -107,7 +109,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
             number,
             {
               description: [...new Set(codes)].filter((code) => errorStatus[code] === number).join(", "),
-              content: { "application/problem+json": { schema: problem } },
+              content: { "application/problem+json": { schema: wrong } },
             },
           ]),
         ),

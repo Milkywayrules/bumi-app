@@ -1,6 +1,6 @@
-# Bumi App: what to build, in what order
+# Kabumi: what to build, in what order
 
-24 December 2026. A proposal: the [founding decisions](../../decisions/2026-12-24-founding-decisions.md) set the scope, and this fills it in. Evidence and confidence are in the [research brief](deep-research-brief.md).
+24 December 2026. A proposal: the [founding decisions](../../decisions/2026-12-24-founding-decisions.md) set the scope, and this fills it in. Evidence and confidence are in the [research brief](deep-research-brief.md). It stays as it was written. [The plan](../../plan/README.md#what-differs-from-the-proposal) says what is built and what was built differently.
 
 Build one engine for "a thing with a next date, a cost and a proof". Then fill it with bills, vehicles and appliances, all in version one. The promise to a household: **nothing at home gets forgotten, and the proof is easy to find.**
 
@@ -54,13 +54,13 @@ flowchart TD
 
 BPJS, PBB, SIM, rent, school fees, helper's pay and warranties are not named in the founding decisions. They fit the same engine, so they should cost little.
 
-Two items have no due date. For **electricity tokens** and **gas cylinders**, Bumi logs each purchase and estimates when the next one is needed.
+Two items have no due date. For **electricity tokens** and **gas cylinders**, Kabumi logs each purchase and estimates when the next one is needed.
 
 ## Due dates in Indonesia
 
 The official date, the reminder date and the paid date are three separate things. Mixing them is the easiest way to get this wrong.
 
-| Situation | What really happens | What Bumi does |
+| Situation | What really happens | What Kabumi does |
 | --- | --- | --- |
 | Vehicle tax paid early or late | The tax period is [12 months counted from registration](https://jdih.kemenkeu.go.id/download/06195e1e-c66b-4254-b3b0-877cfa443aa3/35TAHUN2023PP.pdf). No rule we read says outright that a late payment keeps the date | Keeps the yearly date, then asks the user to check it against the new tax sheet |
 | How early vehicle tax can be paid | Differs by province: [six months in West Java](https://jdih.jabarprov.go.id/page/eksekusi_download/32/2025pg00320003.pdf), [three in West Kalimantan](https://pasal.id/en/peraturan/pergub/pergub-prov-kalimantan-barat-no-41-tahun-2024) | Stores the window per province and shows "you can pay from". Some deadlines come early: West Kalimantan wants payment one day before the period ends |
@@ -94,7 +94,7 @@ Provincial rules, discounts and fees can change every year. They live in dated d
 These timings are our choice. The best trial we found, on Australian credit cards, sent messages [at least seven days ahead](https://www.pmc.gov.au/sites/default/files/2025-06/credit-cards-final-report.pdf): texts raised card repayments by 28%, and email had no measurable effect. Telegram is the closest thing we have to a text, so **Telegram should lead** and email should back it up. Each channel must also work alone, because a chat app can be blocked.
 
 - Each person gets one morning summary, at an hour they choose.
-- Messages name the bill and the day, not the amount. For a private item they only say "something is due, open Bumi". Telegram links to one person's own chat, never a group.
+- Messages name the bill and the day, not the amount. For a private item they only say "something is due, open Kabumi". Telegram links to one person's own chat, never a group.
 - After a server outage, people get one catch-up summary instead of a pile of old messages.
 
 ## How a family shares the work
@@ -123,7 +123,7 @@ Household records stay with the household. Private items go with the person. The
 | The household is deleted | 30 days read-only. Every adult is told and can download. Private items move to their own person's space and are never listed to the owner |
 | A vehicle is sold | Archived, reminders stop. Later: the buyer can get a service history with dates, kilometres and work done, and nothing else |
 
-[1Password](https://support.1password.com/add-remove-family-members/) gives removed members 30 days to move their items, and [Bitwarden](https://bitwarden.com/help/delete-your-account.md) stops the only owner from deleting their account. We follow both. Australia's online safety regulator warns that [notifications can alert an abuser](https://esafety.gov.au/industry/safety-by-design/industry-guides/safety-by-design-guide-to-preventing-coercive-control-facilitated-by-technology/part-4-practical-measures-to-address-coercive-control). So downloads are not announced to the household. They need a fresh sign-in code and show up in that person's own security list. Bumi never collects location.
+[1Password](https://support.1password.com/add-remove-family-members/) gives removed members 30 days to move their items, and [Bitwarden](https://bitwarden.com/help/delete-your-account.md) stops the only owner from deleting their account. We follow both. Australia's online safety regulator warns that [notifications can alert an abuser](https://esafety.gov.au/industry/safety-by-design/industry-guides/safety-by-design-guide-to-preventing-coercive-control-facilitated-by-technology/part-4-practical-measures-to-address-coercive-control). So downloads are not announced to the household. They need a fresh sign-in code and show up in that person's own security list. Kabumi never collects location.
 
 ## Keep developing
 
@@ -137,7 +137,7 @@ Household records stay with the household. Private items go with the person. The
 
 | Left out | Why |
 | --- | --- |
-| Paying bills, bank connections | Bumi never moves money, and bank links break and add risk |
+| Paying bills, bank connections | Kabumi never moves money, and bank links break and add risk |
 | Full budgeting, debts, investments | A different product with strong rivals |
 | Shopping lists, food stock, recipes, family chat | Constant upkeep, and it hides the promise |
 | Points, streaks, leaderboards | Turns help into blame |

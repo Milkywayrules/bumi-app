@@ -1,6 +1,6 @@
 # Technical plan
 
-How Bumi is built, for the people who build it. The [product proposal](../research/household-features/product-proposal.md) says what and why. This plan says how, and in which order.
+How Kabumi is built, for the people who build it. The [product proposal](../research/household-features/product-proposal.md) says what and why. This plan says how, and in which order.
 
 | Read | For |
 | --- | --- |
@@ -24,9 +24,9 @@ flowchart LR
   T[Telegram] -->|button| S
   S[Server] --> D[(PostgreSQL)]
   K[Worker] --> D
-  K --> M[Email, Telegram,<br/>browser push]
+  K --> M[Email, Telegram,<br/>later browser push]
   S <-->|photos and PDFs| F[(File storage)]
-  K -->|erase| F
+  K -->|downloads, erase| F
   O[Ops] -->|encrypted backup| B[(Backup storage)]
   O --> D
   S & K & O -.->|sign of life| H[Alarm service]
@@ -34,7 +34,7 @@ flowchart LR
 
 - **Web app:** static files. It knows the server only through the contract.
 - **Server:** every request, from every door, ends in the same command. A command checks access, changes data and returns codes, never sentences.
-- **Worker:** the same code with another start file. Every 30 seconds it plans dates, sends reminders and erases what has expired. Every step can run twice without harm.
+- **Worker:** the same code with another start file. Every 30 seconds it sends reminders and makes downloads. Every hour it plans dates and erases what has expired. Every step can run twice without harm.
 - **No Redis, no queue product, no second database.** PostgreSQL does it all.
 
 ## Stack
@@ -46,7 +46,7 @@ flowchart LR
 | Server | Hono 4 with `@hono/zod-openapi`, Zod 4 |
 | Database | PostgreSQL 18, Drizzle 0.45 with `pg` |
 | Sign-in and OAuth | better-auth 1.7 with its `oauth-provider` plugin, and the parts of `cimd` that read and check the address of an AI app |
-| Web | React 19, Vite 8, TanStack Router, Tailwind CSS 4, shadcn/ui on Base UI |
+| Web | React 19, Vite 8, TanStack Router, Tailwind CSS 4, our own components on Base UI |
 | Client | [One small file by hand](../decisions/2026-12-24-client-by-hand.md), with the types of the contract |
 | Texts | use-intl, in Indonesian and English |
 | AI | `@modelcontextprotocol/server` 2 |
@@ -66,18 +66,18 @@ Four rules that keep this stack safe:
 ## Layout
 
 ```text
-apps/server      api.ts, worker.ts, ops.ts, and src/{commands,access,sign-in,mcp,reminders,db}
-apps/web         the web app, its service worker and manifest
+apps/server         src/ with api.ts, worker.ts, ops.ts and a folder for each part
+apps/web            the web app
 packages/contract   schemas, error codes, limits, date engine, templates, brand.ts
-packages/messages   every sentence, in both languages, and format.ts
+packages/messages   every sentence, in both languages
 packages/ui         components with their stories
 packages/cli        the command line tool
-deploy           one Dockerfile, a compose file for every environment, and a test of it all
+deploy              one Dockerfile, a compose file for every environment, and a test of it all
 ```
 
 `packages/contract` imports nothing from the others, and `apps/web` never imports from `apps/server`. `scripts/check-layout.mjs` checks this and says what each part may import.
 
-**The name can still change.** It appears in `packages/contract/src/brand.ts` (product name, short name, name of the command, support address) and in the setting `PUBLIC_URL`. Packages are called `@app/…`, tables, roles, buckets, scopes and settings have neutral names. A check fails when the name appears anywhere else in the code.
+**The code knows the name in one place,** `packages/contract/src/brand.ts` (product name, short name, name of the command, support address). Packages are called `@app/…`, and tables, roles, buckets, scopes and settings have neutral names. A check fails when the name appears anywhere else in `apps` or `packages`. The services in `deploy/` carry it too, see [the decision](../decisions/2026-12-25-the-name-is-kabumi.md).
 
 ## Build order
 
@@ -98,38 +98,52 @@ flowchart TD
   S5 --> S6[6. Public]
 ```
 
-Stages 0 and 1 have one builder on the core. Contract, tables and sign-in change together there, and two people would only wait for each other. A second person can work on `packages/ui` from the start. From stage 3, each lane is its own builder.
+| Stage | State | Build | Done when |
+| --- | --- | --- | --- |
+| **0. Empty app** | Built. Staging waits for the owner's server | Layout, `compose` for local work, images, `/api/health`, first migration, checks in CI, alarm for each part | A merge reaches staging by itself. A stopped worker raises an alarm. The schema checks run in CI |
+| **1. One bill** | Built | Sign-in by code, household, contract for things, schedules, dates and entries, date engine, electricity template, worker, reminders in the app and by email, proof as a photo | A real electricity bill is reminded, paid and has its photo. The worker is killed in the middle of sending, and nobody gets two emails |
+| **2. Household** | Built | Invite by link and QR code with approval by the owner, person in charge and backup, "Saya urus", partial payment, moving one date, "Hanya saya", history and undo, leaving with a download, closing a home, ownership claims, deleting an account, Telegram with buttons, a WhatsApp card without amounts, all bill templates | Two people share a home, one hands a bill to the other, one leaves, and the rules hold. A backup is restored in a test |
+| **3a. Vehicles** | Built | Odometer, fuel, kilometres or months, tax windows per province as dated data, public page for vehicle tax | All vehicle cases in the test list pass |
+| **3b. Appliances** | Built | Templates, warranty, estimated run-out for token and gas | All appliance cases pass |
+| **3c. OAuth and CLI** | Built | Authorization server, choosing a household, connections page, CLI | The CLI can do nothing that its person cannot. Switching a connection off works on the next call |
+| **4a. MCP** | Built. Real AI apps connect once staging runs | The [AI tools](contract.md#ai-tools), deletion requests | Two AI apps connect. A hostile note inside a bill changes nothing without a person |
+| **4b. Push** | Next | Service worker, permission after the first reminder, test button | Works on a real Android phone and on an iPhone Home Screen |
+| **4c. Tour** | Only the tour component | Four steps, example home | Keyboard only, and with reduced motion |
+| **4d. Going separate ways** | Built | A copy of the shared home into a new one | Two people split, and neither can erase what the other has |
+| **5. Real homes** | Later | The [gate before outside families](security.md#gate-before-outside-families), then fixes | About ten homes for eight weeks |
+| **6. Public** | Later | [Gate before public sign-up](security.md#gate-before-public-sign-up), production | The owner approves the launch |
 
-| Stage | Build | Done when |
-| --- | --- | --- |
-| **0. Empty app** | Layout, `compose` for local work, images, `/api/health`, first migration, checks in CI, alarm for each part | A merge reaches staging by itself. A stopped worker raises an alarm. The schema checks run in CI |
-| **1. One bill** | Sign-in by code, household, contract for things, schedules, dates and entries, date engine, electricity template, worker, reminders in the app and by email, proof as a photo | A real electricity bill is reminded, paid and has its photo. The worker is killed in the middle of sending, and nobody gets two emails |
-| **2. Household** | Invite by link and QR code with approval by the owner, person in charge and backup, "Saya urus", partial payment, moving one date, "Hanya saya", history and undo, leaving with a download, closing a home, ownership claims, deleting an account, Telegram with buttons, a WhatsApp card without amounts, all bill templates | Two people share a home, one hands a bill to the other, one leaves, and the rules hold. A backup is restored in a test |
-| **3a. Vehicles** | Odometer, fuel, kilometres or months, tax windows per province as dated data, public page for vehicle tax | All vehicle cases in the test list pass |
-| **3b. Appliances** | Templates, warranty, estimated run-out for token and gas | All appliance cases pass |
-| **3c. OAuth and CLI** | Authorization server, choosing a household, connections page, CLI | The CLI can do nothing that its person cannot. Switching a connection off works on the next call |
-| **4a. MCP** | About 14 tools, deletion requests | Two AI apps connect. A hostile note inside a bill changes nothing without a person |
-| **4b. Push** | Service worker, permission after the first reminder, test button | Works on a real Android phone and on an iPhone Home Screen |
-| **4c. Tour** | Four steps, example home | Keyboard only, and with reduced motion |
-| **4d. Going separate ways** | A copy of the shared home into a new one | Two people split, and neither can erase what the other has |
-| **5. Real homes** | The [gate before outside families](security.md#gate-before-outside-families), then fixes | About ten homes for eight weeks |
-| **6. Public** | [Gate before public sign-up](security.md#gate-before-public-sign-up), production | The owner approves the launch |
+### What differs from the proposal
+
+The proposal stays as it was written. These points were built in another way, or are promised there and in no stage yet:
+
+| Proposal | Today |
+| --- | --- |
+| Customer number and how to pay | Not built, no stage |
+| Papers to prepare for the five-year renewal | Not built, no stage |
+| An item says whom it is for, a sold vehicle is archived, costs by month and thing | The API can do it, the page cannot yet |
+| "Open in your browser" hint | Not built, no stage |
+| A second date for BPJS, when the cover stops | Only a hint while adding |
+| Telegram leads and email backs it up | Each channel that works gets its own message |
+| Private items are off for AI and the CLI | A person can connect their private space on its own, after a warning |
+| A couple copies the shared history into a new home | The new home gets the things and their dates. Payments and proofs are in the download. The history of changes stays in the old home |
+| An estimate of the late fee for vehicle tax | Only on the public page |
 
 ## Tests
 
 | Layer | What | Where |
 | --- | --- | --- |
-| Dates | The list in [data-model.md](data-model.md#cases-the-date-engine-must-pass), plus random rules checked against each other | Vitest, no database |
-| Walls | `apps/server/test/walls.sql`, then each command as owner, member, stranger, AI, someone waiting for approval and someone who left. A real Drizzle insert into each table | Vitest with a real PostgreSQL |
+| Dates | The tests in `packages/contract/src/dates/`, with real Indonesian dates, plus random rules checked against each other | Vitest, no database |
+| Walls | `apps/server/test/walls.sql`, then each command as owner, member, stranger, AI, someone waiting for approval and someone who left. The tables of Drizzle compared with the real ones | Vitest with a real PostgreSQL |
 | Reminders | A clock we move, a provider that times out, a worker killed at each step, a server that sleeps for two days | Vitest with a real PostgreSQL |
 | Contract | The server's answers match the OpenAPI file. A changed file needs a commit | CI |
 | Web | Main paths with keyboard only, axe in light and dark, 360 and 1280 px | Playwright with the real server, see `apps/server/test/serve.ts` |
-| Components | Each story, with axe | Storybook with Vitest |
+| Components | Each story, with axe | Storybook with Playwright |
 | Whole setup | Images, migration, backup, restore, a broken part raises its alarm | `deploy/test.sh`, for every pull request |
 
-All of them use one made-up home, the household of Sari and Bagas, from one file. No test uses a real person's data.
+All of them use made-up people, mostly Sari and Bagas. No test uses a real person's data.
 
-A new table fails CI until it has walls, a history trigger or a written reason, a place in the erase order and a place in the download.
+A new table fails CI until it has walls and stands in `tables.ts`. Nothing checks yet that it also has a history trigger, a place in the erase order and a place in the download, so look at those by hand.
 
 ## Accessibility and speed of the base
 
@@ -149,6 +163,6 @@ WCAG 2.2 AA is the target. The design rules for focus, contrast and motion apply
 | Browser push on iPhones needs the Home Screen | Telegram and email come first. Push is an extra |
 | Telegram could be blocked in Indonesia, or a person may not use it | In-app and email must work alone |
 | A free email plan has a daily limit | One summary for each person and day, and capacity kept free for sign-in codes. An alarm at 70% |
-| better-auth had many security reports in 2026, all fixed | None of its own paths are open. Security updates within a day |
+| better-auth had many security reports in 2026, all fixed | Only two of its own paths are open. Security updates within a day |
 | Drizzle 1 changes its API | We use the part that stays. A monthly trial upgrade |
 | Tax rules change each year | Dated data with a source, checked every January |

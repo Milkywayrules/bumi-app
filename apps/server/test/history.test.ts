@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { type Browser, newApp } from "./client.ts";
+import { type Browser, newApp, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
@@ -8,26 +8,16 @@ afterEach(() => void (lines.length = 0));
 
 let clock = "2027-01-10T03:00:00Z";
 afterEach(() => void (clock = "2027-01-10T03:00:00Z"));
-const { newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
-const uuid = () => crypto.randomUUID();
-let people = 0;
-const newPerson = async () => {
-  const browser = await newBrowser().signIn(`riwayat${++people}@example.com`);
-  return { browser, id: (await browser.send("GET", "/api/v1/me")).body.id as string };
-};
+const { adminUrl, signUp, letIn } = await newApp({ now: () => new Date(clock) });
 
 /** A home of two people, and short names for what they do there. */
 async function newHome() {
-  const [sari, bagas] = [await newPerson(), await newPerson()];
+  const [sari, bagas] = [await signUp("orang"), await signUp("orang")];
   const { body: home } = await sari.browser.send("POST", "/api/v1/homes", {
     name: "Rumah Sari",
     timeZone: "Asia/Jakarta",
   });
-  await query(
-    adminUrl,
-    `insert into app.membership (household_id, person_id, role) values ('${home.id}', '${bagas.id}', 'member');
-     update app.membership set approved_at = now() where person_id = '${bagas.id}'`,
-  );
+  await letIn(home.id, bagas.id);
   const send = (method: string, path: string, body?: unknown, who: Browser = sari.browser) =>
     who.send(method, `/api/v1/homes/${home.id}${path}`, body);
   const ok = async (method: string, path: string, body?: unknown, who?: Browser) => {
@@ -465,7 +455,7 @@ test("somebody who was never let in is no news, and somebody new brings nothing 
   const { thing } = await bill(monthly);
   await ok("PATCH", `/things/${thing.id}`, { version: 1, note: "Rahasia" });
   await ok("PATCH", `/things/${thing.id}`, { version: 2, note: null });
-  const mia = await newPerson();
+  const mia = await signUp("orang");
   const accept = async () => {
     const { token } = await ok("POST", "/invitations");
     await mia.browser.send("POST", "/api/v1/invitations/accept", { token });

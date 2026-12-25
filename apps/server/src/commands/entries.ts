@@ -16,19 +16,9 @@ import type { z } from "zod";
 import { entries, files, things } from "../db/tables.ts";
 import { toFile } from "../files/row.ts";
 import { Refusal } from "../http/refusal.ts";
-import {
-  type AtHome,
-  type HomeCommands,
-  inHome,
-  mentioned,
-  mustFit,
-  mustLiveHere,
-  notInBin,
-  sameVersion,
-  thingRow,
-} from "./at-home.ts";
+import { type AtHome, type HomeCommands, inHome } from "./at-home.ts";
+import { entryRow, type EntryRow, mentioned, mustFit, mustLiveHere, sameVersion, thingRow } from "./rows.ts";
 
-export type EntryRow = typeof entries.$inferSelect;
 const inEntry = inHome.extend({ entryId: id });
 
 export function entriesCommands(atHome: HomeCommands) {
@@ -98,20 +88,8 @@ export function entriesCommands(atHome: HomeCommands) {
       refuses: ["stale"],
     },
     async (at, { params: { entryId }, body: { version, content } }) => {
-      const { db, home } = at;
-      const [found] = await db
-        .select()
-        .from(entries)
-        .where(
-          and(
-            eq(entries.id, entryId),
-            eq(entries.householdId, home.id),
-            isNull(entries.deletedAt),
-            notInBin(db, entries.thingId),
-          ),
-        )
-        .for("update");
-      const row = sameVersion(found, version);
+      const { db } = at;
+      const row = sameVersion(await entryRow(at, entryId, true), version);
       const changes = mentioned(content);
       const before = contentOf(row);
       const after = read(entryContent, { ...before, ...changes });
@@ -219,7 +197,7 @@ function contentOf(row: EntryRow): EntryContent {
   }
 }
 
-export async function toEntries({ db, person }: AtHome, rows: EntryRow[]): Promise<z.input<typeof entry>[]> {
+async function toEntries({ db, person }: AtHome, rows: EntryRow[]): Promise<z.input<typeof entry>[]> {
   if (rows.length === 0) return [];
   // A program gets no proofs, not even their names.
   const proofs = person.program

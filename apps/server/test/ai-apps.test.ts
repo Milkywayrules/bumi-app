@@ -2,7 +2,7 @@ import { Client, StreamableHTTPClientTransport, type StoredOAuthTokens } from "@
 import { afterAll, expect, test } from "vitest";
 import { openPool } from "../src/db/pool.ts";
 import { tidy } from "../src/tidy.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, newApp, publicUrl, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 /** What stands at the addresses of the AI apps. */
@@ -18,7 +18,6 @@ const { app, newBrowser, adminUrl, urls, mails } = await newApp({
 });
 const worker = openPool(urls.app_worker, "test worker");
 afterAll(() => worker.end());
-const uuid = () => crypto.randomUUID();
 let count = 0;
 
 const describe = (clientId: string, more: object = {}, headers = { "Content-Type": "application/json" }) =>

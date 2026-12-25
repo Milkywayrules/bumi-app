@@ -13,10 +13,12 @@ import { and, asc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import type { z } from "zod";
 import { asPerson, type Db } from "../db/as-person.ts";
+import { livesThere } from "../db/conditions.ts";
 import { households, memberships, people } from "../db/tables.ts";
 import type { commands } from "../http/command.ts";
-import { Refusal } from "../http/refusal.ts";
-import { type HomeCommands, changesOf, inHome, sameVersion } from "./at-home.ts";
+import { byTheRules, Refusal } from "../http/refusal.ts";
+import { type HomeCommands, inHome } from "./at-home.ts";
+import { changesOf, sameVersion } from "./rows.ts";
 
 export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome: HomeCommands, web: Pool) {
   forPerson({ method: "get", path: "/api/v1/homes", name: "listHomes", answer: homesOfPerson }, (person) =>
@@ -74,7 +76,7 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
       if (role !== "owner") throw new Refusal("not_allowed");
       const [row] = await db.select().from(households).where(eq(households.id, homeId)).for("update");
       const changes = changesOf(sameVersion(row, version), values);
-      if (changes) await lives(db.update(households).set(changes).where(eq(households.id, homeId)));
+      if (changes) await byTheRules(db.update(households).set(changes).where(eq(households.id, homeId)));
       return (await homesOf(db, person.id, homeId))[0]!;
     },
   );
@@ -117,18 +119,6 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
       };
     },
   );
-}
-
-async function lives(work: PromiseLike<unknown>): Promise<void> {
-  try {
-    await work;
-  } catch (error) {
-    const { code, constraint } = ((error as Error).cause ?? error) as { code?: string; constraint?: string };
-    if (code === "42501") throw new Refusal("not_allowed");
-    if (constraint === "successor_lives_here")
-      throw new Refusal("invalid", { fields: [{ path: "successorId", code: "not_an_option" }] });
-    throw error;
-  }
 }
 
 /** The place for "Hanya saya", a home of one. It is made when somebody first needs it, in the zone where they are. */
@@ -174,12 +164,7 @@ export async function homesOf(db: Db, personId: string, homeId?: string): Promis
     .from(households)
     .innerJoin(memberships, eq(memberships.householdId, households.id))
     .where(
-      and(
-        eq(memberships.personId, personId),
-        isNotNull(memberships.approvedAt),
-        isNull(memberships.leftAt),
-        homeId ? eq(households.id, homeId) : undefined,
-      ),
+      and(eq(memberships.personId, personId), livesThere, homeId ? eq(households.id, homeId) : undefined),
     )
     // The first one is shown until somebody chooses, so a home that they just joined comes last.
     .orderBy(asc(memberships.joinedAt), asc(households.id));

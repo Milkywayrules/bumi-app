@@ -8,21 +8,14 @@ import { messagesLeft } from "../src/reminders/late.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
 import { planSummaries, type Sending, sendSummaries } from "../src/reminders/summaries.ts";
 import { tidy } from "../src/tidy.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, newApp, ok, publicUrl, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 
-const uuid = () => crypto.randomUUID();
 const monthly = { mode: "fixed", anchorDate: "2027-01-20", everyN: 1, everyUnit: "month" };
 const yearly = (anchorDate: string) => ({ ...monthly, anchorDate, everyUnit: "year" });
-
-const ok = async (who: Browser, method: string, path: string, body?: unknown) => {
-  const answer = await who.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
 
 const home = async (who: Browser, name = "Rumah") =>
   `/homes/${(await ok(who, "POST", "/homes", { name, timeZone: "Asia/Jakarta" })).id}`;
@@ -58,11 +51,7 @@ async function newWorld(mailPerDay = 1000) {
     const { id } = (await browser.send("GET", "/api/v1/me")).body;
     return { browser, id: id as string };
   };
-  const join = (path: string, id: string) =>
-    query(
-      app.adminUrl,
-      `insert into app.membership (household_id, person_id, role, approved_at) values ('${path.split("/")[2]}', '${id}', 'member', now())`,
-    );
+  const join = (path: string, id: string) => app.letIn(path.split("/")[2]!, id);
   const sql = (text: string) => query(app.adminUrl, text);
   return { ...app, world, worker, sent, how, at, person, join, sql };
 }

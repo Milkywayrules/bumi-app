@@ -10,19 +10,13 @@ import { planSummaries, type Sending, sendSummaries } from "../src/reminders/sum
 import { listen, openBot, TelegramError } from "../src/telegram/bot.ts";
 import { tidy } from "../src/tidy.ts";
 import { standInBot } from "./app.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, idOf, newApp, ok, publicUrl, uuid } from "./client.ts";
 
 const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 
-const uuid = () => crypto.randomUUID();
 const monthly = { mode: "fixed", anchorDate: "2027-01-20", everyN: 1, everyUnit: "month" };
 
-const ok = async (who: Browser, method: string, path: string, body?: unknown) => {
-  const answer = await who.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
 const home = async (who: Browser, name = "Rumah") =>
   `/homes/${(await ok(who, "POST", "/homes", { name, timeZone: "Asia/Jakarta" })).id}`;
 const bill = async (who: Browser, path: string, name: string) => {
@@ -308,12 +302,10 @@ test("an amount that somebody read from the bill is noted, and a usual one is no
 });
 
 test("several bills are a list, and people at home take one from each other", async () => {
-  const { person, connected, work, lastId, sql } = await newWorld();
+  const { person, connected, work, lastId, letIn } = await newWorld();
   const [sari, bagas] = [await person("Sari"), await person("Bagas")];
   const path = await home(sari);
-  const { id: bagasId } = await ok(bagas, "GET", "/me");
-  await sql(`insert into app.membership (household_id, person_id, role, approved_at)
-    values ('${path.split("/")[2]}', '${bagasId}', 'member', now())`);
+  await letIn(path.split("/")[2]!, await idOf(bagas));
   await bill(sari, path, "Listrik");
   await bill(sari, path, "Air");
   const mine = await connected(sari, 7);
@@ -410,18 +402,16 @@ test("the same bill in two homes is told apart, and an old press offers no old w
 });
 
 test("an old button does nothing for somebody who left, or for another account", async () => {
-  const { person, connected, work, lastId, sql, telegram } = await newWorld();
+  const { person, connected, work, lastId, sql, telegram, letIn } = await newWorld();
   const [sari, bagas] = [await person("sari"), await person("bagas")];
   const path = await home(sari);
   await bill(sari, path, "Listrik");
-  const { id: bagasId } = await ok(bagas, "GET", "/me");
-  await sql(`insert into app.membership (household_id, person_id, role, approved_at)
-    values ('${path.split("/")[2]}', '${bagasId}', 'member', now())`);
+  await letIn(path.split("/")[2]!, await idOf(bagas));
   const his = await connected(bagas, 8, "Bagas");
   await work();
   const id = await lastId();
   const [date] = await dates(sari, path);
-  await sql(`update app.membership set left_at = now() where person_id = '${bagasId}'`);
+  await sql(`update app.membership set left_at = now() where person_id = '${await idOf(bagas)}'`);
   const done = `done ${date.id} ${date.version}`;
   const [refused, empty] = await his.press(done, id);
   expect(refused!.text).toMatch(/tidak ada/);

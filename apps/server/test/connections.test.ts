@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { openapiFile } from "../src/http/openapi.ts";
 import { tidy } from "../src/tidy.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, idOf, newApp, publicUrl, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 import { programsOf, returnTo } from "./program.ts";
 import { openPool } from "../src/db/pool.ts";
@@ -11,13 +11,9 @@ const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 afterEach(() => void (lines.length = 0));
 
-const { app, newBrowser, adminUrl, urls, mails, finished } = await newApp({
+const { app, newBrowser, adminUrl, urls, mails, finished, newPerson } = await newApp({
   now: () => new Date("2027-01-10T03:00:00Z"),
 });
-const uuid = () => crypto.randomUUID();
-let people = 0;
-const newPerson = () => newBrowser().signIn(`orang${++people}@example.com`);
-const idOf = async (browser: Browser): Promise<string> => (await browser.send("GET", "/api/v1/me")).body.id;
 
 async function newHome() {
   const sari = await newPerson();

@@ -7,38 +7,24 @@ import { eraseHomes } from "../src/erase.ts";
 import type { Mail } from "../src/mail.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
 import { sendSummaries } from "../src/reminders/summaries.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, codeOf, newApp, ok, publicUrl, uuid } from "./client.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-const { files, newBrowser, adminUrl, urls } = await newApp();
+const { files, signUp, letIn, adminUrl, urls } = await newApp();
 const admin = new Pool({ connectionString: adminUrl });
 const worker = openPool(urls.app_worker, "test worker");
 afterAll(async () => {
   await worker.end();
   await admin.end();
 });
-const uuid = () => crypto.randomUUID();
-const ok = async (who: Browser, method: string, path: string, body?: unknown) => {
-  const answer = await who.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
-const codeOf = async (...[who, method, path, body]: Parameters<typeof ok>) =>
-  (await who.send(method, `/api/v1${path}`, body)).body?.code as string | undefined;
 const count = async (from: string) =>
   Number((await admin.query<{ n: string }>(`select count(*) as n from ${from}`)).rows[0]!.n);
 /** As if the backups had heard of everything. */
 const backUp = () => admin.query("update app.journal set copied_at = now() where copied_at is null");
 const homesOf = async (who: Browser) => homesOfPerson.parse(await ok(who, "GET", "/homes")).items;
 
-let people = 0;
 async function start() {
-  const signIn = async (name: string) => {
-    const browser = await newBrowser().signIn(`${name}${++people}@example.com`);
-    await ok(browser, "PATCH", "/me", { name });
-    return { browser, id: (await ok(browser, "GET", "/me")).id as string };
-  };
-  const [sari, bagas] = [await signIn("sari"), await signIn("bagas")];
+  const [sari, bagas] = [await signUp("sari"), await signUp("bagas")];
   const home = await ok(sari.browser, "POST", "/homes", { name: "Rumah Lama", timeZone: "Asia/Jakarta" });
   const path = `/homes/${home.id}`;
   const thing = await ok(sari.browser, "POST", `${path}/things`, {
@@ -53,11 +39,7 @@ async function start() {
   );
   const { key } = rows[0]!;
   await files.put(key, [Buffer.from("%PDF-")], "application/pdf");
-  const join = () =>
-    admin.query(
-      "insert into app.membership (household_id, person_id, role, approved_at) values ($1, $2, 'member', now())",
-      [home.id, bagas.id],
-    );
+  const join = () => letIn(home.id, bagas.id);
   return { sari: sari.browser, bagas: bagas.browser, bagasId: bagas.id, home, path, thing, key, join };
 }
 

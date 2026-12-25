@@ -1169,7 +1169,6 @@ export const id = {
     wrong_origin: "Permintaan ini tidak datang dari halaman kami, jadi kami tolak.",
     not_found: "Ini tidak ada, atau kamu tidak punya akses.",
     stale: "Baru saja ada yang mengubah ini. Lihat dulu isinya yang terbaru, lalu ulangi.",
-    changed_since: "Isinya sudah berubah sejak diminta. Permintaannya perlu dibuat lagi.",
     already_closed: "Ini sudah ditandai selesai sebelumnya.",
     bin_not_empty: "Masih ada isinya di tempat sampah. Kosongkan dulu, lalu ulangi.",
     last_owner: "Rumah ini butuh pemilik. Pilih penggantimu dulu.",

@@ -3,10 +3,10 @@ import { Pool } from "pg";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { openPool } from "../src/db/pool.ts";
 import { eraseAccounts, eraseHomes } from "../src/erase.ts";
-import { type Browser, newApp } from "./client.ts";
+import { codeOf, newApp, ok, type Someone, uuid } from "./client.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-const { files, newBrowser, adminUrl, urls } = await newApp();
+const { files, newBrowser, signUp, letIn, adminUrl, urls } = await newApp();
 const admin = new Pool({ connectionString: adminUrl });
 const worker = openPool(urls.app_worker, "test worker");
 afterAll(async () => {
@@ -15,31 +15,11 @@ afterAll(async () => {
 });
 beforeEach(() => admin.query("delete from app.rate_limit"));
 
-type Someone = { browser: Browser; id: string; email: string };
-const ok = async ({ browser }: Someone, method: string, path: string, body?: unknown) => {
-  const answer = await browser.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
-const codeOf = async ({ browser }: Someone, method: string, path: string, body?: unknown) =>
-  (await browser.send(method, `/api/v1${path}`, body)).body?.code as string | undefined;
 const count = async (what: string) =>
   Number((await admin.query(`select count(*) as n from ${what}`)).rows[0].n);
 
-let people = 0;
-async function signIn(name: string): Promise<Someone> {
-  const email = `${name}${++people}@example.com`;
-  const browser = await newBrowser().signIn(email);
-  await browser.send("PATCH", "/api/v1/me", { name });
-  return { browser, email, id: (await browser.send("GET", "/api/v1/me")).body.id };
-}
 const newHome = (who: Someone, name: string) =>
   ok(who, "POST", "/homes", { name, timeZone: "Asia/Jakarta" }) as Promise<{ id: string }>;
-const letIn = ({ id }: { id: string }, who: Someone, role = "member") =>
-  admin.query(
-    "insert into app.membership (household_id, person_id, role, approved_at) values ($1, $2, $3, now())",
-    [id, who.id, role],
-  );
 const goes = async (who: Someone) =>
   Object.fromEntries(
     goingAway.parse(await ok(who, "GET", "/me/delete")).homes.map(({ name, ending }) => [name, ending]),
@@ -54,9 +34,9 @@ async function work() {
 }
 
 test("an account ends with what only that person had, and the others keep theirs", async () => {
-  const [sari, bagas] = [await signIn("sari"), await signIn("bagas")];
+  const [sari, bagas] = [await signUp("sari"), await signUp("bagas")];
   const [shared, alone] = [await newHome(bagas, "Bersama"), await newHome(sari, "Sendiri")];
-  await letIn(shared, sari);
+  await letIn(shared.id, sari.id);
   const personal = (await ok(sari, "POST", "/private-space", { timeZone: "Asia/Jakarta" })).id;
   const key = "a".repeat(64);
   await files.put(key, [Buffer.from("x")], "application/pdf");
@@ -72,7 +52,7 @@ test("an account ends with what only that person had, and the others keep theirs
     [sari.id, personal, copyKey],
   );
   const thing = await ok(sari, "POST", `/homes/${shared.id}/things`, {
-    clientId: crypto.randomUUID(),
+    clientId: uuid(),
     kind: "utility",
     name: "Listrik",
     schedules: [],
@@ -124,9 +104,9 @@ test("an account ends with what only that person had, and the others keep theirs
 });
 
 test("nobody leaves others without an owner, unless the home is closing", async () => {
-  const [sari, bagas] = [await signIn("sari"), await signIn("bagas")];
+  const [sari, bagas] = [await signUp("sari"), await signUp("bagas")];
   const home = await newHome(sari, "Kos");
-  await letIn(home, bagas);
+  await letIn(home.id, bagas.id);
   expect(await goes(sari)).toEqual({ Kos: "needs_owner" });
   expect(await codeOf(sari, "POST", "/me/delete")).toBe("last_owner");
   expect((await ok(sari, "GET", "/homes")).items).toHaveLength(1); // and nothing else happened
@@ -139,12 +119,12 @@ test("nobody leaves others without an owner, unless the home is closing", async 
 });
 
 test("with another owner it goes, and a home where somebody just left keeps its 30 days", async () => {
-  const [sari, bagas] = [await signIn("sari"), await signIn("bagas")];
+  const [sari, bagas] = [await signUp("sari"), await signUp("bagas")];
   const closing = await newHome(sari, "Tutup");
   await ok(sari, "POST", `/homes/${closing.id}/close`, { atOnce: false });
   const [two, empty] = [await newHome(sari, "Berdua"), await newHome(sari, "Kosong")];
-  await letIn(two, bagas, "owner");
-  await letIn(empty, bagas);
+  await letIn(two.id, bagas.id, "owner");
+  await letIn(empty.id, bagas.id);
   await ok(bagas, "POST", `/homes/${empty.id}/members/${bagas.id}/leave`);
   expect(await goes(sari)).toEqual({ Tutup: "erase", Berdua: "leave", Kosong: "erase" });
   await ok(sari, "POST", "/me/delete");
@@ -158,7 +138,7 @@ test("with another owner it goes, and a home where somebody just left keeps its 
 });
 
 test("nothing stays that a running command made, or that broke halfway", async () => {
-  const sari = await signIn("sari");
+  const sari = await signUp("sari");
   const personal = (await ok(sari, "POST", "/private-space", { timeZone: "Asia/Jakarta" })).id;
   const home = await newHome(sari, "Rumah");
   // The step in the database is done, and the one after it broke. A second try finishes it.
@@ -174,7 +154,7 @@ test("nothing stays that a running command made, or that broke halfway", async (
   expect((await sari.browser.send("GET", "/api/v1/me")).status).toBe(401);
 
   // Or nobody tries again, and two commands were late.
-  const bagas = await signIn("bagas");
+  const bagas = await signUp("bagas");
   await erase(bagas);
   const { rows } = await admin.query(
     `insert into app.household (name, time_zone, personal_of)
@@ -182,7 +162,7 @@ test("nothing stays that a running command made, or that broke halfway", async (
     [bagas.id],
   );
   const late = rows.map(({ id }) => id as string);
-  for (const id of late) await letIn({ id }, bagas, "owner");
+  for (const id of late) await letIn(id, bagas.id, "owner");
   await work();
   await work();
   await work();

@@ -5,10 +5,10 @@ import { openPool } from "../src/db/pool.ts";
 import type { Mail } from "../src/mail.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
 import { sendSummaries } from "../src/reminders/summaries.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { codeOf, newApp, ok, publicUrl, type Someone } from "./client.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-const { newBrowser, adminUrl, urls } = await newApp();
+const { signUp, letIn, adminUrl, urls } = await newApp();
 const admin = new Pool({ connectionString: adminUrl });
 const worker = openPool(urls.app_worker, "test worker");
 const tokenFor = await openSigner(worker);
@@ -16,14 +16,6 @@ afterAll(async () => {
   await worker.end();
   await admin.end();
 });
-type Someone = { browser: Browser; id: string; email: string };
-const ok = async ({ browser }: Someone, method: string, path: string, body?: unknown) => {
-  const answer = await browser.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
-const codeOf = async ({ browser }: Someone, method: string, path: string, body?: unknown) =>
-  (await browser.send(method, `/api/v1${path}`, body)).body?.code as string | undefined;
 const news = async (who: Someone) =>
   (await ok(who, "GET", "/notices")).items.map(({ code }: { code: string }) => code);
 /** The days that pass without anybody. */
@@ -54,22 +46,11 @@ const mails = async () => {
   return sent.map(({ to, subject }) => `${to.replace(/\d+@.*/, "")}: ${subject}`).toSorted();
 };
 
-let people = 0;
-const signIn = async (name: string): Promise<Someone> => {
-  const email = `${name}${++people}@example.com`;
-  const browser = await newBrowser().signIn(email);
-  await browser.send("PATCH", "/api/v1/me", { name });
-  return { browser, email, id: (await browser.send("GET", "/api/v1/me")).body.id };
-};
 async function start() {
   await admin.query("delete from app.delivery");
-  const [sari, bagas, rani] = [await signIn("sari"), await signIn("bagas"), await signIn("rani")];
+  const [sari, bagas, rani] = [await signUp("sari"), await signUp("bagas"), await signUp("rani")];
   const home = await ok(sari, "POST", "/homes", { name: "Rumah", timeZone: "Asia/Jakarta" });
-  for (const { id } of [bagas, rani])
-    await admin.query(
-      "insert into app.membership (household_id, person_id, role, approved_at) values ($1, $2, 'member', now())",
-      [home.id, id],
-    );
+  for (const { id } of [bagas, rani]) await letIn(home.id, id);
   const path = `/homes/${home.id}`;
   const state = async (who: Someone) => claimState.parse(await ok(who, "GET", `${path}/claim`));
   return { sari, bagas, rani, home, path, state };

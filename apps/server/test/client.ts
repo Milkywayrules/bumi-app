@@ -3,6 +3,7 @@ import type { createApp, Needs } from "../src/http/app.ts";
 import type { Mail } from "../src/mail.ts";
 import { buildApp } from "./app.ts";
 import { newDatabase } from "./database.ts";
+import { query } from "./postgres.ts";
 
 export const publicUrl = "https://example.com";
 
@@ -11,8 +12,53 @@ export async function newApp(changed: Partial<Needs> = {}) {
   const { adminUrl, urls } = await newDatabase();
   const { close, ...parts } = buildApp(urls, publicUrl, changed);
   afterAll(close);
-  return { ...parts, urls, adminUrl, newBrowser: () => new Browser(parts.app, parts.mails) };
+  const newBrowser = () => new Browser(parts.app, parts.mails);
+  let people = 0;
+  /** Somebody who is signed in for the first time. */
+  const newPerson = () => newBrowser().signIn(`orang${++people}@example.com`);
+  /** The same, for a test that shows a name or needs an id. */
+  async function signUp(name: string): Promise<Someone> {
+    const email = `${name.toLowerCase()}${++people}@example.com`;
+    const browser = await newBrowser().signIn(email);
+    await ok(browser, "PATCH", "/me", { name });
+    return { browser, email, id: await idOf(browser) };
+  }
+  /** Somebody lives there from now on, without an invitation. First they ask, or the history would miss it. */
+  async function letIn(homeId: string, personId: string, role = "member"): Promise<void> {
+    const who = [homeId, personId];
+    await query(adminUrl, "insert into app.membership (household_id, person_id, role) values ($1, $2, $3)", [
+      ...who,
+      role,
+    ]);
+    await query(
+      adminUrl,
+      "update app.membership set approved_at = now() where household_id = $1 and person_id = $2",
+      who,
+    );
+  }
+  return { ...parts, urls, adminUrl, newBrowser, newPerson, signUp, letIn };
 }
+
+export type Someone = { browser: Browser; id: string; email: string };
+type Who = Browser | Pick<Someone, "browser">;
+
+export const uuid = () => crypto.randomUUID();
+
+const ask = (who: Who, method: string, path: string, body?: unknown) =>
+  (who instanceof Browser ? who : who.browser).send(method, `/api/v1${path}`, body);
+
+/** Sends what has to work, and gives back the answer. */
+export async function ok(...asked: Parameters<typeof ask>) {
+  const { status, body } = await ask(...asked);
+  if (status >= 300) throw new Error(`${asked[1]} ${asked[2]}: ${JSON.stringify(body)}`);
+  return body;
+}
+
+/** Why the server says no, or undefined when it does not. */
+export const codeOf = async (...asked: Parameters<typeof ask>): Promise<string | undefined> =>
+  (await ask(...asked)).body?.code;
+
+export const idOf = async (who: Who): Promise<string> => (await ok(who, "GET", "/me")).id;
 
 /** Keeps cookies as a browser does. */
 export class Browser {

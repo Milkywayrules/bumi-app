@@ -27,8 +27,8 @@ import { errorKind, log } from "../log.ts";
 import { takeEmail } from "../mail-of-today.ts";
 import { type FetchDescription, hostOf, isAiApp, isOnComputer, learnAiApp } from "../sign-in/ai-app.ts";
 import { apiOf, mcpOf, scopes, type storedKey, withConnection } from "../sign-in/library.ts";
-import { networkOf, secondsToWait } from "../sign-in/limit.ts";
-import { plain } from "../telegram/dates.ts";
+import { day, hour, mustBeFew, networkOf } from "../sign-in/limit.ts";
+import { plain } from "../reminders/text.ts";
 import type { Homes } from "./at-home.ts";
 import type { MustBeFresh, SignInNeeds } from "./sign-in.ts";
 
@@ -108,8 +108,7 @@ export function connectionsCommands(
 
   async function limit(c: Context<Env>, what: string, most = 600) {
     const network = networkOf(c.req.header(ipHeader));
-    const seconds = await secondsToWait(auth, seal(what, network), most, 60 * 60);
-    if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+    await mustBeFew(auth, seal(what, network), most, hour);
   }
 
   // The two addresses that programs know from OAuth. The library answers them.
@@ -294,8 +293,7 @@ export function connectionsCommands(
       if (rows[0]!.on >= limits.connections)
         throw new Refusal("full", { params: { most: limits.connections } });
       // Each one sends an email, and those are few.
-      const seconds = await secondsToWait(auth, seal("programs connected", person.id), 10, 24 * 60 * 60);
-      if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+      await mustBeFew(auth, seal("programs connected", person.id), 10, day);
       const connectionId = randomUUID();
       const scope = wants.filter((one) => canWrite || one !== "write").join(" ");
       const back = await withConnection(connectionId, () => answer(c, request, true, scope));

@@ -11,10 +11,10 @@ import { openPool } from "../src/db/pool.ts";
 import { openDownloads } from "../src/downloads/make.ts";
 import { zip } from "../src/downloads/zip.ts";
 import { openFiles } from "../src/files/storage.ts";
-import { type Browser, newApp } from "./client.ts";
+import { type Browser, codeOf, newApp, ok, uuid } from "./client.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-const { app, files, newBrowser, adminUrl, urls } = await newApp({
+const { app, files, signUp, letIn, adminUrl, urls } = await newApp({
   now: () => new Date("2027-01-10T03:00:00Z"),
 });
 const admin = new Pool({ connectionString: adminUrl });
@@ -26,14 +26,6 @@ afterAll(async () => {
   await admin.end();
   await rm(folder, { recursive: true, force: true });
 });
-const uuid = () => crypto.randomUUID();
-const ok = async (who: Browser, method: string, path: string, body?: unknown) => {
-  const answer = await who.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
-const codeOf = async (who: Browser, method: string, path: string) =>
-  (await who.send(method, `/api/v1${path}`)).body?.code as string | undefined;
 const listOf = async (who: Browser) => (await ok(who, "GET", "/downloads")).items;
 
 /** A real program opens it, because our own reading would forgive our own mistakes. */
@@ -54,21 +46,11 @@ async function fetchFile(who: Browser, id: string) {
   return { answer, bytes: new Uint8Array(await answer.arrayBuffer()) };
 }
 
-let people = 0;
 async function start() {
-  const signIn = async (name: string) => {
-    const browser = await newBrowser().signIn(`salin${++people}@example.com`);
-    await ok(browser, "PATCH", "/me", { name });
-    return browser;
-  };
-  const [sari, bagas] = [await signIn("Sari"), await signIn("Bagas")];
-  const bagasId: string = (await ok(bagas, "GET", "/me")).id;
-  const sariId: string = (await ok(sari, "GET", "/me")).id;
+  const { browser: sari, id: sariId } = await signUp("Sari");
+  const { browser: bagas, id: bagasId } = await signUp("Bagas");
   const home = await ok(sari, "POST", "/homes", { name: "Rumah <Sari>", timeZone: "Asia/Jakarta" });
-  await admin.query(
-    "insert into app.membership (household_id, person_id, role, approved_at) values ($1, $2, 'member', now())",
-    [home.id, bagasId],
-  );
+  await letIn(home.id, bagasId);
   const path = `/homes/${home.id}`;
   const thing = await ok(sari, "POST", `${path}/things`, {
     clientId: uuid(),

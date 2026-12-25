@@ -14,7 +14,7 @@ import {
   things,
 } from "../db/tables.ts";
 import { atHome, inOrder } from "../reminders/due.ts";
-import { harmless, wordsForDays } from "../reminders/text.ts";
+import { plain, wordsForDays } from "../reminders/text.ts";
 import type { Button, ChatMessage } from "./bot.ts";
 
 export type ToldDate = {
@@ -107,12 +107,6 @@ type Shown = { opened?: string | undefined; undo?: string | null };
 const mostLines = 10;
 const mostLetters = 4096;
 const mostOnButton = 40;
-
-/** A name in a message. Telegram also turns @names into links, and /words into commands that one tap sends. */
-export const plain = (name: string) =>
-  harmless(name)
-    .replaceAll(/[@＠](?=\S)/gu, "$& ")
-    .replaceAll(/(?<![\p{L}\p{N}_])\/ ?|\/(?![\p{L}\p{N}_]) ?/gu, "/ ");
 
 /**
  * The message of a day. It says the same as the email, without amounts and without names from the private

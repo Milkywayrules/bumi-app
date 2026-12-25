@@ -1,13 +1,13 @@
 import { brand, type Change, type Member } from "@app/contract";
 import { Button } from "@app/ui";
 import { useLoaderData } from "@tanstack/react-router";
-import { useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { useHousehold } from "../parts/household.ts";
+import { useMore } from "../parts/more.tsx";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
-import { Trouble, useSave, useWork } from "../work.tsx";
+import { useSave } from "../work.tsx";
 
 type ChangePage = { items: Change[]; next: string | null };
 
@@ -39,14 +39,9 @@ function List({
 }) {
   const t = useTranslations("history");
   const words = useWords();
-  // What was fetched after the first page. A change starts again from the first page.
-  const [older, setOlder] = useState<{ after: ChangePage; items: Change[]; next: string | null } | null>(
-    null,
-  );
-  const { busy, problem, run } = useWork();
-  const more = older?.after === first ? older : { items: [], next: first.next };
+  const { items, more } = useMore(first, (after) => api.history(homeId, after), t("more"));
   const zone = phoneZone() ?? homeZone();
-  const days = Map.groupBy([...first.items, ...more.items], ({ at }) => todayAt(zone, new Date(at)));
+  const days = Map.groupBy(items, ({ at }) => todayAt(zone, new Date(at)));
   return (
     <Page title={t("title")}>
       <p className="mt-3 text-lg text-ink-quiet">{homeName}</p>
@@ -61,23 +56,7 @@ function List({
             </ul>
           </section>
         ))}
-        <Trouble problem={problem} />
-        {more.next !== null && (
-          <div>
-            <Button
-              look="quiet"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const page = await api.history(homeId, more.next!);
-                  setOlder({ after: first, items: [...more.items, ...page.items], next: page.next });
-                })
-              }
-            >
-              {t("more")}
-            </Button>
-          </div>
-        )}
+        {more}
       </div>
     </Page>
   );

@@ -1,38 +1,27 @@
 import { limits } from "@app/contract";
 import { Pool } from "pg";
 import { afterAll, afterEach, expect, test, vi } from "vitest";
-import { type Browser, newApp } from "./client.ts";
+import { type Browser, codeOf, idOf, newApp, ok, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 let clock = "2027-01-10T03:00:00Z";
 afterEach(() => void (clock = "2027-01-10T03:00:00Z"));
-const { newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
+const { newPerson, letIn, adminUrl } = await newApp({ now: () => new Date(clock) });
 const admin = new Pool({ connectionString: adminUrl });
 afterAll(() => admin.end());
-const uuid = () => crypto.randomUUID();
-let people = 0;
 
-const ok = async (who: Browser, method: string, path: string, body?: unknown) => {
-  const answer = await who.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
-const codeOf = async (who: Browser, method: string, path: string, body?: unknown) =>
-  (await who.send(method, `/api/v1${path}`, body)).body?.code as string | undefined;
-
-const signIn = async () => newBrowser().signIn(`sendiri${++people}@example.com`);
+const open = async (who: Browser, path: string) =>
+  (await ok(who, "GET", `${path}/occurrences?from=2026-01-01&to=2028-01-04&status=open`)).items;
+const all = async (who: Browser, path: string) =>
+  (await ok(who, "GET", `${path}/occurrences?from=2026-12-01&to=2027-12-04`)).items;
 
 /** Sari and Bagas live together, and Sari has something of her own. */
 async function start() {
-  const [sari, bagas] = [await signIn(), await signIn()];
-  const bagasId = (await ok(bagas, "GET", "/me")).id;
+  const [sari, bagas] = [await newPerson(), await newPerson()];
+  const bagasId = await idOf(bagas);
   const home = await ok(sari, "POST", "/homes", { name: "Rumah Sari", timeZone: "Asia/Makassar" });
-  await query(
-    adminUrl,
-    `insert into app.membership (household_id, person_id, role) values ('${home.id}', '${bagasId}', 'member');
-     update app.membership set approved_at = now() where person_id = '${bagasId}'`,
-  );
+  await letIn(home.id, bagasId);
   const mine = await ok(sari, "POST", "/private-space", { timeZone: "Asia/Makassar" });
   const [shared, own] = [`/homes/${home.id}`, `/homes/${mine.id}`];
   const add = (path: string, rule: object = monthly, more: object = {}, name = "Cicilan") =>
@@ -43,10 +32,6 @@ async function start() {
       note: "nomor 77",
       schedules: [{ clientId: uuid(), title: "Tagihan", rule, expectedIdr: 500, ...more }],
     });
-  const open = async (who: Browser, path: string) =>
-    (await ok(who, "GET", `${path}/occurrences?from=2026-01-01&to=2028-01-04&status=open`)).items;
-  const all = async (who: Browser, path: string) =>
-    (await ok(who, "GET", `${path}/occurrences?from=2026-12-01&to=2027-12-04`)).items;
   const pay = async (path: string, date: { id: string; version: number }) =>
     ok(sari, "POST", `${path}/occurrences/${date.id}/done`, {
       clientId: uuid(),
@@ -54,7 +39,7 @@ async function start() {
       settledOn: "2027-01-09",
       payment: { amountIdr: 100, paidBy: null },
     });
-  return { sari, bagas, home, mine, shared, own, add, open, all, pay };
+  return { sari, bagas, home, mine, shared, own, add, pay };
 }
 type Dated = { id: string; version: number; day: string; thing: { id: string } };
 const daysOf = (dates: Dated[]) => dates.map(({ day }) => day).toSorted();
@@ -94,7 +79,7 @@ test("nobody else learns of a private thing, also not the owner of the home", as
 });
 
 test("everything goes along: payments, dates and history, and nobody undoes what came before", async () => {
-  const { sari, bagas, home, own, shared, add, open, all, pay } = await start();
+  const { sari, bagas, home, own, shared, add, pay } = await start();
   const thing = await add(own);
   await pay(own, (await open(sari, own))[0]);
   const before = without(await all(sari, own));
@@ -170,7 +155,7 @@ test("what was thrown away in private is erased before others could find it", as
 });
 
 test("a fresh start shares the dates to come, and nothing of the past", async () => {
-  const { sari, bagas, home, own, shared, add, open, all, pay } = await start();
+  const { sari, bagas, home, own, shared, add, pay } = await start();
   const thing = await add(own);
   await pay(own, (await open(sari, own))[0]);
   clock = "2027-01-22T03:00:00Z";
@@ -208,7 +193,7 @@ test("a fresh start shares the dates to come, and nothing of the past", async ()
 });
 
 test("anybody can keep a private copy, and the shared one stays as it is", async () => {
-  const { sari, bagas, shared, add, open, pay } = await start();
+  const { sari, bagas, shared, add, pay } = await start();
   const thing = await add(shared, monthly, { assigneeId: null });
   await ok(sari, "POST", `${shared}/things/${thing.id}/schedules`, {
     clientId: uuid(),
@@ -240,7 +225,7 @@ test("anybody can keep a private copy, and the shared one stays as it is", async
 });
 
 test("two people go separate ways, and neither can touch what the other has", async () => {
-  const { sari, bagas, home, shared, add, open, pay } = await start();
+  const { sari, bagas, home, shared, add, pay } = await start();
   const listrik = await add(shared);
   const air = await add(shared, monthly, { title: "Air bulanan" }, "Air");
   const kos = await add(shared);
@@ -357,7 +342,7 @@ test("the same client id in both homes does not stop a thing from moving", async
 });
 
 test("upkeep that is copied counts from the day of the work, as the original does", async () => {
-  const { sari, home, own, shared, add, open } = await start();
+  const { sari, home, own, shared, add } = await start();
   clock = "2027-02-15T03:00:00Z";
   const upkeep = { mode: "from_completion", anchorDate: "2026-12-20", everyN: 1, everyUnit: "month" };
   const thing = await add(own, upkeep);

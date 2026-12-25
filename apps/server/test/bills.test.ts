@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { limits } from "@app/contract";
-import { type Browser, newApp } from "./client.ts";
+import { type Browser, idOf, newApp, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
@@ -9,12 +9,7 @@ afterEach(() => void (lines.length = 0));
 
 let clock = "2027-01-10T03:00:00Z";
 afterEach(() => void (clock = "2027-01-10T03:00:00Z"));
-const { app, seal, newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
-
-const uuid = () => crypto.randomUUID();
-let people = 0;
-const newPerson = () => newBrowser().signIn(`orang${++people}@example.com`);
-const idOf = async (browser: Browser): Promise<string> => (await browser.send("GET", "/api/v1/me")).body.id;
+const { app, seal, adminUrl, newPerson } = await newApp({ now: () => new Date(clock) });
 
 /** Somebody with a home, and short names for its addresses. */
 async function newHome(timeZone = "Asia/Jakarta") {
@@ -681,8 +676,16 @@ test("what is in the bin or sold asks for nothing", async () => {
   expect(sold.archivedAt).toEqual(expect.any(String));
   expect(await late()).toBe(0);
   await ok("POST", `/things/${thing.id}/archive`, { version: 2, archived: false });
+  const content = { kind: "note", happenedOn: "2027-01-05", note: "meteran baru" };
+  const entry = await ok("POST", "/entries", { clientId: uuid(), thingId: thing.id, content });
   await ok("POST", `/things/${thing.id}/delete`, { version: 3 });
   expect((await ok("GET", "/things")).items).toEqual([]);
+  // What hangs on it is away too, although nobody threw that away by itself.
+  const changed = { version: 1, content: { note: "x" } };
+  expect((await send("PATCH", `/entries/${entry.id}`, changed)).status).toBe(404);
+  const proof = { name: "a.pdf", mediaType: "application/pdf", bytes: 5 };
+  const of = { type: "entry", id: entry.id };
+  expect((await send("POST", "/files", { ...proof, of })).status).toBe(404);
   expect((await send("GET", `/things/${thing.id}`)).status).toBe(404);
   expect((await send("PATCH", `/schedules/${schedule.id}`, { version: 3, title: "x" })).status).toBe(404);
   expect((await send("POST", `/things/${thing.id}/delete`, { version: 4 })).status).toBe(404);

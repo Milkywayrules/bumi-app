@@ -27,4 +27,4 @@ Phones first: safe areas at the notch and the home bar, main action within reach
 
 ## Before you show it
 
-Render at 390 and 1280 px, light and dark, and look at four versions of the picture: normal, blurred, grey, and as a small thumbnail. The first thing from the brief must win in all of them. Then run `bumi-check-design`.
+Render at 390 and 1280 px, light and dark, and look at four versions of the picture: normal, blurred, grey, and as a small thumbnail. The first thing from the brief must win in all of them. Then run `kabumi-check-design`.
