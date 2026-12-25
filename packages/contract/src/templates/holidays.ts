@@ -42,9 +42,15 @@ const collectiveLeave = [
   "2027-12-24",
 ];
 
+// These are on the same day each year, so we know them before the decree of that year. The others of a year
+// that is not in the list above stay unknown.
+const eachYear = Array.from({ length: 80 }, (_, i) => 2020 + i).flatMap((year) =>
+  ["01-01", "05-01", "06-01", "08-17", "12-25"].map((day) => `${year}-${day}`),
+);
+
 export const calendar: Calendar = {
   years: holidaySources.map((source) => source.year),
-  holidays: new Set(holidays),
+  holidays: new Set([...holidays, ...eachYear]),
   collectiveLeave: new Set(collectiveLeave),
   // Private companies decide for themselves, and no rule for bills or taxes that we read names these days.
   leave: "unknown",

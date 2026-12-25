@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { plan, weekday } from "../dates/index.ts";
+import { isClosedDay, plan, weekday } from "../dates/index.ts";
 import { limits } from "../limits.ts";
 import { localDate } from "../values.ts";
 import {
@@ -120,9 +120,11 @@ test("a province without a known rule promises nothing", () => {
 
 test("the holidays of 2027 fall on the weekdays that the decree names", () => {
   // Friday, Tuesday, Saturday and so on, copied from the decree apart from the dates.
-  expect([...calendar.holidays].map(weekday)).toEqual([5, 2, 6, 1, 3, 4, 5, 7, 6, 4, 1, 4, 2, 7, 7, 2, 6, 7]);
+  const inYear = [...calendar.holidays].filter((day) => day.startsWith("2027"));
+  expect(inYear.map(weekday)).toEqual([5, 2, 6, 1, 3, 4, 5, 7, 6, 4, 1, 4, 2, 7, 7, 2, 6, 7]);
   expect([...calendar.collectiveLeave].map(weekday)).toEqual([5, 2, 5, 1, 4, 2, 3, 5]);
-  for (const day of [...calendar.holidays, ...calendar.collectiveLeave])
+  expect(isClosedDay("2026-12-25", calendar)).toBe(true);
+  for (const day of [...inYear, ...calendar.collectiveLeave])
     expect(calendar.years).toContain(Number(localDate.parse(day).slice(0, 4)));
 });
 

@@ -23361,11 +23361,37 @@
                                   "null"
                                 ],
                                 "pattern": "^ID-[A-Z]{2}$"
+                              },
+                              "brand": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "room": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "boughtOn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date"
                               }
                             },
                             "required": [
                               "plate",
-                              "province"
+                              "province",
+                              "brand",
+                              "room",
+                              "boughtOn"
                             ],
                             "additionalProperties": false
                           },
@@ -24041,16 +24067,32 @@
                           "null"
                         ],
                         "pattern": "^ID-[A-Z]{2}$"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "room": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "boughtOn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date"
                       }
                     },
-                    "default": {
-                      "plate": null,
-                      "province": null
-                    },
-                    "required": [
-                      "plate",
-                      "province"
-                    ],
+                    "default": {},
                     "additionalProperties": false
                   },
                   "schedules": {
@@ -24413,11 +24455,37 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
                         }
                       },
                       "required": [
                         "plate",
-                        "province"
+                        "province",
+                        "brand",
+                        "room",
+                        "boughtOn"
                       ],
                       "additionalProperties": false
                     },
@@ -25799,11 +25867,37 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
                         }
                       },
                       "required": [
                         "plate",
-                        "province"
+                        "province",
+                        "brand",
+                        "room",
+                        "boughtOn"
                       ],
                       "additionalProperties": false
                     },
@@ -26733,12 +26827,31 @@
                           "null"
                         ],
                         "pattern": "^ID-[A-Z]{2}$"
+                      },
+                      "brand": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "room": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "boughtOn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date"
                       }
                     },
-                    "required": [
-                      "plate",
-                      "province"
-                    ],
                     "additionalProperties": false
                   }
                 },
@@ -26818,11 +26931,37 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
                         }
                       },
                       "required": [
                         "plate",
-                        "province"
+                        "province",
+                        "brand",
+                        "room",
+                        "boughtOn"
                       ],
                       "additionalProperties": false
                     },
@@ -27950,11 +28089,37 @@
                             "null"
                           ],
                           "pattern": "^ID-[A-Z]{2}$"
+                        },
+                        "brand": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "room": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "boughtOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
                         }
                       },
                       "required": [
                         "plate",
-                        "province"
+                        "province",
+                        "brand",
+                        "room",
+                        "boughtOn"
                       ],
                       "additionalProperties": false
                     },

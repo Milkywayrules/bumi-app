@@ -1,4 +1,4 @@
-import { addDays, brand, type Day, dayThatCounts, type Locale } from "@app/contract";
+import { addDays, brand, type Day, dayThatCounts, type Locale, type ScheduleMode } from "@app/contract";
 import { loadMessages } from "@app/messages";
 import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -22,6 +22,8 @@ export type ToldDate = {
   version: number;
   thing: string;
   title: string;
+  mode: ScheduleMode;
+  template: string | null;
   home: string;
   personal: boolean;
   day: Day | null;
@@ -51,6 +53,8 @@ export async function datesNow(
     .select({
       date: occurrences,
       title: schedules.title,
+      mode: schedules.mode,
+      template: schedules.template,
       everyKm: schedules.everyKm,
       thing: things.name,
       home: households,
@@ -75,11 +79,13 @@ export async function datesNow(
       ),
     );
   return rows
-    .map(({ date, title, everyKm, thing, home, claimedName, several }) => ({
+    .map(({ date, title, mode, template, everyKm, thing, home, claimedName, several }) => ({
       id: date.id,
       version: date.version,
       thing,
       title,
+      mode,
+      template,
       home: home.name,
       personal: home.personalOf !== null,
       day: dayThatCounts(date),
@@ -142,7 +148,7 @@ async function written(
   const lines = shown.map((date, index) => {
     const names = { thing: plain(date.thing), title: plain(date.title), home: plain(date.home) };
     const isDone = date.status !== "open";
-    const state = isDone ? t(date.status === "skipped" ? "skipped" : "done") : when(date.day);
+    const state = isDone ? t(date.status === "skipped" ? "skipped" : "done") : when(date);
     const line = day(manyHomes ? "lineAtHome" : "line", { ...names, when: state });
     const more = [
       !isDone &&

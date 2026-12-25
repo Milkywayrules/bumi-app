@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { limits } from "../limits.ts";
-import { id, moment, note, shortText, templateId, text, version } from "../values.ts";
+import { id, localDate, moment, note, shortText, templateId, text, version } from "../values.ts";
 import { addSchedule, schedule } from "./schedules.ts";
 
 export const thingKinds = ["utility", "vehicle", "appliance", "home", "document", "other"] as const;
@@ -8,7 +8,7 @@ export const thingKinds = ["utility", "vehicle", "appliance", "home", "document"
 /** Somebody without an account, as a word such as "Ibu". Never a date of birth or anything else about them. */
 const forWhom = text.trim().min(1).max(limits.forWhom);
 
-/** What the papers of a vehicle say. The name of a thing is enough for everything else. */
+/** What helps to tell a thing apart, or to call a mechanic. Nobody has to give any of it. */
 const details = z.strictObject({
   /** As it stands on the plate, such as "D 1234 ABC". */
   plate: shortText.max(limits.plate).nullable(),
@@ -17,8 +17,14 @@ const details = z.strictObject({
     .string()
     .regex(/^ID-[A-Z]{2}$/)
     .nullable(),
+  /** Such as "Daikin 1/2 PK". */
+  brand: shortText.max(limits.brand).nullable(),
+  /** Where it stands at home. */
+  room: shortText.max(limits.room).nullable(),
+  boughtOn: localDate.nullable(),
 });
-const noDetails = { plate: null, province: null };
+/** What is left out stays as it is, so a page from before a new detail does not erase it. */
+const someDetails = details.partial();
 
 const values = {
   name: shortText,
@@ -52,7 +58,7 @@ export const addThing = z.strictObject({
   name: values.name,
   forWhom: values.forWhom.default(null),
   note: values.note.default(null),
-  details: values.details.default(noDetails),
+  details: someDetails.default({}),
   schedules: z.array(addSchedule).max(limits.schedulesAtOnce).default([]),
 });
 
@@ -61,7 +67,7 @@ export const changeThing = z.strictObject({
   name: values.name.optional(),
   forWhom: values.forWhom.optional(),
   note: values.note.optional(),
-  details: values.details.optional(),
+  details: someDetails.optional(),
 });
 
 /**
