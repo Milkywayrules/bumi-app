@@ -56,7 +56,7 @@ export const deletionRequest = z.object({
   status: z.enum(deletionStates),
   expiresAt: moment,
   /** Null when it is the program of somebody else at home. Then only they and the owner know which one. */
-  program: z.object({ personId: id, kind: z.enum(programKinds), name: z.string() }).nullable(),
+  program: z.object({ personId: id, kind: z.enum(programKinds), from: z.string().nullable() }).nullable(),
   reason: z.string().nullable(),
   /** From the database, and never from the program. Empty when nobody can decide any more. */
   items: z.array(deletionItem),

@@ -9,7 +9,7 @@ import { Heading, Page } from "../page.tsx";
 import { browserName } from "../parts/browser-name.ts";
 import { DeleteAccount } from "../parts/delete-account.tsx";
 import { Downloads } from "../parts/downloads.tsx";
-import { Programs } from "../parts/programs.tsx";
+import { AddressForAi, Programs } from "../parts/programs.tsx";
 import { Telegram } from "../parts/telegram.tsx";
 import { Waiting } from "../parts/waiting.tsx";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
@@ -89,6 +89,9 @@ export function Settings() {
         </Part>
         <Part title={t("devices")}>
           <Devices />
+        </Part>
+        <Part title={connect("forAi")}>
+          <AddressForAi />
         </Part>
         {programs.length > 0 && (
           <Part title={connect("list")}>

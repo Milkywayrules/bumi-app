@@ -13,6 +13,8 @@ export const connection = z.object({
   kind: z.enum(programKinds),
   /** What the program calls itself. Nobody checked it. Empty for our own tool. */
   name: z.string(),
+  /** Where an AI app comes from, such as claude.ai. Nobody else can say that. Null for our own tool. */
+  from: z.string().nullable(),
   canWrite: z.boolean(),
   since: moment,
   /** Null until it was used. */
@@ -25,6 +27,17 @@ const request = text.min(1).max(4000);
 
 export const allowProgram = z.strictObject({ request, homeId: id, canWrite: z.boolean() });
 export const refuseProgram = z.strictObject({ request });
+/** Which AI app asks. */
+export const askingApp = z.object({
+  /** What it calls itself. Nobody checked it. */
+  name: z.string(),
+  from: z.string(),
+  /** Where the answer goes. */
+  to: z.string(),
+  /** It waits on a computer, where any program can take the name of another one. */
+  onComputer: z.boolean(),
+});
+export type AskingApp = z.infer<typeof askingApp>;
 /** Where the browser goes next, back to the program. */
 export const backToProgram = z.object({ url: z.string() });
 

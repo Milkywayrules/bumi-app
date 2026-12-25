@@ -950,6 +950,19 @@ export const id = {
     ai: "Kalau yang menjalankan program ini AI, AI itu ikut membaca isinya.",
     where:
       "Izinkan cuma kalau kamu sendiri yang baru menjalankan perintahnya di komputer ini. Jawabannya dikirim ke {address}. Jangan pernah mengirim alamat halaman berikutnya ke orang lain.",
+    app: {
+      from: "Aplikasi AI dari {from}",
+      text: "Aplikasi AI dari {from} minta izin membuka catatanmu di {name}. Kamu masuk sebagai {email}.",
+      calls: "Aplikasi ini menyebut dirinya “{name}”. Nama itu belum tentu benar.",
+      private: "Semua isi “Hanya saya” jadi bisa dibaca aplikasi ini.",
+      lookText:
+        "Bisa membaca semua yang dicatat di sana: tagihan, pembayaran, keterangan, nama orang di rumah, dan riwayatnya. Plat nomor dan foto bukti tidak ikut. Tidak bisa mengubah apa pun.",
+      ai: "Yang dibaca aplikasi ini sampai ke pembuatnya, dan di sana berlaku aturan privasi mereka.",
+      where:
+        "Izinkan cuma kalau kamu sendiri yang baru menyambungkannya dari aplikasi itu. Jawabannya dikirim ke {to}.",
+      onComputer:
+        "Izinkan cuma kalau kamu sendiri yang baru menyambungkannya dari program di komputer ini. Jawabannya dikirim ke {to}, di komputer ini juga. Program lain di sini bisa mengaku dari {from}, jadi kalau ragu, jangan izinkan.",
+    },
     allow: "Izinkan",
     refuse: "Jangan izinkan",
     sure: "Izinkan membuka {home}?",
@@ -958,13 +971,19 @@ export const id = {
     full: "Sudah terlalu banyak program yang tersambung. Putuskan dulu yang tidak dipakai di pengaturan.",
     tooMany: "Terlalu sering dicoba. Tunggu dulu, paling lama sampai besok.",
     over: "Permintaan ini sudah tidak berlaku",
-    overText:
-      "Jalankan lagi perintahnya di terminal, lalu buka halaman yang baru. Setiap permintaan berlaku 10 menit.",
+    overText: "Mulai lagi dari programnya, lalu buka halaman yang baru. Setiap permintaan berlaku 10 menit.",
     noHome: "Belum ada yang bisa dibuka",
-    noHomeText: "Catat satu tagihan dulu, lalu jalankan lagi perintahnya.",
-    waitingText: "Pemilik rumah belum mengizinkanmu masuk. Setelah diizinkan, jalankan lagi perintahnya.",
+    noHomeText: "Catat satu tagihan dulu, lalu mulai lagi dari programnya.",
+    waitingText: "Pemilik rumah belum mengizinkanmu masuk. Setelah diizinkan, mulai lagi dari programnya.",
     closingText: "Rumahmu sedang ditutup, jadi tidak bisa disambungkan ke program.",
     toStart: "Ke halaman awal",
+    forAi: "Buka lewat aplikasi AI",
+    forAiText:
+      "Kamu bisa menanyakan tagihan atau mencatat lewat aplikasi AI, misalnya Claude atau ChatGPT. Tambahkan alamat ini di sana sebagai konektor. Setelah itu kamu pilih sendiri apa yang boleh dibukanya.",
+    address: "Alamat untuk aplikasi AI",
+    copy: "Salin alamat",
+    copied: "Alamat sudah disalin.",
+    copyFailed: "Belum bisa disalin. Tekan lama alamatnya, lalu salin sendiri.",
     list: "Program yang tersambung",
     listText: "Tetap tersambung walau kamu keluar dari semua perangkat.",
     terminal: "{name} untuk terminal",

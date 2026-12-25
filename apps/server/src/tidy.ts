@@ -24,6 +24,11 @@ export async function tidy(pool: Pool): Promise<void> {
       answers as (delete from auth.oauth_consent where reference_id not in (select id from alive))
     delete from auth.oauth_refresh_token where expires_at < now() or reference_id not in (select id from alive)
   `);
+  // The descriptions of AI apps that nobody let in, or that nobody uses any more.
+  await pool.query(`
+    delete from auth.oauth_client c where c.client_id like 'https://%' and c.updated_at < now() - interval '1 day'
+      and not exists (select from app.ai_connection a where a.oauth_client = c.client_id and a.revoked_at is null)
+  `);
   // Nobody can decide them any more. They hold words of a program, so they do not stay.
   await pool.query("delete from app.deletion_request where expires_at < now() - interval '7 days'");
   // The oldest backup is 35 days old, so nobody has to repeat these any more.

@@ -104,7 +104,18 @@ const openedWith = window.location.search.slice(1);
 const connect = createRoute({
   getParentRoute: () => root,
   path: "/connect",
-  loader: () => openedWith,
+  loader: async ({ context: { session: known } }) => {
+    const asked = new URLSearchParams(openedWith);
+    const isAiApp = asked.get("client_id")?.startsWith("https://") && !asked.has("error");
+    if (!isAiApp || !known) return { request: openedWith, isAiApp, app: null };
+    try {
+      return { request: openedWith, isAiApp, app: await api.lookAtProgram(openedWith) };
+    } catch (error) {
+      if (error instanceof ApiError && ["gone", "invalid"].includes(error.code))
+        return { request: openedWith, isAiApp: false, app: null };
+      throw error;
+    }
+  },
   component: lazyRouteComponent(() => import("./pages/connect.tsx"), "Connect"),
 });
 /** Where a program sends somebody who has to say yes before anything is deleted. */

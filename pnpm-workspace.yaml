@@ -21,9 +21,12 @@ catalogMode: strict
 catalog:
   "@axe-core/playwright": ^4.14.0
   "@base-ui/react": ^1.9.0
+  "@better-auth/cimd": ^1.7.30
   "@better-auth/oauth-provider": ^1.7.30
   "@hono/node-server": ^2.1.0
   "@hono/zod-openapi": ^1.6.0
+  "@modelcontextprotocol/client": ^2.5.0
+  "@modelcontextprotocol/server": ^2.5.0
   "@playwright/test": ^1.66.0
   "@storybook/addon-a11y": ^11.0.0
   "@storybook/react-vite": ^11.0.0

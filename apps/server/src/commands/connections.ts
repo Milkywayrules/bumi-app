@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   allowProgram,
+  askingApp,
   backToProgram,
   brand,
   connection,
@@ -24,7 +25,8 @@ import { Refusal } from "../http/refusal.ts";
 import { inTurn } from "../http/turns.ts";
 import { errorKind, log } from "../log.ts";
 import { takeEmail } from "../mail-of-today.ts";
-import { apiOf, type storedKey, withConnection } from "../sign-in/library.ts";
+import { type FetchDescription, hostOf, isAiApp, isOnComputer, learnAiApp } from "../sign-in/ai-app.ts";
+import { apiOf, mcpOf, type storedKey, withConnection } from "../sign-in/library.ts";
 import { networkOf, secondsToWait } from "../sign-in/limit.ts";
 import { plain } from "../telegram/dates.ts";
 import type { Homes } from "./at-home.ts";
@@ -45,13 +47,17 @@ type Needs = Pick<
   publicUrl: string;
   /** Hides keys before they go into the database. The library writes them the same way. */
   storedKey: ReturnType<typeof storedKey>;
+  getDescription: FetchDescription;
 };
 
 /**
  * Finds the person behind the key of a program. It asks the database every time, so a connection that
- * somebody switched off is over with the next call.
+ * somebody switched off is over with the next call. `opens` is the address that the key has to be for.
  */
-export const programOf = ({ auth, ai, publicUrl, storedKey: stored }: Needs): WhoAsks =>
+export const programOf = (
+  { auth, ai, publicUrl, storedKey: stored }: Pick<Needs, "auth" | "ai" | "publicUrl" | "storedKey">,
+  opens = apiOf(publicUrl),
+): WhoAsks =>
   async function whoAsks(c) {
     const [, key] = /^Bearer ([\w-]{1,200})$/i.exec(c.req.header("Authorization") ?? "") ?? [];
     if (!key) return null;
@@ -75,7 +81,7 @@ export const programOf = ({ auth, ai, publicUrl, storedKey: stored }: Needs): Wh
        where t.token = $1 and t.expires_at > now() and t.revoked is null and $2 = any (t.resources)
          and c.revoked_at is null and m.approved_at is not null and m.left_at is null
          and c.created_at >= m.joined_at`,
-      [stored(key, "access_token"), apiOf(publicUrl)],
+      [stored(key, "access_token"), opens],
     );
     const [found] = rows;
     if (!found) return null;
@@ -98,11 +104,11 @@ export function connectionsCommands(
   mustBeFresh: MustBeFresh,
 ) {
   const { auth, web, ai, library, seal, ipHeader, publicUrl, storedKey: stored } = needs;
-  const { sendMail, mailPerDay, inBackground } = needs;
+  const { sendMail, mailPerDay, inBackground, getDescription } = needs;
 
-  async function limit(c: Context<Env>, what: string) {
+  async function limit(c: Context<Env>, what: string, most = 600) {
     const network = networkOf(c.req.header(ipHeader));
-    const seconds = await secondsToWait(auth, seal(what, network), 600, 60 * 60);
+    const seconds = await secondsToWait(auth, seal(what, network), most, 60 * 60);
     if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
   }
 
@@ -112,6 +118,16 @@ export function connectionsCommands(
     const url = new URL(c.req.url);
     // Our page always asks, and never skips anything, so a program has nothing to say about it.
     for (const wish of ["prompt", "max_age"]) url.searchParams.delete(wish);
+    const clientId = url.searchParams.get("client_id") ?? "";
+    if (isAiApp(clientId)) {
+      // It makes us ask somebody else's computer, so nobody can do it often.
+      await limit(c, "AI apps that ask", 60);
+      if (!(await learnAiApp(auth, getDescription, clientId)))
+        return c.redirect(`${publicUrl}/connect?error=invalid_client`);
+      // Some do not say what they want, or forget to ask for a key that lasts. The person decides anyway.
+      const wants = url.searchParams.get("scope")?.split(" ").filter(Boolean) ?? ["write"];
+      url.searchParams.set("scope", [...new Set(["read", ...wants, "offline_access"])].join(" "));
+    }
     return library.handler(
       new Request(new URL(oauthPaths.authorize + url.search, publicUrl), { headers: c.req.raw.headers }),
     );
@@ -193,8 +209,28 @@ export function connectionsCommands(
     }
   }
 
+  /** The program that asks. A key for no address, or for another one, would open nothing. */
+  async function whichProgram(asked: URLSearchParams) {
+    const [clientId = "", more] = asked.getAll("client_id");
+    const opens = asked.getAll("resource").join(" ");
+    if (more === undefined && clientId === cli && opens === apiOf(publicUrl))
+      return { via: "cli", clientId, name: "", from: null, returnTo: [] } as const;
+    if (more !== undefined || !isAiApp(clientId) || opens !== mcpOf(publicUrl)) throw new Refusal("gone");
+    const { rows } = await auth.query<{ name: string; returnTo: string[] }>(
+      `select name, redirect_uris as "returnTo" from auth.oauth_client where client_id = $1`,
+      [clientId],
+    );
+    if (!rows[0]) throw new Refusal("gone");
+    return { via: "mcp", clientId, from: hostOf(clientId), ...rows[0] } as const;
+  }
+
   /** Somebody else can have done it on an open phone. `home` is null for the private space. */
-  async function tellByEmail(person: Person, home: string | null, canWrite: boolean): Promise<void> {
+  async function tellByEmail(
+    person: Person,
+    home: string | null,
+    canWrite: boolean,
+    from: string | null,
+  ): Promise<void> {
     // As a code, because it is about who gets into the account.
     if (!(await takeEmail(web, "code", mailPerDay))) return log("no emails left to say what connected");
     const [settings] = await asPerson(web, person.id, (db) =>
@@ -209,6 +245,7 @@ export function connectionsCommands(
       name: brand.name,
       home: home === null ? t("private") : plain(home),
       canWrite: String(canWrite),
+      from: from ?? "none",
       url: `${publicUrl}/settings`,
     };
     await sendMail({
@@ -231,9 +268,7 @@ export function connectionsCommands(
     async (person, { body: { request, homeId, canWrite }, c }) => {
       const asked = new URLSearchParams(request);
       const wants = (asked.get("scope") ?? "").split(" ");
-      // A key for no address, or for another one, would open nothing here.
-      if (asked.get("client_id") !== cli || asked.getAll("resource").join(" ") !== apiOf(publicUrl))
-        throw new Refusal("gone");
+      const program = await whichProgram(asked);
       if (canWrite && !wants.includes("write")) throw new Refusal("invalid");
       // Also to look. Somebody with an open phone could otherwise read private things for a long time.
       await mustBeFresh(person);
@@ -261,13 +296,40 @@ export function connectionsCommands(
       // They can have left in the meantime, and then nothing would switch this off again.
       const { rowCount } = await auth.query(
         `insert into app.ai_connection (id, household_id, person_id, via, oauth_client, client_name, can_write)
-         select $1, m.household_id, m.person_id, 'cli', $4, '', $5 from app.membership m
+         select $1, m.household_id, m.person_id, $4, $5, $6, $7 from app.membership m
          where m.household_id = $2 and m.person_id = $3 and m.approved_at is not null and m.left_at is null`,
-        [connectionId, homeId, person.id, cli, canWrite],
+        [connectionId, homeId, person.id, program.via, program.clientId, program.name, canWrite],
       );
       if (rowCount === 0) throw new Refusal("not_found");
-      inBackground("say that a program is connected", tellByEmail(person, home, canWrite));
+      inBackground("say that a program is connected", tellByEmail(person, home, canWrite, program.from));
       return back;
+    },
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/connections/look",
+      name: "lookAtProgram",
+      body: refuseProgram,
+      answer: askingApp,
+      refuses: ["gone"],
+    },
+    async (_, { body: { request } }) => {
+      const asked = new URLSearchParams(request);
+      const { from, name, returnTo } = await whichProgram(asked);
+      const [address = "", more] = asked.getAll("redirect_uri");
+      if (from === null || more !== undefined || !URL.canParse(address)) throw new Refusal("gone");
+      const to = new URL(address);
+      const onComputer = isOnComputer(to);
+      // The library compares it again when the person answers. This is about what the page may say.
+      const isTheirs = returnTo.some((one) => {
+        const known = new URL(one);
+        if (onComputer) known.port = to.port;
+        return known.href === to.href;
+      });
+      if (!isTheirs) throw new Refusal("gone");
+      return { name, from, to: to.host, onComputer };
     },
   );
 
@@ -305,6 +367,7 @@ export function connectionsCommands(
             personId: row.personId,
             kind: row.via,
             name: row.clientName,
+            from: hostOf(row.oauthClient),
             canWrite: row.canWrite,
             since: row.createdAt.toISOString(),
             usedAt: row.lastUsedAt?.toISOString() ?? null,

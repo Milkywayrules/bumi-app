@@ -17,7 +17,16 @@ const now = () => new Date("2027-01-13T03:00:00Z");
 const { adminUrl, password, stop } = await startPostgres();
 const urls = loginUrls(at(adminUrl, "template_app"), password);
 const { bot, calls } = standInBot();
-const { app, files, mails, close } = buildApp(urls, publicUrl, { now, bot });
+const { app, files, mails, close } = buildApp(urls, publicUrl, {
+  now,
+  bot,
+  getDescription: async (url) =>
+    Response.json({
+      client_id: url,
+      client_name: "Asisten Rumah",
+      redirect_uris: ["https://asisten.example/back", "http://127.0.0.1/return"],
+    }),
+});
 const worker = openPool(urls.app_worker, "test worker");
 const admin = openPool(at(adminUrl, "template_app"), "test admin");
 const sending = {

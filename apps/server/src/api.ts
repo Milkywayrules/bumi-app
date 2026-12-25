@@ -10,6 +10,7 @@ import { readyCheck } from "./ready.ts";
 import { start } from "./process.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
+import { fromPublicAddress } from "./sign-in/ai-app.ts";
 import { openLibrary, storedKey } from "./sign-in/library.ts";
 import { sealWith } from "./sign-in/seal.ts";
 import { siteOpens } from "./site.ts";
@@ -31,6 +32,7 @@ await start("server", async () => {
     ai,
     auth,
     storedKey: storedKey(secret),
+    getDescription: fromPublicAddress,
     library: openLibrary(auth, { publicUrl, secret }),
     seal: sealWith(secret),
     sendMail: openMail(settings),

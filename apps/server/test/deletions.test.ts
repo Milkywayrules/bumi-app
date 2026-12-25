@@ -88,7 +88,7 @@ test("a program asks, and only the person puts it into the bin", async () => {
     id: body.id,
     status: "waiting",
     expiresAt: body.expiresAt,
-    program: { personId: expect.any(String), kind: "cli", name: "" },
+    program: { personId: expect.any(String), kind: "cli", from: null },
     reason: "Pemiliknya sudah setuju.",
     items: [
       {

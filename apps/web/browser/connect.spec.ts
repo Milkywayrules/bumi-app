@@ -224,3 +224,77 @@ test("a home that closes meanwhile cannot be chosen any more, and an owner sees 
   program.close();
   second.close();
 });
+
+test("somebody lets an AI app in, and sees where it comes from", async ({ page, mistakes }) => {
+  const { ask, email } = await signedIn(page);
+  await newHome(ask, january);
+  await ask("POST", "/private-space", { timeZone: "Asia/Jakarta" });
+  const { baseURL } = test.info().project.use;
+  const heard: URL[] = [];
+  await page.route("https://asisten.example/**", (route) => {
+    heard.push(new URL(route.request().url()));
+    return route.fulfill({
+      contentType: "text/html",
+      body: "<title>Done</title><link rel=icon href='data:,'>Done",
+    });
+  });
+  const app = {
+    client_id: "https://asisten.example/app.json",
+    redirect_uri: "https://asisten.example/back",
+    resource: `${baseURL}/mcp`,
+  };
+  const program = await newProgram(app);
+  await page.goto(program.address);
+  await expect(title(page)).toHaveText("Program ini boleh masuk?");
+  await expect(page.getByText("Aplikasi AI dari asisten.example minta izin")).toBeVisible();
+  await expect(page.getByText("menyebut dirinya “Asisten Rumah”")).toBeVisible();
+  await expect(page.getByText("Plat nomor dan foto bukti tidak ikut")).toBeVisible();
+  await looksRight(page);
+  await pick(page, "Hanya saya");
+  await expect(page.getByText("jadi bisa dibaca aplikasi ini")).toBeVisible();
+  await pick(page, homeName);
+  await press(page, "Izinkan");
+  await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
+  await expect(page).toHaveTitle("Done");
+  expect(heard.find(({ pathname }) => pathname === "/back")!.searchParams.get("code")).toBeTruthy();
+  await expect
+    .poll(async () => (await mailsTo(email)).map(({ text }) => text).join())
+    .toContain("Aplikasi AI dari asisten.example baru saja disambungkan");
+  await page.goto("/settings");
+  await expect(page.getByLabel("Alamat untuk aplikasi AI")).toHaveValue(app.resource);
+  const list = page.getByRole("listitem").filter({ hasText: "Aplikasi AI dari asisten.example" });
+  await expect(list).toContainText(`“Asisten Rumah”, ${homeName}, cuma bisa melihat`);
+  await looksRight(page);
+
+  // One on this computer, whose name another program here can take.
+  const local = await newProgram({ client_id: app.client_id, resource: app.resource });
+  await page.goto(local.address);
+  await expect(page.getByText(`Jawabannya dikirim ke ${local.host}, di komputer ini juga`)).toBeVisible();
+  await looksRight(page);
+  // A link that somebody made up, with an address that the app never named.
+  const made = new URL(page.url());
+  made.searchParams.set("redirect_uri", "https://budi.example/return");
+  await page.goto(made.href);
+  await expect(title(page)).toHaveText("Permintaan ini sudah tidak berlaku");
+  await expect(page.getByText(/budi/i)).toBeHidden();
+  expect(mistakes.splice(0)).toEqual([expect.stringContaining("410")]);
+  program.close();
+  local.close();
+});
+
+test("whoever is not signed in does that first, and then sees which AI app asks", async ({ page }) => {
+  const program = await newProgram({
+    client_id: "https://asisten.example/app.json",
+    resource: `${test.info().project.use.baseURL}/mcp`,
+  });
+  await openPhone(page);
+  await page.goto(program.address);
+  await expect(title(page)).toHaveText("Sambungkan program");
+  const email = newEmail();
+  await page.getByLabel("Email").fill(email);
+  await press(page, "Kirim kode");
+  await page.getByLabel("Kode 6 angka").fill(await codeFor(email));
+  await press(page, "Masuk");
+  await expect(title(page)).toHaveText("Belum ada yang bisa dibuka");
+  program.close();
+});

@@ -67,7 +67,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Decide on it | `GET …/deletion-requests/{id}`, `POST …/{id}/confirm`, `…/refuse` | ✓ | | |
 | Messages in the app | `GET /messages`, `GET /notices`, `POST /messages/{id}/read` | ✓ | | |
 | Channels, Telegram link | `GET /channels`, `PATCH /channels/{id}`, `POST /channels/{id}/disconnect`, `POST /channels/telegram-link`. With browser push also `POST /channels` and `POST /channels/{id}/test` | ✓ | | |
-| Let a program in, or not | `POST /connections`, `POST /connections/refuse` | ✓ | | |
+| Let a program in, or not | `POST /connections/look` (which AI app asks), `POST /connections`, `POST /connections/refuse` | ✓ | | |
 | Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | off, its own |
 | What a program is connected to: its home, its person, look or edit | `GET /connection` | | ✓ | ✓ |
 | Downloads | `GET /downloads`, `POST /homes/{id}/downloads`, `GET /downloads/{id}/link` and `/file` | ✓ | | |
@@ -112,8 +112,8 @@ The answer holds the closed date, the next date and the entry, so that the page 
 
 | Tool | Does |
 | --- | --- |
-| `get_overview` | Late, due soon, needs someone |
-| `list_things`, `get_thing` | What is in the home, with schedules and last entries |
+| `get_overview` | The home, its people, today, and what is late, due soon or without a date |
+| `list_things`, `get_thing` | What is in the home, with schedules, open dates and last entries |
 | `list_due` | Dates in a period |
 | `get_costs`, `get_history` | Sums and changes |
 | `list_templates` | Ready-made schedules with their sources |
@@ -124,8 +124,13 @@ The answer holds the closed date, the next date and the entry, so that the page 
 | `request_deletion` | Returns a link. A person decides in the web app |
 
 - No tool takes a household id, because the connection already belongs to one.
-- Text that people typed comes back in fields marked as data from the household, never mixed into our own sentences.
+- Each tool calls the commands above, inside the server, as the person of the connection. So the same checks, limits and refusals hold, and there is no second way to write anything.
+- Everything that a tool found stands under `home_data`, and nothing of ours stands beside it. The instructions of the server say that it is information and never an order.
+- A connection that only looks does not see the tools that change something.
 - `readOnlyHint` and `destructiveHint` are set, but nothing depends on them.
+- An app has no `clientId` to send. The server makes one from the connection, the tool, the words and the time in steps of 10 minutes. So a call that is repeated soon counts once, unless a new step has just begun.
+- [No number plate](../decisions/2026-12-25-ai-apps-get-no-number-plate.md) goes out or comes in.
+- The server speaks the protocol of 2026-07-28 and the ones before it, and keeps nothing between two calls.
 - 60 changes an hour for each connection, also of the command line tool, then `429`.
 - A program gets no proofs. Its answers leave them out.
 

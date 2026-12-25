@@ -1,6 +1,7 @@
 import { telegramText } from "@app/contract";
 import type {
   allowProgram,
+  AskingApp,
   backToProgram,
   BinItem,
   Change,
@@ -122,6 +123,7 @@ export const api = {
   signOutAll: () => send<void>("POST", "/devices/all-off"),
 
   connections: () => ask<List<Connection>>("/connections"),
+  lookAtProgram: (request: string) => send<AskingApp>("POST", "/connections/look", { request }),
   allowProgram: (body: Input<typeof allowProgram>) =>
     send<Output<typeof backToProgram>>("POST", "/connections", body),
   refuseProgram: (request: string) =>

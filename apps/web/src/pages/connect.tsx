@@ -1,4 +1,4 @@
-import { brand } from "@app/contract";
+import { type AskingApp, brand } from "@app/contract";
 import { Button, ButtonLink, Choice } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
@@ -21,11 +21,12 @@ const addressIn = (asked: URLSearchParams) =>
 export function Connect() {
   const t = useTranslations("connect");
   const { session } = useRouteContext({ from: "__root__" });
-  const request = useLoaderData({ from: "/connect" });
+  const { request, isAiApp, app } = useLoaderData({ from: "/connect" });
   const [isOver, setIsOver] = useState(false);
   const asked = new URLSearchParams(request);
   const address = addressIn(asked);
-  if (isOver || !address || asked.has("error") || asked.get("client_id") !== "cli")
+  const isOurs = address && !asked.has("error") && asked.get("client_id") === "cli";
+  if (isOver || !(isOurs || isAiApp))
     return (
       <Page title={t("over")}>
         <p className="mt-4 max-w-lg">{t("overText")}</p>
@@ -33,7 +34,10 @@ export function Connect() {
       </Page>
     );
   if (!session) return <SignIn title={t("signIn")} text={t("signInText")} />;
-  return <Ask session={session} request={request} address={address} onOver={() => setIsOver(true)} />;
+  if (isAiApp && !app) return null; // just signed in, and the server is still looking
+  return (
+    <Ask session={session} request={request} address={address} app={app} onOver={() => setIsOver(true)} />
+  );
 }
 
 function ToStart() {
@@ -47,9 +51,23 @@ function ToStart() {
   );
 }
 
-type AskProps = { session: Session; request: string; address: string; onOver: () => void };
+type AskProps = {
+  session: Session;
+  request: string;
+  /** Where our own tool waits for the answer. */
+  address: string | undefined;
+  /** Null for our own tool. */
+  app: AskingApp | null;
+  onOver: () => void;
+};
 
-function Ask({ session: { me, home, homes, waiting, personal }, request, address, onOver }: AskProps) {
+function Ask({
+  session: { me, home, homes, waiting, personal },
+  request,
+  address = "",
+  app,
+  onOver,
+}: AskProps) {
   const t = useTranslations("connect");
   const mine = useTranslations("private")("title");
   const { busy, problem, run } = useWork();
@@ -89,11 +107,20 @@ function Ask({ session: { me, home, homes, waiting, personal }, request, address
   return (
     <Page title={t("title")}>
       <div className="mt-4 grid max-w-xl gap-7">
-        <p className="wrap-anywhere">{t("text", { name: brand.name, email: me.email })}</p>
+        <div className="grid gap-2 wrap-anywhere">
+          <p>
+            {app
+              ? t("app.text", { from: app.from, name: brand.name, email: me.email })
+              : t("text", { name: brand.name, email: me.email })}
+          </p>
+          {app?.name && <p>{t("app.calls", { name: app.name })}</p>}
+        </div>
         <section className="grid gap-3">
           <Heading>{t("whichHome")}</Heading>
           <Choice label={t("whichHome")} options={places} value={chosen.value} onChange={setWanted} />
-          {chosen.value === personal?.id && <p className="font-semibold">{t("private")}</p>}
+          {chosen.value === personal?.id && (
+            <p className="font-semibold">{t(app ? "app.private" : "private")}</p>
+          )}
           {isMember && <p>{t("ownerSees")}</p>}
         </section>
         <section className="grid gap-3">
@@ -107,10 +134,12 @@ function Ask({ session: { me, home, homes, waiting, personal }, request, address
             value={may}
             onChange={setMay}
           />
-          <p>{t(may === "look" ? "lookText" : "changeText")}</p>
-          <p>{t("ai")}</p>
+          <p>{t(may === "change" ? "changeText" : app ? "app.lookText" : "lookText")}</p>
+          <p>{t(app ? "app.ai" : "ai")}</p>
         </section>
-        <p className="rounded-card bg-raised p-3.5">{t("where", { address })}</p>
+        <p className="rounded-card bg-raised p-3.5 wrap-anywhere">
+          {app ? t(app.onComputer ? "app.onComputer" : "app.where", app) : t("where", { address })}
+        </p>
         <Trouble problem={problem} />
         <div className="flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => setIsSure(true)}>

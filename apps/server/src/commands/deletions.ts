@@ -13,6 +13,7 @@ import type { z } from "zod";
 import { aiConnections, deletionRequests, entries, events, files, schedules, things } from "../db/tables.ts";
 import type { Db } from "../db/as-person.ts";
 import { Refusal } from "../http/refusal.ts";
+import { hostOf } from "../sign-in/ai-app.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 import { type AtHome, type HomeCommands, inHome, notInBin, sameVersion } from "./at-home.ts";
 
@@ -153,7 +154,7 @@ async function open(at: AtHome, requestId: string, hold = false) {
 
 async function shown(at: AtHome, { row, targets, status }: Awaited<ReturnType<typeof open>>) {
   const [program] = await at.db
-    .select({ personId: aiConnections.personId, kind: aiConnections.via, name: aiConnections.clientName })
+    .select({ personId: aiConnections.personId, kind: aiConnections.via, client: aiConnections.oauthClient })
     .from(aiConnections)
     .where(eq(aiConnections.id, row.connectionId));
   const items: DeletionItem[] = [];
@@ -162,7 +163,9 @@ async function shown(at: AtHome, { row, targets, status }: Awaited<ReturnType<ty
     id: row.id,
     status,
     expiresAt: row.expiresAt.toISOString(),
-    program: program ?? null,
+    program: program
+      ? { personId: program.personId, kind: program.kind, from: hostOf(program.client) }
+      : null,
     reason: row.reason,
     items,
   };

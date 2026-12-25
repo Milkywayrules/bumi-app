@@ -65,7 +65,7 @@ export const serverId = {
     program: {
       private: "“Hanya saya”",
       subject: "Ada program yang tersambung ke {home}",
-      text: "Program {name} untuk terminal baru saja disambungkan ke {home} pakai akunmu. {canWrite, select, true {Program ini bisa melihat catatan di sana, menambah, dan mengubahnya.} other {Program ini cuma bisa melihat catatan di sana.}}\n\nBukan kamu? Putuskan di sini: {url}",
+      text: "{from, select, none {Program {name} untuk terminal} other {Aplikasi AI dari {from}}} baru saja disambungkan ke {home} pakai akunmu. {canWrite, select, true {Program ini bisa melihat catatan di sana, menambah, dan mengubahnya.} other {Program ini cuma bisa melihat catatan di sana.}}\n\nBukan kamu? Putuskan di sini: {url}",
     },
     news: {
       wants_to_join: {

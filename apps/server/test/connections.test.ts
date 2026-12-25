@@ -68,6 +68,7 @@ test("somebody lets the command line tool into one home, and it works there", as
     homeId,
     kind: "cli",
     name: "",
+    from: null,
     canWrite: true,
     usedAt: expect.any(String),
   });

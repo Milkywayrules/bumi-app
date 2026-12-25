@@ -45,7 +45,7 @@ flowchart LR
 | Packages | pnpm 12 |
 | Server | Hono 4 with `@hono/zod-openapi`, Zod 4 |
 | Database | PostgreSQL 18, Drizzle 0.45 with `pg` |
-| Sign-in and OAuth | better-auth 1.7 with its `oauth-provider` plugin, and `cimd` for AI apps |
+| Sign-in and OAuth | better-auth 1.7 with its `oauth-provider` plugin, and the parts of `cimd` that read and check the address of an AI app |
 | Web | React 19, Vite 8, TanStack Router, Tailwind CSS 4, shadcn/ui on Base UI |
 | Client | [One small file by hand](../decisions/2026-12-24-client-by-hand.md), with the types of the contract |
 | Texts | use-intl, in Indonesian and English |
@@ -145,7 +145,7 @@ WCAG 2.2 AA is the target. The design rules for focus, contrast and motion apply
 
 | Risk | What we do about it |
 | --- | --- |
-| Real AI apps may differ from our test client | Stage 4a starts with a connection to each real app, before any tool is built |
+| Real AI apps may differ from our test client | We follow what each app writes about itself, and test with the client of the protocol, in its newest version and the one before. Each real app connects on staging as soon as that is there |
 | Browser push on iPhones needs the Home Screen | Telegram and email come first. Push is an extra |
 | Telegram could be blocked in Indonesia, or a person may not use it | In-app and email must work alone |
 | A free email plan has a daily limit | One summary for each person and day, and capacity kept free for sign-in codes. An alarm at 70% |
