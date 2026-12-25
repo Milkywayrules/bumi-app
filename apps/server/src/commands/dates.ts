@@ -93,7 +93,7 @@ export function datesCommands(atHome: HomeCommands) {
       params: inDate,
       body: markDone,
       answer: settled,
-      refuses: ["stale", "already_closed"],
+      refuses: ["stale", "already_closed", "full"],
     },
     async (at, { params: { dateId }, body }) => {
       const { clientId, version, settledOn, payment, odometerKm, newDueOn } = body;

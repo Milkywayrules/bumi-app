@@ -745,6 +745,7 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     "POST /files": about,
     [`POST /files/${file.id}/content`]: {},
     [`GET /files/${file.id}/content`]: undefined,
+    "POST /downloads": undefined,
     "GET /overview": undefined,
     "GET /members": undefined,
     [`PATCH ${member}`]: { role: "member" },

@@ -25,6 +25,19 @@ export async function takeTurn(who: string, { atOnce, waiting }: Room): Promise<
   };
 }
 
+/** A place in several lines at once, for as long as it lasts, and not only until an answer begins. */
+export async function takePlace(...rooms: [who: string, room: Room][]): Promise<() => void> {
+  const left: (() => void)[] = [];
+  const leave = () => left.forEach((one) => one());
+  try {
+    for (const room of rooms) left.push(await takeTurn(...room));
+    return leave;
+  } catch (error) {
+    leave();
+    throw error;
+  }
+}
+
 /**
  * Runs two requests of one person at a time, and lets the others wait. The database has few connections,
  * so nobody may hold all of them with slow requests. Files stand in lines of their own.

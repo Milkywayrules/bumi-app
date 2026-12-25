@@ -3,6 +3,7 @@ import type {
   Change,
   Channel,
   Device,
+  Download,
   DueDate,
   Entry,
   ErrorCode,
@@ -29,6 +30,7 @@ import type {
   changeSchedule,
   changeThing,
   copyThing,
+  downloadLink,
   markDone,
   newInvitation,
   openPrivateSpace,
@@ -115,6 +117,10 @@ export const api = {
   channels: () => ask<List<Channel>>("/channels"),
   changeChannel: (id: string, on: boolean) => send<Channel>("PATCH", `/channels/${id}`, { on }),
   stopEmails: (token: string) => send<void>("POST", `/mail/unsubscribe?${search({ token })}`),
+
+  downloads: () => ask<List<Download>>("/downloads"),
+  askDownload: (home: string) => send<Download>("POST", `/homes/${home}/downloads`),
+  linkOfDownload: (id: string) => ask<Output<typeof downloadLink>>(`/downloads/${id}/link`),
 
   homes: () => ask<HomesOfPerson>("/homes"),
   addHome: (body: Input<typeof addHome>) => send<Home>("POST", "/homes", body),

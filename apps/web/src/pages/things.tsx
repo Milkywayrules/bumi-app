@@ -65,7 +65,7 @@ type Data = { all: Placed<Thing>[]; overview: Together; dates: HomeDate[]; membe
 function List({ all, overview, dates, members }: Data) {
   const t = useTranslations("things");
   const words = useWords();
-  const { today, days, late, needsDate, soon } = overview;
+  const { days, late, needsDate, soon } = overview;
   const pay = usePay({ days, householdOf: useHouseholds(members) });
   const { labelOf } = usePrivate();
   const linkTo = useToThing();
@@ -84,6 +84,7 @@ function List({ all, overview, dates, members }: Data) {
         {sorted.map((thing) => {
           const date = first.get(thing.id);
           const amount = date ? askedFor(date) : null;
+          const today = days[thing.homeId]!;
           return (
             <BillRow
               key={thing.id}

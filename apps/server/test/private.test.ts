@@ -303,6 +303,20 @@ test("a home that is closing still gives a copy, and a full one takes nothing", 
   for (const how of [{ keep: "everything" }, { keep: "fresh_start", clientId: uuid() }])
     expect(await codeOf(sari, "POST", `${own}/things/${mine.id}/share`, { ...share, ...how })).toBe("full");
   expect(await ok(sari, "GET", `${own}/things/${mine.id}`)).toMatchObject({ archivedAt: null });
+  // The same for proofs that come along.
+  await query(adminUrl, `delete from app.thing where household_id = '${home.id}' and name = 'x'`);
+  const proofs = (thingId: string, homeId: string, count: number) =>
+    query(
+      adminUrl,
+      `insert into app.file (household_id, thing_id, name, media_type, bytes, status, uploaded_by)
+       select '${homeId}', '${thingId}', 'x.pdf', 'application/pdf', 1, 'ready', (select person_id from app.membership where household_id = '${homeId}' limit 1)
+       from generate_series(1, ${count})`,
+    );
+  await proofs(thing.id, home.id, limits.files);
+  await proofs(mine.id, own.split("/")[2]!, 1);
+  const { version } = await ok(sari, "GET", `${own}/things/${mine.id}`);
+  const everything = { ...share, version, keep: "everything" };
+  expect(await codeOf(sari, "POST", `${own}/things/${mine.id}/share`, everything)).toBe("full");
   await query(
     adminUrl,
     `update app.household set deleted_at = now(), erase_after = now() + interval '30 days' where id = '${home.id}'`,

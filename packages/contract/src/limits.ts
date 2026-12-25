@@ -15,10 +15,15 @@ export const limits = {
   // For one home, with what is in the bin. For one person. Far more than a family needs.
   things: 500,
   schedules: 500,
+  // About 20 years of a busy home. All of it fits in one copy.
+  entries: 20_000,
+  files: 10_000,
   homes: 20,
   invitations: 10, // that still work, for one home
   // What one person may change at home in a day. Each change also writes history.
   changesPerDay: 1000,
+  // Each one can copy a gigabyte of proofs.
+  downloadsPerDay: 10,
   periodDays: 400, // a year in a calendar, with the days around it
   fileName: 200,
   pageSize: 50,

@@ -33,7 +33,7 @@ export type Command<Params, Search, Body, Answer> = {
   /** What it can refuse, beside what every command refuses. */
   refuses?: ErrorCode[];
   /** Files can take minutes, so they wait apart from everything else that the person does. */
-  line?: "uploads" | "opens";
+  line?: "uploads" | "opens" | "downloads";
 };
 type Out<S> = S extends Schema ? z.output<S> : undefined;
 export type In<S> = S extends Schema ? z.input<S> : void;

@@ -8,6 +8,7 @@ import { historyCommands } from "../commands/history.ts";
 import { homeCommands } from "../commands/at-home.ts";
 import { datesCommands } from "../commands/dates.ts";
 import { entriesCommands } from "../commands/entries.ts";
+import { downloadsCommands } from "../commands/downloads.ts";
 import { filesCommands, isUpload } from "../commands/files.ts";
 import { homesCommands } from "../commands/homes.ts";
 import { meCommands } from "../commands/me.ts";
@@ -101,6 +102,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   datesCommands(atHome);
   entriesCommands(atHome);
   filesCommands(ours, homes, files);
+  downloadsCommands(ours, homes, needs, mustBeFresh);
   historyCommands(atHome);
   binCommands(atHome);
   shareCommands(homes);

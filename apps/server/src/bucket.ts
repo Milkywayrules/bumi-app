@@ -10,12 +10,16 @@ export class StorageError extends Error {
 }
 
 export type BucketSettings = { endpoint: string; name: string; keyId: string; secret: string };
-type Asked = { body?: Blob; headers?: Record<string, string>; patience?: number };
+type Asked = {
+  body?: Blob | ReadableStream<Uint8Array>;
+  headers?: Record<string, string>;
+  patience?: number;
+};
 
 /** One private bucket that speaks S3. The path is a key, or a question about the bucket. */
 export function openBucket({ endpoint, name, keyId, secret }: BucketSettings) {
   return async function ask(
-    method: "GET" | "PUT" | "DELETE",
+    method: "GET" | "HEAD" | "PUT" | "DELETE",
     path: `/${string}` | `?${string}`,
     { body, headers, patience = 60_000 }: Asked = {},
   ): Promise<Response> {
@@ -30,7 +34,8 @@ export function openBucket({ endpoint, name, keyId, secret }: BucketSettings) {
     const answer = await fetch(signed.url, {
       method,
       headers: signed.headers,
-      ...(body && { body }),
+      // A stream leaves while it is made, so nothing waits for an answer before its end.
+      ...(body && { body, duplex: "half" as const }),
       redirect: "error",
       signal: AbortSignal.timeout(patience),
     });

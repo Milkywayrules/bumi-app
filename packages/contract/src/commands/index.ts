@@ -1,4 +1,5 @@
 export * from "./dates.ts";
+export * from "./downloads.ts";
 export * from "./entries.ts";
 export * from "./files.ts";
 export * from "./history.ts";

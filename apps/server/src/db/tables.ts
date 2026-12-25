@@ -126,6 +126,10 @@ export const downloads = app.table("export", {
   snapshot: jsonb("snapshot"),
   storageKey: text("storage_key"),
   createdAt: moment("created_at").notNull().default(ours),
+  homeName: text("home_name"),
+  bytes: bigint("bytes", { mode: "number" }),
+  attempts: integer("attempts").notNull().default(0),
+  tryAt: moment("try_at").notNull().default(ours),
   expiresAt: moment("expires_at").notNull().default(ours),
 });
 

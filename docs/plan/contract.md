@@ -68,7 +68,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Messages in the app | `GET /messages`, `GET /notices`, `POST /messages/{id}/read` | ✓ | | |
 | Channels, test, Telegram link | `GET POST PATCH DELETE /channels`, `POST /channels/{id}/test`, `POST /channels/telegram-link` | ✓ | | |
 | Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |
-| Downloads | `GET POST /exports`, `GET /exports/{id}/link` | ✓ | | |
+| Downloads | `GET /downloads`, `POST /homes/{id}/downloads`, `GET /downloads/{id}/link` and `/file` | ✓ | | |
 | Delete account | `POST /me/delete` | ✓ | | |
 
 Without a session work only: `GET /api/health`, the sign-in paths, the addresses that OAuth needs, `POST /telegram` and `POST /mail/events` (bounces), each with its own secret, and `POST /mail/unsubscribe` with a signed link that can do nothing else.

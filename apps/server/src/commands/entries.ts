@@ -6,6 +6,7 @@ import {
   entryContent,
   entryQuery,
   id,
+  limits,
   localDate,
   page,
   read,
@@ -20,6 +21,7 @@ import {
   type HomeCommands,
   inHome,
   mentioned,
+  mustFit,
   mustLiveHere,
   notInBin,
   sameVersion,
@@ -67,7 +69,15 @@ export function entriesCommands(atHome: HomeCommands) {
   );
 
   atHome(
-    { method: "post", path: "/entries", name: "addEntry", params: inHome, body: addEntry, answer: entry },
+    {
+      method: "post",
+      path: "/entries",
+      name: "addEntry",
+      params: inHome,
+      body: addEntry,
+      answer: entry,
+      refuses: ["full"],
+    },
     async (at, { body: { clientId, thingId, content } }) => {
       await thingRow(at, thingId);
       return toEntry(at, await saveEntry(at, { clientId, thingId, occurrenceId: null, content }));
@@ -146,7 +156,9 @@ export async function saveEntry(
     .values({ ...columns, clientId, thingId, occurrenceId, householdId: home.id })
     .onConflictDoNothing({ target: [entries.householdId, entries.clientId] })
     .returning();
-  return added ?? (await entryOfClient(at, clientId))!;
+  if (!added) return (await entryOfClient(at, clientId))!;
+  await mustFit(at, entries, limits.entries);
+  return added;
 }
 
 export async function entryOfClient({ db, home }: AtHome, clientId: string): Promise<EntryRow | undefined> {
