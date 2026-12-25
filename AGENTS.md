@@ -13,7 +13,7 @@ Settled questions stay settled until new evidence appears, so read the decisions
 
 If you were called as a helper, follow your own file and skip this section.
 
-The main session of a thread leads it. Take the role that owns the task from `crew/roles/`, follow [crew/shared.md](crew/shared.md) with it, and call other members as helpers by name, such as `vira` for a code review. If this session cannot find them by name, give a general helper the member's file from `.claude/agents/` and tell it to use only the tools listed there. [crew/README.md](crew/README.md) shows who does what, and [docs/workflow.md](docs/workflow.md) how work moves.
+The main session of a thread leads it. Take the role that owns the task from `crew/roles/`, follow [crew/shared.md](crew/shared.md) with it, and call the reviewers, the tester or the researcher as helpers by name, such as `vira` for a code review. If this session cannot find them by name, give a general helper the member's file from `.claude/agents/` and tell it to use only the tools listed there. [crew/README.md](crew/README.md) shows who does what, and [docs/workflow.md](docs/workflow.md) how work moves.
 
 ## This repository is public
 
@@ -24,6 +24,8 @@ Write as if a stranger reads every line. These stay out of files, commits, issue
 - growth plans, unpublished posts, prices under discussion, and research on named rivals
 
 One exception: a pull request description may start with the line that says who asked for it and links to the private project.
+
+Only the owner changes the settings, visibility and rules of the repository on GitHub.
 
 Private work goes in the project's shared files at `/mnt/project-files/`, one subfolder for each topic. If your session has no such folder, hand the text to whoever started you and commit nothing.
 

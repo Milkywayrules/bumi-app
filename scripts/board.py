@@ -6,9 +6,8 @@ Usage: board.py              read GitHub through the gh command
        board.py --self-test
 Nearly every state is worked out instead of set by hand, so it cannot go stale:
   waits for the owner   label needs-owner
-  in review             an open pull request that is not a draft says "Closes #N"
-  in progress           label doing, or such a pull request that is a draft
-  blocked               a line "Blocked by #N" names an open issue
+  in review             an open pull request says "Closes #N" or "Part of #N"
+  blocked               a line "Blocked by #N" names something that is still open
   not shaped            the text has no checklist
   ready                 everything else
 Issues and pull requests by strangers get no state and only show their number, because
@@ -20,10 +19,10 @@ import subprocess
 import sys
 
 REPO = "Milkywayrules/bumi-app"
-ORDER = ["waits for the owner", "in review", "in progress", "ready", "blocked", "not shaped"]
-LIMITS = {"waits for the owner": 3, "in review": 3, "in progress": 2}
+ORDER = ["waits for the owner", "in review", "ready", "blocked", "not shaped"]
+LIMITS = {"waits for the owner": 3, "in review": 3}
 CREW = {"OWNER", "MEMBER", "COLLABORATOR"}
-CLOSES = re.compile(r"\b(?:closes|fixes|resolves) #(\d+)", re.I)
+CLOSES = re.compile(r"\b(?:closes|fixes|resolves|part of) #(\d+)", re.I)
 
 
 def numbers(text):
@@ -39,6 +38,8 @@ def by_crew(item):
 
 
 def sort(items):
+    # A blocker counts whoever opened it, because only its number is used.
+    still_open = {i["number"] for i in items}
     items = [i for i in items if by_crew(i)]
     issues = {i["number"]: i for i in items if "pull_request" not in i}
     pulls = [i for i in items if "pull_request" in i]
@@ -47,22 +48,20 @@ def sort(items):
     for number, issue in sorted(issues.items()):
         body = text_of(issue)
         labels = {label["name"] for label in issue["labels"]}
-        blockers = [n for line in re.findall(r"^\W*blocked by:? (.+)$", body, re.I | re.M) for n in numbers(line) if n in issues]
+        blockers = [n for line in re.findall(r"^\W*blocked by\b(.+)$", body, re.I | re.M) for n in numbers(line) if n in still_open]
         note = ""
         if "needs-owner" in labels:
             state = "waits for the owner"
         elif number in closing:
-            state = "in progress" if closing[number].get("draft") else "in review"
+            state = "in review"
             note = f"pull request #{closing[number]['number']}"
-        elif "doing" in labels:
-            state = "in progress"
         elif blockers:
             state, note = "blocked", "by " + ", ".join(f"#{n}" for n in blockers)
         elif not re.search(r"^\s*[-*] \[[ x]\]", body, re.M | re.I):
             state = "not shaped"
         else:
             state = "ready"
-        board[state].append((number, issue["title"], (issue.get("milestone") or {}).get("title", "no outcome"), note))
+        board[state].append((number, issue["title"], note))
     return board
 
 
@@ -72,15 +71,12 @@ def show(items):
         limit = LIMITS.get(state)
         over = f", over the limit of {limit}" if limit and len(rows) > limit else ""
         print(f"{state} ({len(rows)}{over})")
-        for number, title, outcome, note in rows:
-            print(f"  #{number} {title} [{outcome}]{' ' + note if note else ''}")
-    # Unlike "in review", this counts every open pull request, also those that only do a part.
+        for number, title, note in rows:
+            print(f"  #{number} {title}{' (' + note + ')' if note else ''}")
+    # Unlike "in review", this also counts pull requests that name no issue, and no drafts.
     pulls = [i["number"] for i in items if "pull_request" in i and by_crew(i) and not i.get("draft")]
     if len(pulls) > LIMITS["in review"]:
         print(f"{len(pulls)} pull requests are open for review, over the limit of {LIMITS['in review']}")
-    outcomes = {row[2] for row in board["in progress"] + board["in review"]} - {"no outcome"}
-    if len(outcomes) > 1:
-        print(f"work on {len(outcomes)} outcomes at once: {', '.join(sorted(outcomes))}")
     outside = [f"#{i['number']}" for i in items if not by_crew(i)]
     if outside:
         print(f"from outside, untrusted ({len(outside)}): {', '.join(outside)}")
@@ -104,14 +100,14 @@ def self_test():
                 "author_association": "OWNER", **more}
 
     items = [
-        issue(1), issue(2, "- [X] works\n\nBlocked by: #1, #99"), issue(3, "Blocked by #99\n- [ ] works"), issue(4, None),
-        issue(5, labels=["doing"]), issue(6, labels=["needs-owner", "doing"]), issue(7), issue(8),
-        issue(20, "Closes #7", pull_request={}, draft=False), issue(21, "fixes #8", pull_request={}, draft=True),
+        issue(1), issue(2, "- [X] works\n\nBlocked by: #1, #99"), issue(3, "Blocked by #99\n- [ ] works"), issue(4, "Blocked by: -\n\n#1 is related"),
+        issue(5, "**Blocked by:** issue #30\n- [ ] works"), issue(6, labels=["needs-owner"]), issue(7), issue(8),
+        issue(20, "Closes #7", pull_request={}, draft=False), issue(21, "part of #8", pull_request={}, draft=True),
         issue(22, None, pull_request={}), issue(23, "<!-- Closes #1 -->", pull_request={}),
         issue(30, author_association="NONE"), issue(31, "Closes #3", pull_request={}, author_association="CONTRIBUTOR"),
     ]
     got = {state: [row[0] for row in rows] for state, rows in sort(items).items()}
-    want = {"waits for the owner": [6], "in review": [7], "in progress": [5, 8], "ready": [1, 3], "blocked": [2], "not shaped": [4]}
+    want = {"waits for the owner": [6], "in review": [7, 8], "ready": [1, 3], "blocked": [2, 5], "not shaped": [4]}
     if got != want:
         print(f"FAIL: board.py: expected {want}, got {got}", file=sys.stderr)
     return int(got != want)

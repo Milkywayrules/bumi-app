@@ -8,6 +8,7 @@ Rules for the look of Kabumi that came from the owner's choices and corrections.
 - **Every look needs something that stands out.** A tidy screen without a memorable element was turned down.
 - **One thing leads, nothing repeats, and the drawings share one light and scale.** Without that, a tidy screen still looks unfinished.
 - **Structure and use are reviewed too,** so a lo-fi version and a working prototype come with every larger design.
+- **The owner picks a direction and does not review every screen.** So our own check of the real picture has to be strict.
 
 ## Add a rule
 
