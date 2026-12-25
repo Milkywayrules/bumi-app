@@ -755,6 +755,8 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     "POST /invitations": undefined,
     [`POST /invitations/${invitation.id}/revoke`]: undefined,
     "PATCH ": { ...change, name: "x" },
+    "POST /close": { atOnce: true },
+    "POST /reopen": undefined,
     "GET /history": undefined,
     [`POST /history/${history.items[0].id}/undo`]: undefined,
     "GET /bin": undefined,

@@ -29,6 +29,8 @@ export const noticeCodes = [
   "no_longer_in_home",
   "new_owner",
   "you_are_owner",
+  "home_is_closing",
+  "home_stays_open",
 ] as const;
 export const notice = z.object({
   id,
@@ -39,6 +41,8 @@ export const notice = z.object({
   home: z.object({ id, name: shortText }).nullable(),
   /** Whom it is about, when their name is known. */
   person: shortText.nullable(),
+  /** When it happens, for news about something to come. */
+  on: moment.nullable(),
 });
 export type Notice = z.infer<typeof notice>;
 

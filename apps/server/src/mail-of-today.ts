@@ -1,10 +1,11 @@
 import type { Pool, PoolClient } from "pg";
 
 /**
- * How much of the emails of a day each kind may use. Codes always keep a part, because a person who cannot
- * sign in sees no reminder in the app either. Reminders keep one too, because a stranger can ask for codes.
+ * How much of the emails of a day each kind may use. All news and either codes or reminders together leave a
+ * fifth. Codes need it, because a person who cannot sign in sees no reminder in the app either. Reminders need
+ * it, because a stranger can ask for codes, ask to come into a home, or close homes of their own.
  */
-const parts = { code: 0.8, reminder: 0.7 };
+const parts = { code: 0.6, reminder: 0.6, news: 0.1, closing: 0.1 };
 
 /** Takes one of the emails of today, unless this kind or the whole day has used its part. */
 export async function takeEmail(
@@ -28,10 +29,14 @@ async function countUp(db: Pool | PoolClient, key: string, most: number): Promis
   return rowCount === 1;
 }
 
-/** Whether so many emails are left today that nobody has to look. */
+/** Whether so many emails are left today that nobody has to look, for all together and for what can wait. */
 export async function enoughEmailLeft(db: Pool, perDay: number): Promise<boolean> {
-  const { rows } = await db.query<{ hits: number }>(
-    "select hits from app.rate_limit where key = 'mail' and since = date_trunc('day', now(), 'UTC')",
+  const { rows } = await db.query<{ key: string; hits: number }>(
+    "select key, hits from app.rate_limit where key like 'mail%' and since = date_trunc('day', now(), 'UTC')",
   );
-  return (rows[0]?.hits ?? 0) < perDay * 0.7;
+  const most = (key: string) => {
+    const part = parts[key.replace("mail ", "") as keyof typeof parts];
+    return part ? Math.ceil(perDay * part) : perDay * 0.7;
+  };
+  return rows.every(({ key, hits }) => hits < most(key));
 }

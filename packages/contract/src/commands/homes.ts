@@ -32,6 +32,10 @@ export const changeHome = z.strictObject({
   timeZone: homeTimeZone.optional(),
 });
 
+/** `atOnce` counts only when nobody else was at home in the last 30 days. The answer says what happens. */
+export const closeHome = z.strictObject({ atOnce: z.boolean() });
+export const homeClosing = z.object({ erasedOn: moment });
+
 /** Also people who left, because their name stands on old payments. */
 export const member = z.object({
   personId: id,

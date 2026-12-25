@@ -23,7 +23,7 @@ const oneMember = inHome.extend({ personId: id });
 const oneInvitation = inHome.extend({ invitationId: id });
 
 const hashOf = (token: string) => createHash("sha256").update(Buffer.from(token, "base64url")).digest();
-const mustOwn = ({ home }: AtHome) => {
+export const mustOwn = ({ home }: AtHome) => {
   if (home.role !== "owner") throw new Refusal("not_allowed");
 };
 
@@ -215,6 +215,8 @@ export function peopleCommands(
             isNull(memberships.leftAt),
             // Nobody leaves their own space. It ends with the account.
             sql`not exists (select from app.household h where h.id = ${homeId} and h.personal_of is not null)`,
+            // Leaving makes a copy, and by then there is nothing left to copy.
+            sql`not app.is_over(${homeId})`,
           ),
           { leftAt: new Date() },
         ),
@@ -262,7 +264,7 @@ async function mustChange(
 }
 
 /** The rules about owners live in the database, where nobody can go around them. This gives them a code. */
-async function notForMe<T>(work: PromiseLike<T>): Promise<T> {
+export async function notForMe<T>(work: PromiseLike<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {

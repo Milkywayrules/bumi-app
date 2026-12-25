@@ -8,6 +8,7 @@ import type {
   Entry,
   ErrorCode,
   File as Proof,
+  homeClosing,
   HomesOfPerson,
   Home,
   Invitation,
@@ -125,6 +126,9 @@ export const api = {
   homes: () => ask<HomesOfPerson>("/homes"),
   addHome: (body: Input<typeof addHome>) => send<Home>("POST", "/homes", body),
   changeHome: (home: string, body: Input<typeof changeHome>) => send<Home>("PATCH", `/homes/${home}`, body),
+  closeHome: (home: string, atOnce: boolean) =>
+    send<Output<typeof homeClosing>>("POST", `/homes/${home}/close`, { atOnce }),
+  reopenHome: (home: string) => send<void>("POST", `/homes/${home}/reopen`),
   members: (home: string) => ask<List<Member>>(`/homes/${home}/members`),
   changeMember: (home: string, person: string, body: Input<typeof changeMember>) =>
     send<void>("PATCH", `/homes/${home}/members/${person}`, body),

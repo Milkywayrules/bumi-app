@@ -1,5 +1,5 @@
 import type { Day, Locale } from "@app/contract";
-import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool, PoolClient } from "pg";
 import type { Db } from "../db/as-person.ts";
@@ -8,6 +8,7 @@ import { errorKind, log } from "../log.ts";
 import { type Mail, MailError, type SendMail } from "../mail.ts";
 import { takeEmail } from "../mail-of-today.ts";
 import { dayIn, timeIn } from "../time.ts";
+import { newsOf, textOfNews } from "./news.ts";
 import { cover, dueFor, stillAtHome } from "./due.ts";
 import { textOf } from "./text.ts";
 
@@ -85,6 +86,8 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
   }
 }
 
+// Whoever does not hear of it loses everything, so it does not wait behind news that anybody can cause.
+const partOf: Partial<Record<string, "closing">> = { home_is_closing: "closing" };
 const mostTries = 5;
 const pauses = [1, 5, 15, 60]; // minutes
 
@@ -152,8 +155,8 @@ async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skip
     log("a message cannot be written", errorKind(error));
     await drizzle(client)
       .update(deliveries)
-      .set({ sendAt: inMinutes(5) })
-      .where(eq(deliveries.id, found));
+      .set({ status: "retry", sendAt: inMinutes(5) })
+      .where(and(eq(deliveries.id, found), ne(deliveries.status, "sent")));
     return "skipped";
   } finally {
     client.release(broken);
@@ -171,7 +174,7 @@ async function takeInside(
     .from(deliveries)
     .where(
       and(
-        eq(deliveries.kind, "day"),
+        inArray(deliveries.kind, ["day", "notice"]),
         sql`${deliveries.channelId} is not null`,
         or(
           and(inArray(deliveries.status, ["waiting", "retry"]), lte(deliveries.sendAt, sql`now()`)),
@@ -191,6 +194,14 @@ async function takeInside(
     await db.update(deliveries).set({ status, payload: null }).where(eq(deliveries.id, row.id));
     return "skipped" as const;
   };
+  // Reminders and news have a part each, so one of them does not hold back the other.
+  const putOff = async () => {
+    await db
+      .update(deliveries)
+      .set({ sendAt: inMinutes(60), ...(row.attempts === 0 && { status: "waiting" }) })
+      .where(eq(deliveries.id, row.id));
+    return "skipped" as const;
+  };
   if (row.attempts >= mostTries) return end("failed");
 
   const channelId = row.channelId!;
@@ -205,9 +216,32 @@ async function takeInside(
   const reader = readers[0];
   if (!reader) return end("cancelled");
 
+  const token = how.tokenFor(reader.personId, channelId);
+  const words = {
+    locale: reader.locale,
+    url: how.publicUrl,
+    // Behind the #, so that it stands in no log. Opening the page ends nothing, because some mail
+    // programs open every link by themselves.
+    stopUrl: `${how.publicUrl}/stop-email#${token}`,
+  };
+  const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
   const today = dayIn(reader.timeZone, how.now());
   let payload = row.payload as Payload | null;
-  if (payload) {
+  if (row.kind === "notice") {
+    const news = await newsOf(client, row.id);
+    if (!news) return end("cancelled");
+    if (!payload) {
+      if (!(await takeEmail(client, partOf[news.code] ?? "news", how.mailPerDay))) {
+        log("no emails left for news today");
+        return putOff();
+      }
+      payload = {
+        to: reader.email,
+        ...(await textOfNews(news, { ...words, timeZone: reader.timeZone })),
+        stopUrl,
+      };
+    }
+  } else if (payload) {
     // These words are from an earlier try and cannot change any more. On another day they would be wrong, and
     // somebody who left a home since then must not read about it. What it said about other homes comes
     // tomorrow, and stands in the app already.
@@ -220,20 +254,10 @@ async function takeInside(
     // before, because by the time there are emails again the list can be another one.
     if (!(await takeEmail(client, "reminder", how.mailPerDay))) {
       log("no emails left for reminders today");
-      return "nothing";
+      return putOff();
     }
     await cover(db, row.id, due);
-    const token = how.tokenFor(reader.personId, channelId);
-    const words = await textOf(due, {
-      locale: reader.locale,
-      today,
-      url: how.publicUrl,
-      // Behind the #, so that it stands in no log. Opening the page ends nothing, because some mail
-      // programs open every link by themselves.
-      stopUrl: `${how.publicUrl}/stop-email#${token}`,
-    });
-    const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
-    payload = { to: reader.email, ...words, stopUrl };
+    payload = { to: reader.email, ...(await textOf(due, { ...words, today })), stopUrl };
   }
   const attempts = row.attempts + 1;
   await db

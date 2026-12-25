@@ -139,14 +139,14 @@ stateDiagram-v2
 
 The email company refuses nothing twice: an address or a text that it does not accept is not tried again. A message that cannot be written waits 5 minutes, so that it does not hold back the others. A day without news gets a row that is `cancelled`, so the worker looks only once.
 
-Notices, such as "somebody claims this home", and test messages use the same table without waiting for the morning. They hold a code and values, and never a sentence. The same news leaves the app once a day at most. Inside the app it becomes unread again each time. A test goes out once a minute at most.
+Notices, such as "somebody claims this home", and test messages use the same table without waiting for the morning. They hold a code and values, and never a sentence. The same news leaves the app once a day at most, by email within a minute, and only when it is still true at that moment: nobody reads that somebody wants to join after that person was let in. Inside the app it becomes unread again each time. A test goes out once a minute at most.
 
 Who gets it: the person in charge. Two days before the date the backup too, if nobody said "Saya urus". Without a person in charge, everybody at home who has not muted it. Somebody who left or muted the home counts as nobody here, so a bill never goes silent because of them.
 
 | Channel | Repeating is safe because | Details |
 | --- | --- | --- |
 | In the app | It is a row in the database | The source of truth. Works when all others fail |
-| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Reminders use 70% of `MAIL_PER_DAY` at most and codes 80%, so neither can take all of it. The provider reports bounces, and they switch the channel to `broken` |
+| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Codes and reminders use 60% of `MAIL_PER_DAY` each at most, news 10%, and news that a home closes another 10%, so none can take all of it. What does not fit waits for the next day. The provider reports bounces, and they switch the channel to `broken` |
 | Telegram | It has no such key, so we repeat once at most | Private chats only. `403` means `broken`, `429` means wait as long as it says |
 | Browser push | The same `Topic` replaces the message | `404` and `410` mean `broken`. Only known push services are called, see [security](security.md#browser-push) |
 
@@ -160,7 +160,7 @@ A broken channel shows a notice in the app, and the message goes to the next wor
 | --- | --- | --- |
 | A thing, schedule, entry or proof in the bin | 30 days. An owner can empty the bin earlier | Files first, then the row and its history |
 | A person leaves or is removed | Nothing | Access, AI connections and messages stop in the same transaction. A copy, frozen at that moment, waits as a download for 30 days, see below |
-| A household | 30 days, read-only, and everybody is told. At once only if nobody else was at home in the last 30 days | Everything is erased, after all downloads are made |
+| A household | 30 days, read-only, and everybody is told, also by email. An owner can open it again until then. At once only if nobody else was at home in the last 30 days | Nobody sees it from that moment. The worker erases everything, after all downloads are made |
 | The extra on a logo | Two days after its event | Cleared, so that it says nothing about somebody's belief for longer |
 | An account | Nothing | Everything stops at once, see below. An owner first passes the home on or closes it |
 
@@ -169,7 +169,7 @@ Rules for the worker that erases:
 - The stored file goes first, then its row, then the thing. The database refuses another order.
 - A refused upload counts as thrown away until the worker clears it after a day. `share_thing` erases such a file instead of taking it along.
 - What is erased also leaves `event`, with everything under it. A trigger does this.
-- `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. `ops` copies each row to the storage for backups, and the worker erases only after that copy exists. A restore reads the list **from there** and repeats it before the server starts: what was erased goes to the bin as erased, and the worker does the rest. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
+- `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. `ops` copies each row to the storage for backups, and the worker erases only after that copy exists. A restore reads the list **from there** and repeats it before the server starts: what was erased goes to the bin as erased, and the worker does the rest. A closed home whose time was over is over again. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
 - Backups end after 35 days, and the privacy text says so.
 
 **A download** is one ZIP with `index.html` for people, `data.json` for programs and the proofs. Everybody at home can ask for one, also while the home is closing, and of their private space too. The worker makes it within a minute or a few and sends it to the storage for proofs while it is made. It waits 30 days, a newer one of the same home takes its place, and opening it asks for a fresh code. What is in the bin is not in it, and neither is anybody who was never let in. A home holds 20,000 entries and 10,000 files at most, so that a copy and the memory of the worker stay small enough. Above 20 MB of text the copy fails and says so. What somebody erases later stays in the copies that others already have.

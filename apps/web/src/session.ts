@@ -81,7 +81,7 @@ export const forgetSession = () => void (known = undefined);
  */
 export async function homeOfPerson(name: string): Promise<Home> {
   const { items } = await api.homes();
-  const mine = items.find(({ personal, role }) => !personal && role === "owner");
+  const mine = items.find(({ personal, role, erasedOn }) => !personal && role === "owner" && !erasedOn);
   return mine ?? api.addHome({ name, timeZone: homeZone() });
 }
 

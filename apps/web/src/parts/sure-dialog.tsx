@@ -10,6 +10,7 @@ type Props = {
   /** What the button says, such as "Keluarkan". */
   action: string;
   done: string;
+  /** It can answer with another sentence than `done`, when something else happened. */
   work: () => Promise<unknown>;
   onClose: () => void;
 };
@@ -36,13 +37,15 @@ export function SureDialog({ title, text, action, done, work, onClose }: Props) 
       await api.proveAgain(code);
       setNeedsCode(false); // It works once, and then for ten minutes nobody asks again.
     }
+    let said = done;
     try {
-      await work();
+      const answer = await work();
+      if (typeof answer === "string") said = answer;
     } catch (error) {
       if (error instanceof ApiError && error.code === "fresh_code_needed") return sendCode();
       throw error;
     }
-    await show(done);
+    await show(said);
     onClose();
   };
   return (

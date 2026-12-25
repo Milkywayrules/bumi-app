@@ -10,7 +10,7 @@ const mostLines = 20;
  * hidden characters, or an address that a mail program turns into a link.
  * Numbers stay as they are, so a price can still be read. The price is that a bare number can become a link.
  */
-const harmless = (text: string) =>
+export const harmless = (text: string) =>
   text
     .replaceAll(/\s+/g, " ")
     .replaceAll(/[\p{Cc}\p{Cf}]/gu, "")

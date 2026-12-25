@@ -4,6 +4,7 @@ import { Link, Outlet, useNavigate, useRouteContext } from "@tanstack/react-rout
 import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useLanguage } from "./language.tsx";
+import { homeZone, phoneZone, todayAt, useWords } from "./say.ts";
 import type { Session } from "./session.ts";
 
 /** What stands around every page. */
@@ -76,10 +77,27 @@ function Inside({ session: { me, home } }: { session: Session }) {
           <p className="min-w-0 font-bold wrap-anywhere">{home?.name ?? brand.name}</p>
         </header>
         <main id="content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-3 md:px-8 md:py-5">
+          {home?.erasedOn && <Closing on={home.erasedOn} />}
           <Outlet />
         </main>
       </div>
     </div>
+  );
+}
+
+/** On every page, because nothing here can be changed any more and the time to take a copy is short. */
+function Closing({ on }: { on: string }) {
+  const t = useTranslations("closing");
+  const words = useWords();
+  return (
+    <p className="mb-5 flex flex-wrap items-center gap-x-4 rounded-card bg-raised p-3.5">
+      <span className="flex-[1_1_14rem]">
+        {t("banner", { day: words.day(todayAt(phoneZone() ?? homeZone(), new Date(on))) })}
+      </span>
+      <Link to="/settings" className="inline-flex min-h-11 items-center font-bold underline">
+        {t("copy")}
+      </Link>
+    </p>
   );
 }
 

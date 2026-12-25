@@ -167,6 +167,7 @@ test("a storage that is away, or an upload on its way, keeps the row", async () 
 
 test("a restored backup learns again what was erased, who left and what ended", async () => {
   const { home, thing, send } = await newHome("pulih");
+  const closed = await newHome("tutup");
   const people = [];
   for (const name of ["pergi", "kembali"]) {
     const browser = await newBrowser().signIn(`${name}@example.com`);
@@ -197,6 +198,7 @@ test("a restored backup learns again what was erased, who left and what ended", 
     `update app.journal set copied_at = now();
      insert into app.journal (kind, object, at) values
        ('erase', '{"type":"thing","id":"${thing.id}"}', '${later}'),
+       ('erase', '{"type":"household","id":"${closed.home.id}"}', '${later}'),
        ('leave', '{"home":"${home.id}","person":"${gone}"}', '${later}'),
        ('leave', '{"home":"${home.id}","person":"${back}"}', '2020-01-01')`,
   );
@@ -209,7 +211,7 @@ test("a restored backup learns again what was erased, who left and what ended", 
 
   const file = join(folder, "repeat.sql");
   expect(await writeRepeat(settings, storage, new Date(), file)).toEqual({
-    erased: 1,
+    erased: 2,
     left: 2,
     withdrawn: 0,
     unread: 2,
@@ -220,6 +222,8 @@ test("a restored backup learns again what was erased, who left and what ended", 
   await query(adminUrl, await readFile(file, "utf8"));
   await query(adminUrl, await readFile(file, "utf8"));
   expect(await count("thing", `id = '${thing.id}' and deleted_at = '-infinity'`)).toBe(1);
+  expect(await count("household", `erase_after = '-infinity' and id = '${closed.home.id}'`)).toBe(1);
+  expect(await count("household", "erase_after is not null")).toBe(1);
   expect(await count("membership", `person_id = '${gone}' and left_at is not null`)).toBe(1);
   expect(await count("membership", `person_id = '${back}' and left_at is null`)).toBe(1);
   expect(await count("schedule", `assignee_id = '${gone}'`)).toBe(0);

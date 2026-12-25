@@ -114,6 +114,7 @@ export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof com
             readAt: deliveries.readAt,
             home: { id: households.id, name: households.name },
             person: people.name,
+            on: sql<string | null>`${deliveries.notice} ->> 'on'`,
           })
           .from(deliveries)
           // The walls hide the name of a home and of a person that is not near any more.
@@ -131,11 +132,12 @@ export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof com
           .orderBy(desc(deliveries.sendAt))
           .limit(30);
         return {
-          items: rows.map(({ code, at, readAt, ...row }) => ({
+          items: rows.map(({ code, at, readAt, on, ...row }) => ({
             ...row,
             code: code as (typeof noticeCodes)[number],
             at: at.toISOString(),
             readAt: readAt?.toISOString() ?? null,
+            on: on && new Date(on).toISOString(),
           })),
         };
       }),

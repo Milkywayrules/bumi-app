@@ -77,31 +77,41 @@ export function Reminders() {
 function News({ notices }: { notices: Notice[] }) {
   const t = useTranslations("reminders");
   const words = useWords();
+  const dayOf = (moment: string) => words.day(todayAt(phoneZone() ?? homeZone(), new Date(moment)));
+  const toHome = ["welcome_home", "home_stays_open"];
   return (
     <section className="mt-6 grid max-w-2xl gap-3">
       <Heading>{t("news")}</Heading>
       <ul className="grid list-none gap-2">
-        {notices.map(({ id, code, at, readAt, home, person }) => (
+        {notices.map(({ id, code, at, readAt, home, person, on }) => (
           <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-raised p-3.5">
             <span className="grid flex-[1_1_12rem]">
               <span className={readAt === null ? "font-bold" : ""}>
-                {t(`notices.${code}`, { person: person ?? t("somebody"), home: home?.name ?? t("thatHome") })}
+                {t(`notices.${code}`, {
+                  person: person ?? t("somebody"),
+                  home: home?.name ?? t("thatHome"),
+                  day: on ? dayOf(on) : "",
+                })}
               </span>
-              <span className="text-ink-quiet">
-                {words.day(todayAt(phoneZone() ?? homeZone(), new Date(at)))}
-              </span>
+              <span className="text-ink-quiet">{dayOf(at)}</span>
             </span>
             {home && code !== "no_longer_in_home" && (
               <ButtonLink
                 look="quiet"
                 link={
                   <Link
-                    to={code === "welcome_home" ? "/" : "/settings/people"}
+                    to={
+                      toHome.includes(code)
+                        ? "/"
+                        : code === "home_is_closing"
+                          ? "/settings"
+                          : "/settings/people"
+                    }
                     onClick={() => chooseHome(home.id)}
                   />
                 }
               >
-                {t(code === "welcome_home" ? "openHome" : "who")}
+                {t(toHome.includes(code) ? "openHome" : code === "home_is_closing" ? "takeCopy" : "who")}
               </ButtonLink>
             )}
           </li>

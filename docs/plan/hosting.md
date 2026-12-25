@@ -60,7 +60,7 @@ An outside service expects a sign of life and writes to the owner when it stays 
 | --- | --- | --- |
 | `site` | 5 minutes | The page or the API does not open from outside |
 | `reminders` | 5 minutes | The worker stands still, or messages that should have left are still waiting |
-| `mail` | hour | More than 70% of today's email is used, or many bounces |
+| `mail` | hour | More than 70% of today's email is used, or all of the part for codes, reminders or news, or many bounces |
 | `backup` | hour | No copy of the last hour, or no good restore test for more than a week |
 
 Only the name of the sign leaves our server. The alarm service makes a new sign by itself, but then waits a whole day before it writes. So set the time from this table by hand, once for each environment.

@@ -132,6 +132,27 @@ export const en = {
       done: "You left {home}.",
     },
   },
+  closing: {
+    banner: "This home is closing. You can read everything until {day}, and then it is deleted.",
+    copy: "Get a copy",
+    title: "Close this home",
+    text: "When nobody needs the records of this home any more, you can close it.",
+    reopenText: "Changed your mind? Until the time is up, you can open this home again just as it was.",
+    reopen: "Open it again",
+    reopened: "{home} is open again.",
+    close: {
+      action: "Close this home",
+      title: "Close {home}?",
+      text: "For 30 days everybody here can still read and copy everything, but not change it. Reminders stop right away. After that all of it is deleted for good, receipts and photos included. Private things stay where they are.",
+      done: "{home} is closing. You can open it again within 30 days.",
+    },
+    closeNow: {
+      action: "Delete it now",
+      title: "Delete {home} now?",
+      text: "All records, receipts and photos of this home disappear right away, and nobody can bring them back. What is in your private space stays.",
+      done: "{home} is deleted.",
+    },
+  },
   charge: {
     me: "You",
     somebody: "Somebody",
@@ -244,11 +265,14 @@ export const en = {
       no_longer_in_home: "You were removed from {home}.",
       new_owner: "{person} is now an owner of {home} too.",
       you_are_owner: "You are now an owner of {home} too.",
+      home_is_closing: "{home} is closing. You can still read everything until {day}.",
+      home_stays_open: "{home} stays open after all.",
     },
     somebody: "Somebody",
     thatHome: "a home",
     who: "See who is here",
     openHome: "Open this home",
+    takeCopy: "Get a copy",
   },
   things: {
     title: "Everything",
@@ -564,7 +588,8 @@ export const en = {
     remindAt: "Time of the reminder",
     remindAtHelp: "Between 05:00 and 21:00.",
     email: "By email",
-    emailDetail: "One email a day, only when something needs you. It goes to {email}.",
+    emailDetail:
+      "One reminder a day when something needs you, and important news about your home. It goes to {email}.",
     look: "Look",
     pictures: "Pictures",
     packs: { "3d": "3D", sticker: "Stickers" },
@@ -648,8 +673,8 @@ export const en = {
     again: "Load again",
   },
   stopEmail: {
-    title: "Turn off reminders by email",
-    text: "We will stop sending the daily reminder to your email. Everything stays in the app.",
+    title: "Turn off emails",
+    text: "We will stop sending reminders and news about your home to your email. Everything stays in the app.",
     stop: "Turn off",
     done: "They are off. You can turn them on again in the app at any time.",
     failed: "That did not work. Try again in a moment.",
@@ -674,7 +699,36 @@ export const en = {
         unknown: "the next date is still missing",
       },
       open: "Already done? Mark it in {name}: {url}",
-      stop: "No more reminders by email? Turn them off here: {url}",
+      stop: "Rather not get these emails? Turn them off here: {url}",
+    },
+    news: {
+      wants_to_join: {
+        subject: "Somebody would like to join your home",
+        text: "{person} would like to join {home}. If you know them, let them in from the app. If not, turn them down.",
+      },
+      welcome_home: {
+        subject: "You are in",
+        text: "You are now part of {home}, so you can see its bills and records too.",
+      },
+      no_longer_in_home: {
+        subject: "You were removed from a home",
+        text: "You were removed from {home}. A copy of its records is in your settings, and you can download it for 30 days.",
+      },
+      new_owner: {
+        subject: "Your home has a new owner",
+        text: "{person} is now an owner of {home} too. Owners decide who lives there, and they can close the home.",
+      },
+      you_are_owner: {
+        subject: "You are now an owner",
+        text: "You are now an owner of {home} too. You can decide who lives there, and you can close the home.",
+      },
+      home_is_closing: {
+        subject: "A home is closing",
+        text: "The owner is closing {home}. You can still read everything and download a copy until {day}. After that it is all deleted.",
+      },
+      somebody: "Somebody",
+      open: "See it in {name}: {url}",
+      stop: "Rather not get these emails? Turn them off here, daily reminders included: {url}",
     },
   },
   errors: {
