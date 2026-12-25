@@ -96,6 +96,8 @@ function Attention({ overview, members }: { overview: Together; members: Member[
         ]
           .filter(Boolean)
           .join(". ")}
+        // A third button would push the next dates off the screen of a small phone.
+        more={isNear && household.several ? { label: t("details"), link: toThing } : undefined}
         actions={
           isNear ? (
             <>
@@ -103,9 +105,11 @@ function Attention({ overview, members }: { overview: Together; members: Member[
                 {finishLabel(nearest)}
               </Button>
               <Claim homeId={nearest.homeId} date={nearest} household={household} look="scene-quiet" />
-              <ButtonLink look="scene-quiet" link={toThing}>
-                {t("details")}
-              </ButtonLink>
+              {!household.several && (
+                <ButtonLink look="scene-quiet" link={toThing}>
+                  {t("details")}
+                </ButtonLink>
+              )}
             </>
           ) : (
             <ButtonLink look="scene" link={toThing}>
