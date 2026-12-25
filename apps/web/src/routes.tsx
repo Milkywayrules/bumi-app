@@ -12,14 +12,15 @@ import { Home } from "./pages/home.tsx";
 import { StopEmail } from "./pages/stop-email.tsx";
 import { billNames, vehicles } from "./parts/choose-bill.tsx";
 import { byDay, fromAll, overviewOfAll } from "./parts/together.ts";
-import { todayIn } from "./say.ts";
+import { isDay, todayIn } from "./say.ts";
 import { forgetSession, type Session, session } from "./session.ts";
 
 const root = createRootRouteWithContext()({
   component: Frame,
   beforeLoad: async ({ location }): Promise<{ session: Session | null }> => {
-    // The link in an email must also work while the server cannot say who somebody is.
-    if (location.pathname === "/stop-email") return { session: await session().catch(() => null) };
+    // These must also work while the server cannot say who somebody is.
+    if (["/stop-email", "/pajak-kendaraan"].includes(location.pathname))
+      return { session: await session().catch(() => null) };
     return { session: await session() };
   },
 });
@@ -90,6 +91,12 @@ const join = createRoute({
   component: lazyRouteComponent(() => import("./pages/join.tsx"), "Join"),
 });
 const stopEmail = createRoute({ getParentRoute: () => root, path: "/stop-email", component: StopEmail });
+/** For everybody. Its address is in Indonesian, because people pass it on and look for it in those words. */
+const vehicleTax = createRoute({
+  getParentRoute: () => root,
+  path: "/pajak-kendaraan",
+  component: lazyRouteComponent(() => import("./pages/vehicle-tax.tsx"), "VehicleTax"),
+});
 
 /** Everything below needs somebody who is signed in. */
 const inside = createRoute({
@@ -289,21 +296,12 @@ const logo = createRoute({
   component: lazyRouteComponent(() => import("./pages/logo.tsx"), "LogoPage"),
 });
 
-/** Somebody can type anything into an address, and no part of the page expects an impossible day. */
-function isDay(value: unknown): value is Day {
-  if (typeof value !== "string" || !/^2[01]\d\d-\d\d-\d\d$/.test(value)) return false;
-  try {
-    return addDays(value, 0) === value;
-  } catch {
-    return false;
-  }
-}
-
 export const routeTree = root.addChildren([
   home,
   signIn,
   join,
   stopEmail,
+  vehicleTax,
   inside.addChildren([
     add,
     addOne,

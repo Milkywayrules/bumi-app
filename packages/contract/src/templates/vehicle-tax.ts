@@ -1,6 +1,6 @@
 // What differs between provinces for the yearly vehicle tax. A province that is not here has no known
 // rule: the person reads the date from the tax sheet, and we promise nothing about paying early.
-import { addDays, addInterval } from "../dates/index.ts";
+import { addDays, addInterval, intervalsUntil } from "../dates/index.ts";
 import type { Day, OnClosedDay } from "../dates/index.ts";
 import type { Source } from "./bills.ts";
 
@@ -74,6 +74,27 @@ export function vehicleTaxDates(
     onClosedDay: rule.onClosedDay,
   };
 }
+
+/**
+ * The interest on tax that is paid late: 1% for each month that began, for 24 months at most. It holds for the
+ * tax and for the part of the city or regency ("opsen"). The fine on the accident insurance comes on top.
+ */
+export const lateTaxRule = {
+  percentPerMonth: 1,
+  mostMonths: 24,
+  source: {
+    title: "PP 35/2023",
+    url: "https://jdih.kemenkeu.go.id/download/06195e1e-c66b-4254-b3b0-877cfa443aa3/35TAHUN2023PP.pdf",
+    checkedOn: "2026-12-25",
+  },
+} as const satisfies { percentPerMonth: number; mostMonths: number; source: Source };
+
+/** How many months of interest somebody pays on this day. */
+export const lateTaxMonths = (dueOn: Day, paidOn: Day): number =>
+  Math.min(intervalsUntil(dueOn, { n: 1, unit: "month" }, paidOn), lateTaxRule.mostMonths);
+
+export const lateTaxInterest = (taxIdr: number, months: number): number =>
+  Math.round((taxIdr * months * lateTaxRule.percentPerMonth) / 100);
 
 /** The newest entry that holds on this day. */
 export const inForce = <Entry extends { validFrom: Day | null }>(

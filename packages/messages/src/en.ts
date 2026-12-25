@@ -38,6 +38,29 @@ export const en = {
     intro: "{name} keeps track of the bills at home and reminds you before they are due.",
     signIn: "Sign in",
     notYet: "We are still trying it out. A code only arrives at an email address that we have added.",
+    vehicleTax: "Check when vehicle tax is due and what being late costs",
+  },
+  vehicleTax: {
+    title: "When is your vehicle tax due?",
+    intro: "Type the date on your tax sheet. If it is over, you also see roughly what being late costs.",
+    amount: "How much is the tax for a year?",
+    amountHelp: "PKB plus opsen PKB, without SWDKLLJ. You can leave it empty.",
+    private: "Everything is worked out on this page. What you type is not sent anywhere.",
+    due: "Pay by {day} at the latest.",
+    over: "It was due on {day}.",
+    months:
+      "Being late costs {percent}% for each month that has begun. If you pay today, that is {months, plural, one {# month} other {# months}}.",
+    monthsMost:
+      "Being late costs {percent}% a month, for {months} months at most. You have reached that limit.",
+    interest: "About {amount}",
+    estimate:
+      "This is an estimate. The fine on SWDKLLJ is not in it, and sometimes there is a discount programme. The Samsat office has the exact amount.",
+    moreYears: "The tax for the years after it is not in it either.",
+    source: "The rule: {rule}",
+    remindTitle: "Want a reminder before it is due?",
+    remind: "Add your motorbike or car, and we remind you before its tax is due.",
+    add: "Add a vehicle",
+    more: "See how it works",
   },
   signIn: {
     title: "Sign in",

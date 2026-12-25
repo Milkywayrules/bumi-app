@@ -23,6 +23,9 @@ export function Start() {
         <ButtonLink link={<Link to="/sign-in" />}>{t("signIn")}</ButtonLink>
       </div>
       <p className="mt-6 text-ink-quiet">{t("notYet")}</p>
+      <Link to="/pajak-kendaraan" className="mt-4 inline-flex min-h-11 items-center font-bold underline">
+        {t("vehicleTax")}
+      </Link>
     </Page>
   );
 }

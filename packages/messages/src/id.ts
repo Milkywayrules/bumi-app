@@ -40,6 +40,28 @@ export const id = {
     intro: "{name} mencatat tagihan di rumah, lalu mengingatkan sebelum jatuh tempo.",
     signIn: "Masuk",
     notYet: "Aplikasinya masih diuji coba. Kode masuk hanya sampai ke email yang sudah kami daftarkan.",
+    vehicleTax: "Cek jatuh tempo dan denda pajak kendaraan",
+  },
+  vehicleTax: {
+    title: "Kapan pajak motor atau mobilmu jatuh tempo?",
+    intro: "Isi tanggal di lembar pajak. Kalau sudah lewat, kamu juga bisa lihat kira-kira berapa dendanya.",
+    amount: "Berapa pajaknya setahun?",
+    amountHelp: "PKB ditambah opsen PKB, tanpa SWDKLLJ. Boleh dikosongkan.",
+    private: "Semua dihitung di halaman ini. Yang kamu ketik tidak dikirim ke mana-mana.",
+    due: "Paling lambat dibayar {day}.",
+    over: "Jatuh temponya sudah lewat, yaitu {day}.",
+    months:
+      "Dendanya {percent}% untuk tiap bulan yang berjalan. Kalau dibayar hari ini, dihitung {months} bulan.",
+    monthsMost: "Dendanya {percent}% per bulan, paling banyak {months} bulan. Batas itu sudah tercapai.",
+    interest: "Kira-kira {amount}",
+    estimate:
+      "Ini perkiraan. Denda SWDKLLJ belum termasuk, dan kadang ada program keringanan. Angka pastinya ada di Samsat.",
+    moreYears: "Pajak untuk tahun-tahun berikutnya juga belum dihitung.",
+    source: "Aturannya: {rule}",
+    remindTitle: "Mau diingatkan sebelum jatuh tempo?",
+    remind: "Catat motor atau mobilmu, lalu kami ingatkan sebelum pajaknya jatuh tempo.",
+    add: "Catat kendaraan",
+    more: "Lihat caranya",
   },
   signIn: {
     title: "Masuk",

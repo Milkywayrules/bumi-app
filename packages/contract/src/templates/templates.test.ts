@@ -9,6 +9,8 @@ import {
   firstDueDay,
   holidaySources,
   inForce,
+  lateTaxInterest,
+  lateTaxMonths,
   provinceRules,
   templateOn,
   templates,
@@ -154,4 +156,17 @@ test("a saved tax day still says from when it can be paid", () => {
     const { dueOn, payFrom, onClosedDay } = vehicleTaxDates(periodEnd, province);
     expect(aboutTaxDay(dueOn, province)).toEqual({ payFrom, onClosedDay });
   }
+});
+
+test.each([
+  ["2027-05-14", 0],
+  ["2027-05-15", 1],
+  ["2027-06-14", 1],
+  ["2027-06-15", 2],
+  ["2028-05-14", 12],
+  ["2029-05-14", 24],
+  ["2035-01-01", 24],
+])("vehicle tax due 14 May 2027 and paid on %s costs %i months of interest", (paidOn, months) => {
+  expect(lateTaxMonths("2027-05-14", paidOn)).toBe(months);
+  expect(lateTaxInterest(250_000, months)).toBe(months * 2_500);
 });
