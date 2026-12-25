@@ -51,7 +51,8 @@ export function EditDialog({
   // Of a paper, this form changes the day that is printed on it, also when its reminder was moved.
   const isPrinted = isPaper && !isBegun;
   // A warranty that somebody closed has no date any more, and an extended one gets a new one from here.
-  const lastDay = schedule?.rule.mode === "once" ? schedule.rule.anchorDate : null;
+  // A bill that is paid once stays paid.
+  const lastDay = schedule?.template === "warranty" ? schedule.rule.anchorDate : null;
   const nextDay = (next ? (isPrinted ? next.dueOn : next.day) : lastDay) ?? "";
   // A date that is here already, or paid in part, belongs to the past of the rule, so it moves alone. Moving the rule would
   // leave it where it is and add a second bill.
@@ -59,7 +60,8 @@ export function EditDialog({
     next !== undefined &&
     !isPrinted &&
     // With a single date there is no second bill to add.
-    ((nextDay <= today && schedule?.rule.mode !== "once") || next.movedTo !== null || isBegun);
+    schedule?.rule.mode !== "once" &&
+    (nextDay <= today || next.movedTo !== null || isBegun);
   const canMove = isPaper || schedule?.rule.mode === "fixed" || schedule?.rule.mode === "once";
   // The fields count in months. Another unit can only come from outside this app, and it stays as it is.
   const work =

@@ -85,7 +85,7 @@ Skipping does the same, but counts `from_completion` from the date that was due 
 
 - **Three dates, never mixed:** the official date (`due_on`), the day we remind, and the day it was done (`settled_on`).
 - **Moving one date** sets `moved_to`. The next year returns to the rule.
-- **Changing the rule** raises `rule_version`. Open dates in the future become `replaced`, and new ones are planned. Closed dates and late ones stay, so an older bill that is still open does not vanish. A date that is paid in part stays too, because its money would be out of sight. `once` and `from_document` have one open date, and it moves to the new day itself, so nobody pays the same bill twice. When the new rule has a date on the same day as a replaced one, it takes over what people said about it: moved, snoozed, the amount and "Saya urus". The mode never changes, and the database refuses it.
+- **Changing the rule** raises `rule_version`. Open dates in the future become `replaced`, and new ones are planned. Closed dates and late ones stay, so an older bill that is still open does not vanish. Only a late `estimated` date changes too, because it was a guess and nobody owes anything. A date that is paid in part stays too, because its money would be out of sight. `once` and `from_document` have one open date, and it moves to the new day itself, so nobody pays the same bill twice. When the new rule has a date on the same day as a replaced one, it takes over what people said about it: moved, snoozed, the amount and "Saya urus". The mode never changes, and the database refuses it.
 - **How far ahead:** `fixed` has open dates for the next 60 days, and always the next one. `from_completion`, `from_document` and `estimated` have exactly one open date. Done or skip makes the next one, so work that was done late leaves no old dates behind. The page computes later ones for the calendar without storing them.
 - **One bad schedule** never stops the others: the worker catches its error, reports it and goes on.
 - **Late kilometres:** a new odometer reading can make a date due. We work out the probable day from the last readings, store it in `guess_on`, remind by it and call it an estimate. Every command that changes a home ends with this. A guess is no change by a person: it raises no version and stands in no history. One that moves by three days or less stays, so that fuel every few days does not bring the same reminder again. A copy keeps the guess until it has a reading of its own.
@@ -110,7 +110,7 @@ The product team keeps [the list with real Indonesian dates](../research/househo
 | Every 2 weeks from completion, done two weeks late | One open date, counted from the day it was done |
 | A date moves after its reminders went out | Reminded again for the new day |
 | "Done" is undone, then done again, for each mode | The same next date, once |
-| The rule changes while a date is late | The late one stays, the future ones change |
+| The rule changes while a date is late | The late one stays, the future ones change. A late estimate changes too |
 | A person moves the phone from Jakarta to Makassar | One summary that day, not two and not none |
 
 ## Reminders

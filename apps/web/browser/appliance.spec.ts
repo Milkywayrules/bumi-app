@@ -193,6 +193,17 @@ test("a wrong start of a token and a wrong year of a warranty can be put right a
   await expect(dateOf(page, "Garansi")).toContainText("sudah berakhir");
   await page.getByRole("button", { name: "Ubah Garansi" }).click();
   const warranty = page.getByRole("dialog", { name: "Ubah Garansi" });
+  await warranty.getByLabel("Garansi sampai").fill("2027-02-20");
+  await warranty.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(dateOf(page, "Garansi")).toContainText("berakhir 20 Februari");
+
+  // Also after its reminder was moved.
+  await dateOf(page, "Garansi").getByRole("button", { name: "Geser atau tunda" }).click();
+  const shift = page.getByRole("dialog", { name: "Atur tanggal ini" });
+  await shift.getByLabel("Pindah ke").fill("2027-02-25");
+  await shift.getByRole("button", { name: "Geser tanggal" }).click();
+  await expect(dateOf(page, "Garansi")).toContainText("berakhir 25 Februari");
+  await page.getByRole("button", { name: "Ubah Garansi" }).click();
   await warranty.getByLabel("Garansi sampai").fill("2028-12-20");
   await warranty.getByRole("button", { name: "Simpan", exact: true }).click();
   await expect(dateOf(page, "Garansi")).toContainText("berakhir 20 Desember 2028");
