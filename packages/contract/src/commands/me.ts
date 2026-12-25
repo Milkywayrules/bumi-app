@@ -42,6 +42,19 @@ export const changeMe = z.strictObject({
   logoExtra: z.enum(logoExtraNames).nullable().optional(),
 });
 
+/** What becomes of each home when this person deletes their account. */
+export const goingAway = z.object({
+  homes: z.array(
+    z.object({
+      id,
+      name: shortText,
+      /** Nobody else lives there, others stay, or others would be left without an owner. */
+      ending: z.enum(["erase", "leave", "needs_owner"]),
+    }),
+  ),
+});
+export type GoingAway = z.infer<typeof goingAway>;
+
 export const consentTopics = ["privacy", "adult", "telegram", "proof"] as const;
 /** The name of a text that we published. The server refuses one that it does not know. */
 const textVersion = z.string().regex(/^[a-z0-9.-]{1,40}$/);

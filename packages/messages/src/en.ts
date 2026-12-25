@@ -645,6 +645,20 @@ export const en = {
     unknownDevice: "Unknown device",
     signOut: "Sign out",
     signOutAll: "Sign out everywhere",
+    account: "Your account",
+  },
+  goingAway: {
+    text: "If you do not need this any more, you can delete your account and everything that only you can see.",
+    needsOwner:
+      "You are the only owner of {homes}, and others live there. Make one of them an owner, or close the home. After that you can delete your account.",
+    people: "See who lives there",
+    action: "Delete account",
+    title: "Delete your account?",
+    now: 'Your account goes right away, and nobody can bring it back. Everything under "Only me", your reminders and the copies you have not downloaded go with it. Download a copy first if you still need your notes.',
+    erase: "{homes} will go too, because nobody else is there.",
+    leave: "You leave {homes}. What you wrote down there stays for the others, without your name.",
+    done: "Your account is gone",
+    after: "Thank you for trying this. If you want to start again, the same email works for a new account.",
   },
   logo: {
     title: "Your logo",

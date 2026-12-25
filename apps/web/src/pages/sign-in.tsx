@@ -1,5 +1,5 @@
 import { Button, TextField } from "@app/ui";
-import { useRouter } from "@tanstack/react-router";
+import { useRouter, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
@@ -14,7 +14,11 @@ const submit = (work: () => Promise<void>) => (event: FormEvent) => {
   void work();
 };
 
-export const SignInPage = () => <SignIn />;
+export function SignInPage() {
+  const t = useTranslations("goingAway");
+  const { ended } = useSearch({ from: "/sign-in" });
+  return ended ? <SignIn title={t("done")} text={t("after")} /> : <SignIn />;
+}
 
 /** Stands on its own page, or on the page of an invitation, which then has another title and text. */
 export function SignIn({ title, text }: { title?: string; text?: string }) {

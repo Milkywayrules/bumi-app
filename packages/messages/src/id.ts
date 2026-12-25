@@ -647,6 +647,20 @@ export const id = {
     unknownDevice: "Perangkat tidak dikenal",
     signOut: "Keluar",
     signOutAll: "Keluar dari semua perangkat",
+    account: "Akunmu",
+  },
+  goingAway: {
+    text: "Kalau tidak mau pakai lagi, kamu bisa menghapus akunmu dan semua yang cuma kamu yang lihat.",
+    needsOwner:
+      "Cuma kamu pemilik {homes}, padahal ada orang lain di sana. Jadikan salah satu dari mereka pemilik, atau tutup rumahnya. Setelah itu akunmu bisa dihapus.",
+    people: "Lihat penghuni rumah",
+    action: "Hapus akun",
+    title: "Hapus akunmu?",
+    now: 'Akunmu langsung dihapus, dan tidak bisa dikembalikan. Isi "Hanya saya", pengingat, dan salinan yang belum kamu unduh ikut hilang. Kalau masih perlu catatannya, unduh dulu salinannya.',
+    erase: "{homes} ikut dihapus, karena tidak ada orang lain di sana.",
+    leave: "Kamu keluar dari {homes}. Yang sudah kamu catat di sana tetap ada untuk yang lain, tanpa namamu.",
+    done: "Akunmu sudah dihapus",
+    after: "Terima kasih sudah mencoba. Kalau mau mulai lagi, email yang sama bisa dipakai untuk akun baru.",
   },
   logo: {
     title: "Logomu",

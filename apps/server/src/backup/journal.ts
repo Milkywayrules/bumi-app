@@ -17,7 +17,10 @@ const row = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("erase"),
     at,
-    object: z.object({ type: z.enum(["thing", "schedule", "entry", "file", "household"]), id: z.uuid() }),
+    object: z.object({
+      type: z.enum(["thing", "schedule", "entry", "file", "household", "account"]),
+      id: z.uuid(),
+    }),
   }),
   z.object({ kind: z.literal("leave"), at, object: z.object({ home: z.uuid(), person: z.uuid() }) }),
   z.object({ kind: z.enum(["disconnect", "withdraw"]), at, object: z.object({ id: z.uuid() }) }),
@@ -131,6 +134,11 @@ ${["thing", "schedule", "entry", "file"]
 -- Its time was over, so nobody sees it from the first moment, and the worker does the rest.
 update app.household h set deleted_at = coalesce(deleted_at, now()), erase_after = '-infinity' from said
   where said.kind = 'erase' and said.object ->> 'type' = 'household' and h.id = (said.object ->> 'id')::uuid;
+-- The same for an account and its private space. The worker empties the rest.
+update app.person_setting s set erase_requested_at = said.at from said
+  where said.kind = 'erase' and said.object ->> 'type' = 'account' and s.person_id = (said.object ->> 'id')::uuid;
+update app.household h set deleted_at = coalesce(deleted_at, now()), erase_after = '-infinity' from said
+  where said.kind = 'erase' and said.object ->> 'type' = 'account' and h.personal_of = (said.object ->> 'id')::uuid;
 -- Somebody can have come back later.
 update app.membership m set left_at = said.at, was_home_until = case when approved_at is null then was_home_until else said.at end
   from said where said.kind = 'leave' and household_id = (said.object ->> 'home')::uuid and person_id = (said.object ->> 'person')::uuid
@@ -154,10 +162,15 @@ set local session_replication_role = origin;
 delete from app.channel where kind <> 'email';
 delete from app.telegram_link;
 delete from auth.session;
+delete from auth."user" u using said
+  where said.kind = 'erase' and said.object ->> 'type' = 'account' and u.id = (said.object ->> 'id')::uuid;
 delete from auth.code;
 commit;
 -- Somebody can have become an owner after this copy, and the one before has left. See deploy/README.md.
-select id as home_without_owner from app.household h where not exists (
+-- Where nobody lives, the worker closes the home within an hour and erases it after 30 days.
+select id as home_without_owner, exists (
+  select from app.membership m where m.household_id = h.id and m.approved_at is not null and m.left_at is null
+) as somebody_lives_there from app.household h where personal_of is null and deleted_at is null and not exists (
   select from app.membership m where m.household_id = h.id and m.role = 'owner' and m.left_at is null
 );
 `;
