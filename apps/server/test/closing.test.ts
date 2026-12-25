@@ -87,6 +87,7 @@ test("a closed home can be read for 30 days, everybody hears of it, and it can o
   const how = {
     sendMail: async (mail: Mail) => void sent.push(mail),
     bot: null,
+    sendPush: async () => undefined,
     mailPerDay: 1000,
     publicUrl,
     tokenFor: await openSigner(worker),

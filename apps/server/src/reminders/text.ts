@@ -1,9 +1,11 @@
 import { addDays, brand, type Day, dayMeans, type Locale } from "@app/contract";
 import { allMessages } from "@app/messages/server";
 import { createFormatter, createTranslator } from "use-intl/core";
+import type { PushMessage } from "../push/service.ts";
 import type { Due } from "./due.ts";
 
 const mostLines = 20;
+const mostInBrowser = 4;
 
 /**
  * A name comes from somebody at home, and the email comes from us. So a name never brings a line of its own,
@@ -42,23 +44,45 @@ export async function wordsForDays(locale: Locale, today: Day) {
   return { when, nameOf };
 }
 
-/** The email of a day. It has names and days, and no amount, because a locked phone may show it. */
-export async function textOf(
-  due: Due[],
-  { locale, today, url, stopUrl }: { locale: Locale; today: Day; url: string; stopUrl: string },
-): Promise<{ subject: string; text: string }> {
+/** The lines of a day. They have names and days, and no amount, because a locked phone may show them. */
+async function linesOf(due: Due[], { locale, today }: { locale: Locale; today: Day }, most: number) {
   const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.day" });
   const { when } = await wordsForDays(locale, today);
   const shared = due.filter((one) => !one.personal);
   const hidden = due.length - shared.length;
   const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;
-  const lines = shared.slice(0, mostLines).map((one) => {
+  const lines = shared.slice(0, most).map((one) => {
     const { thing, title, home } = one;
     const values = { thing: harmless(thing), title: harmless(title), when: when(one) };
     return manyHomes ? t("lineAtHome", { ...values, home: harmless(home) }) : t("line", values);
   });
-  if (shared.length > mostLines) lines.push(t("more", { count: shared.length - mostLines }));
+  if (shared.length > most) lines.push(t("more", { count: shared.length - most }));
   if (hidden > 0) lines.push(t("personal", { count: hidden }));
+  return { t, lines };
+}
+
+/** The message of a day in a browser. A phone shows only a few lines of it. */
+export async function pushOf(
+  due: Due[],
+  { url, ...how }: { locale: Locale; today: Day; url: string },
+): Promise<PushMessage> {
+  const { t, lines } = await linesOf(due, how, mostInBrowser);
+  // With one bill, that bill is the news.
+  if (due.length === 1) return { title: lines[0]!, body: "", url };
+  return { title: t("subject", { count: due.length }), body: lines.join("\n"), url };
+}
+
+export async function pushOfTest({ locale, url }: { locale: Locale; url: string }): Promise<PushMessage> {
+  const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.test" });
+  return { title: t("title"), body: t("text", { name: brand.name }), url: `${url}/settings` };
+}
+
+/** The email of a day. */
+export async function textOf(
+  due: Due[],
+  { url, stopUrl, ...how }: { locale: Locale; today: Day; url: string; stopUrl: string },
+): Promise<{ subject: string; text: string }> {
+  const { t, lines } = await linesOf(due, how, mostLines);
   return {
     subject: t("subject", { count: due.length }),
     text: [

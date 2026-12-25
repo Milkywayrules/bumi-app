@@ -2,8 +2,10 @@ import {
   changeChannel,
   channel,
   channelList,
+  connectPush,
   type Day,
   id,
+  limits,
   linkTelegram,
   listOf,
   message,
@@ -15,6 +17,7 @@ import {
   telegramLink,
 } from "@app/contract";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { asPerson, type Db } from "../db/as-person.ts";
@@ -35,6 +38,8 @@ import { errorKind, log } from "../log.ts";
 import { secondsToWait } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import type { MustBeFresh } from "./sign-in.ts";
+import { areKeys } from "../push/seal.ts";
+import { isPushAddress, openPushKey, type PushAddress } from "../push/service.ts";
 import type { Bot } from "../telegram/bot.ts";
 import { disconnect, newLink } from "../telegram/link.ts";
 import { openReader } from "../reminders/stop-link.ts";
@@ -49,6 +54,7 @@ export function messagesCommands(
   { web, seal, bot }: Needs,
   mustBeFresh: MustBeFresh,
 ) {
+  const pushKey = openPushKey(web);
   forPerson(
     {
       method: "get",
@@ -161,14 +167,68 @@ export function messagesCommands(
   forPerson(
     { method: "get", path: "/api/v1/channels", name: "listChannels", answer: channelList },
     (person) =>
-      asPerson(web, person.id, async (db) => ({
-        items: await db
+      asPerson(web, person.id, async (db) => {
+        const rows = await db
           .select()
           .from(channels)
           .where(eq(channels.personId, person.id))
-          .orderBy(asc(channels.id)),
-        offers: bot ? ["telegram" as const] : [],
-      })),
+          .orderBy(asc(channels.id));
+        return {
+          items: rows.map((row) => ({ ...row, isThis: sessionOf(row) === person.sessionId })),
+          offers: bot ? ["telegram" as const] : [],
+          pushKey: await pushKey(),
+        };
+      }),
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/channels",
+      name: "connectPush",
+      body: connectPush,
+      answer: channel,
+      refuses: ["full"],
+    },
+    (person, { body: { address, ...keys }, c }) => {
+      if (!isPushAddress(address))
+        throw new Refusal("invalid", { fields: [{ path: "address", code: "not_an_option" }] });
+      if (!areKeys(keys)) throw new Refusal("invalid", { fields: [{ path: "key", code: "wrong_format" }] });
+      const to: PushAddress = { url: address, ...keys, session: person.sessionId };
+      const hash = hashOf(address);
+      const label = c.req.header("User-Agent")?.slice(0, 300) ?? null;
+      return asPerson(web, person.id, async (db) => {
+        // The browser gives another address now and then, and the one before is dead then.
+        await db
+          .delete(channels)
+          .where(
+            and(isPush(person.id), sql`${sessionIn} = ${person.sessionId}`, ne(channels.externalId, hash)),
+          );
+        const { rows } = await db.execute<{ id: string }>(
+          sql`select app.turn_on_push(${hash}, ${JSON.stringify(to)}::jsonb, ${label}) as id`,
+        );
+        if ((await db.$count(channels, isPush(person.id))) > limits.browsers)
+          throw new Refusal("full", { params: { most: limits.browsers } });
+        const [row] = await db.select().from(channels).where(eq(channels.id, rows[0]!.id));
+        return row!;
+      });
+    },
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/channels/{id}/test",
+      name: "testChannel",
+      params: one,
+      refuses: ["not_found"],
+    },
+    (person, { params }) =>
+      asPerson(web, person.id, async (db) => {
+        if ((await db.$count(channels, and(isPush(person.id), eq(channels.id, params.id)))) === 0)
+          throw new Refusal("not_found");
+        await db.execute(sql`select app.send_test(${params.id})`);
+      }),
   );
 
   forPerson(
@@ -203,7 +263,13 @@ export function messagesCommands(
       params: one,
       refuses: ["not_found"],
     },
-    (person, { params }) => asPerson(web, person.id, (db) => disconnect(db, params.id)),
+    (person, { params }) =>
+      asPerson(web, person.id, async (db) => {
+        const { rowCount } = await db
+          .delete(channels)
+          .where(and(isPush(person.id), eq(channels.id, params.id)));
+        if (rowCount === 0) await disconnect(db, params.id);
+      }),
   );
 
   forPerson(
@@ -246,6 +312,12 @@ export function messagesCommands(
   );
 }
 
+const isPush = (personId: string) => and(eq(channels.personId, personId), eq(channels.kind, "push"));
+const sessionIn = sql`${channels.address} ->> 'session'`;
+const sessionOf = ({ kind, address }: typeof channels.$inferSelect) =>
+  kind === "push" ? (address as PushAddress).session : null;
+const hashOf = (text: string) => createHash("sha256").update(text).digest("base64url");
+
 async function turn(db: Db, personId: string, channelId: string, on: boolean) {
   const [row] = await db
     .update(channels)
@@ -254,8 +326,8 @@ async function turn(db: Db, personId: string, channelId: string, on: boolean) {
       and(
         eq(channels.id, channelId),
         eq(channels.personId, personId),
-        // It is connected or it is not, because the agreement goes with it.
-        ne(channels.kind, "telegram"),
+        // The others are connected or they are not.
+        eq(channels.kind, "email"),
       ),
     )
     .returning();

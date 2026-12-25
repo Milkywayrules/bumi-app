@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { openPool } from "../src/db/pool.ts";
 import { openDownloads } from "../src/downloads/make.ts";
+import { openPush } from "../src/push/service.ts";
 import { planEverySchedule } from "../src/reminders/dates.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
 import { planSummaries, sendSummaries } from "../src/reminders/summaries.ts";
@@ -32,6 +33,7 @@ const admin = openPool(at(adminUrl, "template_app"), "test admin");
 const sending = {
   sendMail: async (mail: (typeof mails)[number]) => void mails.push(mail),
   bot,
+  sendPush: await openPush(worker, publicUrl, async () => new Response(null, { status: 201 })),
   mailPerDay: 1000,
   publicUrl,
   tokenFor: await openSigner(worker),

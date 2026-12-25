@@ -52,6 +52,7 @@ async function newWorld() {
   const how: Sending = {
     sendMail: async (mail) => void emails.push(mail),
     bot,
+    sendPush: async () => undefined,
     mailPerDay: 1000,
     publicUrl,
     tokenFor: await openSigner(worker),
@@ -115,6 +116,7 @@ async function newWorld() {
     world,
     worker,
     bot,
+    sendPush: async () => undefined,
     calls,
     said,
     how,

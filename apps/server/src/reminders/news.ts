@@ -2,6 +2,7 @@ import { brand, type Locale, type noticeCodes } from "@app/contract";
 import { allMessages } from "@app/messages/server";
 import type { PoolClient } from "pg";
 import { createFormatter, createTranslator } from "use-intl/core";
+import type { PushMessage } from "../push/service.ts";
 import type { ChatMessage } from "../telegram/bot.ts";
 import { plain } from "../telegram/dates.ts";
 import { harmless } from "./text.ts";
@@ -77,6 +78,16 @@ export async function chatOfNews(news: News, words: Words): Promise<ChatMessage>
   const { t, values } = await wordsOf(news, words, plain);
   const link = t("open", { name: brand.name, url: `${words.url}/reminders` });
   return { text: `${t(`${news.code}.text`, values)}\n\n${link}`, buttons: [] };
+}
+
+/** The same news in a browser. The screen shows it in two parts. */
+export async function pushOfNews(news: News, words: Words): Promise<PushMessage> {
+  const { t, values } = await wordsOf(news, words, harmless);
+  return {
+    title: t(`${news.code}.subject`),
+    body: t(`${news.code}.text`, values),
+    url: `${words.url}/reminders`,
+  };
 }
 
 /** An email with one piece of news. The names stand only inside, because a locked phone may show the subject. */

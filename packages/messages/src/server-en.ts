@@ -59,6 +59,10 @@ export const serverEn = {
       open: "Already done? Mark it in {name}: {url}",
       stop: "Rather not get these emails? Turn them off here: {url}",
     },
+    test: {
+      title: "It works",
+      text: "Reminders from {name} will look like this.",
+    },
     telegram: {
       subject: "Telegram is connected to your account",
       text: "The Telegram of {person} was just connected to your {name} account. Reminders and news from home now go there too, and can be answered there.\n\nWasn't that you? Disconnect it here: {url}",

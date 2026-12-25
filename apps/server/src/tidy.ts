@@ -4,6 +4,11 @@ import type { Pool } from "pg";
 export async function tidy(pool: Pool): Promise<void> {
   await pool.query("delete from auth.code where expires_at < now()");
   await pool.query("delete from auth.session where expires_at < now()");
+  // Messages in a browser end with the session there.
+  await pool.query(`
+    delete from app.channel c where c.kind = 'push'
+      and not exists (select from auth.session s where s.id = (c.address ->> 'session')::uuid)
+  `);
   await pool.query("delete from auth.verification where expires_at < now()");
   // A connection that nobody fetched a key for, or whose last key ran out, is over. A code lasts 10 minutes.
   await pool.query(`

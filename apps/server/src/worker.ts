@@ -9,6 +9,7 @@ import { log } from "./log.ts";
 import { openMail } from "./mail.ts";
 import { enoughEmailLeft } from "./mail-of-today.ts";
 import { start } from "./process.ts";
+import { openPush } from "./push/service.ts";
 import { planEverySchedule } from "./reminders/dates.ts";
 import { messagesLeft } from "./reminders/late.ts";
 import { openSigner } from "./reminders/stop-link.ts";
@@ -39,6 +40,7 @@ await start("worker", async () => {
   const sending = {
     sendMail: openMail(settings),
     bot: openBot(settings),
+    sendPush: await openPush(pool, settings.PUBLIC_URL),
     mailPerDay: settings.MAIL_PER_DAY,
     publicUrl: settings.PUBLIC_URL,
     tokenFor: await openSigner(pool),
