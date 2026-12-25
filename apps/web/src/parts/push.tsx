@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading } from "../page.tsx";
-import { forgetPush, type PushNeeds, pushNeeds, turnOnPush } from "../push.ts";
+import { type PushNeeds, pushNeeds, rememberAsked, turnOffPush, turnOnPush, wasAsked } from "../push.ts";
 import { Trouble, useSave } from "../work.tsx";
 
 const app = { app: brand.name };
@@ -16,15 +16,19 @@ function usePush({ items, pushKey }: ChannelList) {
   const say = useMessage();
   const { busy, problem, run, save, show } = useSave();
   const [needs, setNeeds] = useState<PushNeeds>(pushNeeds);
+  const channel = items.find(({ isThis }) => isThis);
   const turnOn = () =>
     void run(async () => {
-      const how = await turnOnPush(session.me.id, pushKey!);
+      const how = await turnOnPush(session.me.id, {
+        key: pushKey!,
+        isBroken: channel?.status === "broken",
+      });
       setNeeds(pushNeeds());
       if (how === "on") await show(t("isOn"));
       else if (how === "failed") say({ text: t("failed") });
     });
   return {
-    channel: items.find(({ isThis }) => isThis),
+    channel,
     needs: pushKey ? needs : null,
     busy,
     problem,
@@ -66,12 +70,7 @@ export function Push({ channels }: { channels: ChannelList }) {
             <Button
               look="quiet"
               disabled={busy}
-              onClick={() =>
-                void save(async () => {
-                  await api.disconnect(channel.id);
-                  await forgetPush().catch(() => undefined);
-                }, t("isOff"))
-              }
+              onClick={() => void save(() => turnOffPush(channel.id), t("isOff"))}
             >
               {t("turnOff")}
             </Button>
@@ -83,15 +82,6 @@ export function Push({ channels }: { channels: ChannelList }) {
   );
 }
 
-const place = "push-asked";
-function wasAsked() {
-  try {
-    return localStorage.getItem(place) !== null;
-  } catch {
-    return true; // It could not remember a no, so it does not ask.
-  }
-}
-
 /** Asks once in each browser, next to the first reminder, when somebody can see what it is about. */
 export function PushOffer({ channels }: { channels: ChannelList }) {
   const t = useTranslations("push");
@@ -99,7 +89,7 @@ export function PushOffer({ channels }: { channels: ChannelList }) {
   const { channel, needs, busy, problem, turnOn } = usePush(channels);
   if (isClosed || channel || !needs || needs === "permission") return null;
   const close = () => {
-    localStorage.setItem(place, "1");
+    rememberAsked();
     setClosed(true);
   };
   return (

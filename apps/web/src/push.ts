@@ -1,5 +1,5 @@
 import type { ChannelList } from "@app/contract";
-import { api } from "./api.ts";
+import { api, ApiError } from "./api.ts";
 
 /** What this browser needs before it can show reminders. Null when it never will. */
 export type PushNeeds = "nothing" | "home_screen" | "permission" | null;
@@ -46,9 +46,11 @@ function register() {
   return navigator.serviceWorker.register(policy.createScriptURL(""));
 }
 
-async function subscribe(key: string): Promise<PushSubscription> {
+async function subscribe(key: string, isBroken: boolean): Promise<PushSubscription> {
   await register();
   const { pushManager } = await navigator.serviceWorker.ready;
+  // The company knows this address no more, and the browser would give it to us again.
+  if (isBroken) await (await pushManager.getSubscription())?.unsubscribe();
   const how = { userVisibleOnly: true, applicationServerKey: key };
   try {
     return await pushManager.subscribe(how);
@@ -61,39 +63,101 @@ async function subscribe(key: string): Promise<PushSubscription> {
   }
 }
 
-async function connect(person: string, key: string) {
-  const { endpoint, keys } = (await subscribe(key)).toJSON();
-  await api.connectPush({ address: endpoint!, key: keys!["p256dh"]!, secret: keys!["auth"]! });
-  keep({ person, address: endpoint! });
+type Connecting = { key: string; isBroken: boolean; isWanted?: () => boolean };
+/** `isWanted` is asked again before each step that lasts, because a press can come in between. */
+async function connect(
+  person: string,
+  { key, isBroken, isWanted = () => true }: Connecting,
+): Promise<boolean> {
+  const here = await subscribe(key, isBroken);
+  const { endpoint, keys } = here.toJSON();
+  if (isWanted()) {
+    const { id } = await api.connectPush({
+      address: endpoint!,
+      key: keys!["p256dh"]!,
+      secret: keys!["auth"]!,
+    });
+    if (isWanted()) {
+      keep({ person, address: endpoint! });
+      return true;
+    }
+    // It was turned off meanwhile, or on again with an address of its own.
+    if (kept()?.address !== endpoint) await api.disconnect(id);
+  }
+  if (!kept()) await here.unsubscribe();
+  return false;
 }
 
 /** Call it from a press, because a browser asks its question only then. */
-export async function turnOnPush(person: string, key: string): Promise<"on" | "refused" | "failed"> {
+export async function turnOnPush(
+  person: string,
+  how: Pick<Connecting, "key" | "isBroken">,
+): Promise<"on" | "refused" | "failed"> {
   if ((await Notification.requestPermission()) !== "granted") return "refused";
   try {
-    await connect(person, key);
+    await connect(person, how);
+    rememberAsked();
     return "on";
   } catch (error) {
     // A browser can refuse for reasons of its own, such as a private window or no connection to its company.
-    if (error instanceof DOMException) return "failed";
+    if (!(error instanceof ApiError)) return "failed";
     throw error;
   }
 }
 
-/** Nobody after this person gets their reminders here. */
+/** Turns the reminders of this browser off, for as long as nobody turns them on again. */
+export async function turnOffPush(channelId: string) {
+  const before = kept();
+  // First, so that `keepPush` in another tab does not turn it on again meanwhile.
+  keep(null);
+  rememberAsked();
+  try {
+    await api.disconnect(channelId);
+  } catch (error) {
+    keep(before);
+    throw error;
+  }
+  await forgetPush().catch(() => undefined);
+}
+
+/** Nobody after this person gets their reminders here, and none stays on the screen. */
 export async function forgetPush() {
   keep(null);
   const here = await navigator.serviceWorker?.getRegistration();
+  for (const shown of (await here?.getNotifications?.()) ?? []) shown.close();
   await (await here?.pushManager?.getSubscription())?.unsubscribe();
 }
 
-/** A browser changes its address now and then, and a session ends. This turns the reminders on again. */
-export async function keepPush(person: string) {
+const askedPlace = "push-asked";
+/** Whether somebody already said yes or no in this browser. */
+export function wasAsked(): boolean {
+  try {
+    return localStorage.getItem(askedPlace) !== null;
+  } catch {
+    return true; // It could not remember a no, so it does not ask.
+  }
+}
+export function rememberAsked() {
+  try {
+    localStorage.setItem(askedPlace, "1");
+  } catch {
+    // See above.
+  }
+}
+
+/**
+ * A browser changes its address now and then, and a session ends. This turns the reminders on again, and says
+ * whether it did.
+ */
+export async function keepPush(person: string): Promise<boolean> {
   const before = kept();
-  if (before?.person !== person || pushNeeds() !== "nothing" || Notification.permission !== "granted") return;
+  if (before?.person !== person || pushNeeds() !== "nothing" || Notification.permission !== "granted")
+    return false;
   const { items, pushKey }: ChannelList = await api.channels();
   const here = await navigator.serviceWorker.getRegistration();
   const now = await here?.pushManager.getSubscription();
-  const isOn = items.some(({ isThis, status }) => isThis && status === "on");
-  if (pushKey && !(isOn && now?.endpoint === before.address)) await connect(person, pushKey);
+  const status = items.find(({ isThis }) => isThis)?.status;
+  if (!pushKey || (status === "on" && now?.endpoint === before.address)) return false;
+  const isWanted = () => kept()?.address === before.address;
+  return isWanted() && connect(person, { key: pushKey, isBroken: status === "broken", isWanted });
 }

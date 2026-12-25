@@ -5,19 +5,14 @@ import { openPool } from "../src/db/pool.ts";
 import { areKeys, sealFor } from "../src/push/seal.ts";
 import { isPushAddress, openPush } from "../src/push/service.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
+import { messagesLeft } from "../src/reminders/late.ts";
 import { planSummaries, type Sending, sendSummaries } from "../src/reminders/summaries.ts";
 import { tidy } from "../src/tidy.ts";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, newApp, ok, publicUrl } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
-
-const ok = async (who: Browser, method: string, path: string, body?: unknown) => {
-  const answer = await who.send(method, `/api/v1${path}`, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
 
 const derive = (what: Buffer, seed: Buffer, info: Buffer, length: number) =>
   Buffer.from(hkdfSync("sha256", what, seed, info, length));
@@ -42,6 +37,9 @@ function phone(address = `https://fcm.googleapis.com/fcm/send/${randomBytes(9).t
   const keys = { key: pair.getPublicKey("base64url"), secret: secret.toString("base64url") };
   return { address, read, body: { address, ...keys } };
 }
+
+const channelsOf = async (who: Browser) =>
+  (await ok(who, "GET", "/channels")).items.filter(({ kind }: { kind: string }) => kind === "push");
 
 type Sent = { url: string; headers: Record<string, string>; body: Uint8Array };
 
@@ -84,9 +82,7 @@ async function newWorld() {
         },
       ],
     });
-  const channelsOf = async (who: Browser) =>
-    (await ok(who, "GET", "/channels")).items.filter(({ kind }: { kind: string }) => kind === "push");
-  return { ...app, world, worker, at, sari, home, bill, channelsOf };
+  return { ...app, world, worker, how, at, sari, home, bill };
 }
 
 // In pieces, because a whole one looks like a key of ours to the scan for secrets.
@@ -127,6 +123,8 @@ test("only the companies behind browsers are called", () => {
     "https://fcm.googleapis.com.evil.example/x",
     Object.assign(new URL("https://fcm.googleapis.com/x"), { username: "me" }).href,
     "https://evilpush.apple.com/x",
+    "https://FCM.googleapis.com/x",
+    "https://fcm.googleapis.com/a/../x",
     "https://push.apple.com.evil.example/x",
     "https://127.0.0.1/x",
     "https://bumi-server/x",
@@ -139,7 +137,7 @@ test("only the companies behind browsers are called", () => {
 });
 
 test("a browser gets the message of the day, and only that browser can read it", async () => {
-  const { sari, at, bill, channelsOf } = await newWorld();
+  const { sari, at, bill } = await newWorld();
   const mine = phone();
   await ok(sari, "POST", "/channels", mine.body);
   const { pushKey } = await ok(sari, "GET", "/channels");
@@ -149,7 +147,12 @@ test("a browser gets the message of the day, and only that browser can read it",
   expect([more, one!.url]).toEqual([[], mine.address]);
   expect(mine.read(one!.body)).toEqual({
     web_push: 8030,
-    notification: { title: "Listrik: Tagihan, jatuh tempo Rabu, 20 Januari", body: "", navigate: publicUrl },
+    notification: {
+      title: "Listrik: Tagihan, jatuh tempo Rabu, 20 Januari",
+      body: "",
+      navigate: `${publicUrl}/reminders`,
+      tag: expect.any(String),
+    },
   });
   // The company knows who we are, for a short time and for its own address only.
   const [, token = "", key] = /^vapid t=(.+), k=(.+)$/.exec(one!.headers["Authorization"]!) ?? [];
@@ -192,8 +195,56 @@ test("several bills stand in a few lines, without an amount and without what is 
   expect(notification.body).not.toMatch(/486|Rahasia/);
 });
 
+test("a phone that was off for a day still gets that day, and reads the date", async () => {
+  const { sari, at, bill } = await newWorld();
+  const mine = phone();
+  await ok(sari, "POST", "/channels", mine.body);
+  await bill("Listrik");
+  const [first] = await at("2027-01-19T01:00:00Z");
+  const [second] = await at("2027-01-20T01:00:00Z");
+  for (const one of [first, second])
+    expect(mine.read(one!.body).notification).toMatchObject({
+      title: "Listrik: Tagihan, jatuh tempo Rabu, 20 Januari",
+    });
+  // With one name, the second would throw away the first at the company.
+  expect(first!.headers["Topic"]).not.toBe(second!.headers["Topic"]);
+  expect(Number(first!.headers["TTL"])).toBe(3 * 24 * 60 * 60);
+  // Apple wants the same pass again for a while.
+  expect(second!.headers["Authorization"]).toBe(first!.headers["Authorization"]);
+});
+
+test("a session that runs out ends the messages, and signing in again brings them back", async () => {
+  const { sari, at, bill, newBrowser, worker, adminUrl } = await newWorld();
+  const mine = phone();
+  await ok(sari, "POST", "/channels", mine.body);
+  await bill("Listrik");
+  await query(adminUrl, "update auth.session set expires_at = now() - interval '1 second'");
+  expect(await at()).toEqual([]);
+  await tidy(worker);
+  const again = await newBrowser().signIn("sari@example.com");
+  expect(await channelsOf(again)).toEqual([]);
+  await ok(again, "POST", "/channels", mine.body);
+  expect(await at("2027-01-19T01:00:00Z")).toHaveLength(1);
+});
+
+test("a browser that refuses holds back no email and rings no alarm, but three of them do", async () => {
+  const { sari, at, bill, world, worker, newBrowser, how } = await newWorld();
+  const mails: string[] = [];
+  how.sendMail = async ({ to }) => void mails.push(to);
+  world.answer = () => new Response(null, { status: 403 });
+  await ok(sari, "POST", "/channels", phone().body);
+  await bill("Listrik");
+  expect(await at()).toHaveLength(1);
+  expect(mails).toEqual(["sari@example.com"]);
+  expect(await messagesLeft(worker)).toBe(true);
+  for (let nr = 0; nr < 2; nr++)
+    await ok(await newBrowser().signIn("sari@example.com"), "POST", "/channels", phone().body);
+  expect(await at("2027-01-19T01:00:00Z")).toHaveLength(3);
+  expect(await messagesLeft(worker)).toBe(false);
+});
+
 test("signing out ends the messages, from there and from afar", async () => {
-  const { sari, at, bill, newBrowser, worker, channelsOf } = await newWorld();
+  const { sari, at, bill, newBrowser } = await newWorld();
   const laptop = await newBrowser().signIn("sari@example.com");
   await ok(sari, "POST", "/channels", phone().body);
   await ok(laptop, "POST", "/channels", phone().body);
@@ -201,13 +252,19 @@ test("signing out ends the messages, from there and from afar", async () => {
   const { items } = await ok(sari, "GET", "/devices");
   await ok(sari, "POST", `/devices/${items.find((one: { isThis: boolean }) => !one.isThis).id}/off`);
   await bill("Listrik");
-  expect(await at()).toHaveLength(1);
-  await tidy(worker);
+  // At once, or a dead browser would count as one of the ten for an hour.
   expect(await channelsOf(sari)).toHaveLength(1);
+  expect(await at()).toHaveLength(1);
+  const tablet = await newBrowser().signIn("sari@example.com");
+  await ok(tablet, "POST", "/channels", phone().body);
+  await ok(tablet, "POST", "/sign-out");
+  expect(await channelsOf(sari)).toHaveLength(1);
+  await ok(sari, "POST", "/devices/all-off");
+  expect(await channelsOf(await newBrowser().signIn("sari@example.com"))).toEqual([]);
 });
 
 test("a browser that is gone is not called again, and one that is busy is", async () => {
-  const { sari, at, bill, world, channelsOf, adminUrl } = await newWorld();
+  const { sari, at, bill, world, adminUrl } = await newWorld();
   await ok(sari, "POST", "/channels", phone().body);
   await bill("Listrik");
   world.answer = () => new Response(null, { status: 429, headers: { "Retry-After": "120" } });
@@ -231,7 +288,7 @@ test("a browser that is gone is not called again, and one that is busy is", asyn
 });
 
 test("a try goes out once a minute, and only to a browser of one's own", async () => {
-  const { sari, at, newBrowser, channelsOf } = await newWorld();
+  const { sari, at, newBrowser, adminUrl } = await newWorld();
   const mine = phone();
   const { id } = await ok(sari, "POST", "/channels", mine.body);
   const other = await newBrowser().signIn("bagas@example.com");
@@ -245,16 +302,25 @@ test("a try goes out once a minute, and only to a browser of one's own", async (
   expect(mine.read(tries[0]!.body).notification).toEqual({
     title: "Sudah bisa",
     body: `Pengingat dari ${brand.name} akan muncul seperti ini.`,
+    tag: expect.any(String),
     navigate: `${publicUrl}/settings`,
   });
+  // Off and on again makes a new browser of it, but it stays the same person.
+  for (let nr = 2; nr < 10; nr++) {
+    const next = await ok(sari, "POST", "/channels", phone().body);
+    await ok(sari, "POST", `/channels/${next.id}/test`);
+  }
+  const { id: last } = await ok(sari, "POST", "/channels", mine.body);
+  expect((await sari.send("POST", `/api/v1/channels/${last}/test`)).body.code).toBe("too_many");
+  await query(adminUrl, "delete from app.rate_limit");
   const email = (await ok(sari, "GET", "/channels")).items[0];
   expect((await sari.send("POST", `/api/v1/channels/${email.id}/test`)).status).toBe(404);
-  await ok(sari, "POST", `/channels/${id}/disconnect`);
+  await ok(sari, "POST", `/channels/${last}/disconnect`);
   expect(await channelsOf(sari)).toEqual([]);
 });
 
 test("a wrong address, a wrong key and too many browsers are refused", async () => {
-  const { sari, newBrowser, channelsOf } = await newWorld();
+  const { sari, newBrowser } = await newWorld();
   const { body } = phone();
   const codeOf = async (more: object) =>
     (await sari.send("POST", "/api/v1/channels", { ...body, ...more })).body;

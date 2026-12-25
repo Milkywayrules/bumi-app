@@ -6,15 +6,23 @@ import { type BrowserKeys, passFor, sealFor, topicOf } from "./seal.ts";
 export type PushAddress = BrowserKeys & { url: string; session: string };
 export type PushMessage = { title: string; body: string; url: string };
 
-/** The companies behind the browsers: Google, Mozilla, Apple and Microsoft. */
-const hosts = ["fcm.googleapis.com", "jmt17.google.com", "updates.push.services.mozilla.com"];
+/** For how long the company keeps a message for a phone that is off. */
+const keptSeconds = 3 * 24 * 60 * 60;
+
+/**
+ * The companies behind the browsers: Google, Mozilla, Apple and Microsoft. The last two use many hosts, and
+ * Apple asks for this ending: https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers
+ */
+const hosts = ["fcm.googleapis.com", "updates.push.services.mozilla.com"];
 const endings = [".push.apple.com", ".notify.windows.com"];
 
 /** The address comes from a browser, so without this it could be one inside our own network. */
 export function isPushAddress(text: string): boolean {
   if (!URL.canParse(text)) return false;
-  const { protocol, username, password, port, hostname } = new URL(text);
+  const { href, protocol, username, password, port, hostname } = new URL(text);
   return (
+    // Written in one way only, so that everything that reads it later reads the same.
+    href === text &&
     protocol === "https:" &&
     username + password + port === "" &&
     (hosts.includes(hostname) || endings.some((ending) => hostname.endsWith(ending)))
@@ -33,8 +41,8 @@ export class PushError extends Error {
   }
 }
 
-/** Sends one message. `about` names it, so that a newer one about the same takes its place. */
-export type SendPush = (to: PushAddress, message: PushMessage, about: string) => Promise<void>;
+/** Sends one message. With the same `id` it takes the place of the one before, so a repeat shows once. */
+export type SendPush = (to: PushAddress, message: PushMessage, id: string) => Promise<void>;
 
 const keyName = "push";
 
@@ -61,22 +69,32 @@ export async function openPush(
   ask: (url: string, how: RequestInit) => Promise<Response> = fetch,
 ): Promise<SendPush> {
   const { shown, secret } = await ourKey(pool);
-  return async (to, { title, body, url }, about) => {
+  // Apple wants no new pass more often than once an hour. This one is good for twelve.
+  const passes = new Map<string, { pass: string; until: number }>();
+  const passTo = (origin: string) => {
+    const now = Date.now();
+    const old = passes.get(origin);
+    if (old && now < old.until) return old.pass;
+    if (passes.size >= 100) passes.clear();
+    const pass = passFor(origin, publicUrl, secret, new Date(now));
+    passes.set(origin, { pass, until: now + 6 * 60 * 60 * 1000 });
+    return pass;
+  };
+  return async (to, { title, body, url }, id) => {
     // Asked again here, because the list can be shorter now than when it was saved.
     if (!isPushAddress(to.url)) throw new PushError("410");
     // Safari shows this form by itself. For the others our own script reads it.
-    const text = JSON.stringify({ web_push: 8030, notification: { title, body, navigate: url } });
+    const text = JSON.stringify({ web_push: 8030, notification: { title, body, navigate: url, tag: id } });
     let answer: Response;
     try {
       answer = await ask(to.url, {
         method: "POST",
         headers: {
-          Authorization: `vapid t=${passFor(new URL(to.url).origin, publicUrl, secret, new Date())}, k=${shown}`,
+          Authorization: `vapid t=${passTo(new URL(to.url).origin)}, k=${shown}`,
           "Content-Encoding": "aes128gcm",
           "Content-Type": "application/octet-stream",
-          // A phone that is off for a day gets the message of the next day.
-          TTL: String(24 * 60 * 60),
-          Topic: topicOf(about),
+          TTL: String(keptSeconds),
+          Topic: topicOf(id),
           // It is what somebody waits for in the morning, so a sleeping phone may show it too.
           Urgency: "high",
         },

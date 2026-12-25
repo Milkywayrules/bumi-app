@@ -109,9 +109,12 @@ export type Sending = {
   now: () => Date;
 };
 
-/** Sends everything that waits, one after the other. */
+const longest = 2 * 60_000;
+
+/** Sends what waits, one after the other. After two minutes the rest is for the next time, so that new days get planned. */
 export async function sendSummaries(pool: Pool, how: Sending, stopped?: AbortSignal): Promise<void> {
-  for (;;) {
+  const until = performance.now() + longest;
+  while (performance.now() < until) {
     if (stopped?.aborted) return;
     const next = await take(pool, how);
     if (next === "nothing") return;
@@ -148,12 +151,12 @@ async function sendMail({ mail, attempts }: TakenMail, how: Sending): Promise<Re
 /** A repeat takes the place of the first one, so a second try does no harm. */
 async function sendBrowser(
   pool: Pool,
-  { push, about, attempts, channelId }: TakenPush,
+  { id, push, attempts, channelId }: TakenPush,
   how: Sending,
 ): Promise<Result> {
   const { to, ...message } = push;
   try {
-    await how.sendPush(to, message, about);
+    await how.sendPush(to, message, id);
     return { status: "sent", sentAt: new Date(), payload: null };
   } catch (error) {
     log("browser message not sent", { attempts, ...errorKind(error) });
@@ -217,7 +220,7 @@ type TakenChat = {
   isRepeat: boolean;
 };
 type PushPayload = PushMessage & { to: PushAddress };
-type TakenPush = { id: string; attempts: number; push: PushPayload; about: string; channelId: string };
+type TakenPush = { id: string; attempts: number; push: PushPayload; channelId: string };
 type Taken = TakenMail | TakenChat | TakenPush;
 
 /**
@@ -387,15 +390,7 @@ async function takeInside(
     })
     .where(eq(deliveries.id, row.id));
   if ("buttons" in payload) return { id: row.id, attempts, chat: payload, channelId, isRepeat };
-  if ("title" in payload)
-    // The message of today takes the place of an older one that the phone has not shown yet.
-    return {
-      id: row.id,
-      attempts,
-      push: payload,
-      about: row.kind === "notice" ? row.id : row.kind,
-      channelId,
-    };
+  if ("title" in payload) return { id: row.id, attempts, push: payload, channelId };
   return { id: row.id, attempts, mail: { ...payload, key: row.id } };
 }
 

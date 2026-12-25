@@ -28,8 +28,11 @@ export const plain = (name: string) =>
     .replaceAll(/[@＠](?=\S)/gu, "$& ")
     .replaceAll(/(?<![\p{L}\p{N}_])\/ ?|\/(?![\p{L}\p{N}_]) ?/gu, "/ ");
 
-/** `when` says how a day is seen from today, and `nameOf` gives the day alone. */
-export async function wordsForDays(locale: Locale, today: Day) {
+/**
+ * `when` says how a day is seen from today, and `nameOf` gives the day alone. What somebody can read days after
+ * `today` names the day instead of saying "tomorrow".
+ */
+export async function wordsForDays(locale: Locale, today: Day, readLater = false) {
   const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.day.when" });
   const format = createFormatter({ locale });
   const nameOf = (day: Day) =>
@@ -43,17 +46,21 @@ export async function wordsForDays(locale: Locale, today: Day) {
     const { day } = date;
     if (day === null) return t("unknown");
     const means = dayMeans(date);
-    if (day === today) return t(`${means}.today`);
-    if (day === addDays(today, 1)) return t(`${means}.tomorrow`);
+    if (!readLater && day === today) return t(`${means}.today`);
+    if (!readLater && day === addDays(today, 1)) return t(`${means}.tomorrow`);
     return t(`${means}.${day < today ? "late" : "later"}`, { day: nameOf(day) });
   };
   return { when, nameOf };
 }
 
 /** The lines of a day. They have names and days, and no amount, because a locked phone may show them. */
-async function linesOf(due: Due[], { locale, today }: { locale: Locale; today: Day }, most: number) {
+async function linesOf(
+  due: Due[],
+  { locale, today }: { locale: Locale; today: Day },
+  { most, readLater = false }: { most: number; readLater?: boolean },
+) {
   const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.day" });
-  const { when } = await wordsForDays(locale, today);
+  const { when } = await wordsForDays(locale, today, readLater);
   const shared = due.filter((one) => !one.personal);
   const hidden = due.length - shared.length;
   const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;
@@ -67,12 +74,13 @@ async function linesOf(due: Due[], { locale, today }: { locale: Locale; today: D
   return { t, lines };
 }
 
-/** The message of a day in a browser. A phone shows only a few lines of it. */
+/** The message of a day in a browser. A phone shows only a few lines of it, and one that was off shows it days later. */
 export async function pushOf(
   due: Due[],
-  { url, ...how }: { locale: Locale; today: Day; url: string },
+  { url: home, ...how }: { locale: Locale; today: Day; url: string },
 ): Promise<PushMessage> {
-  const { t, lines } = await linesOf(due, how, mostInBrowser);
+  const url = `${home}/reminders`;
+  const { t, lines } = await linesOf(due, how, { most: mostInBrowser, readLater: true });
   // With one bill, that bill is the news.
   if (due.length === 1) return { title: lines[0]!, body: "", url };
   return { title: t("subject", { count: due.length }), body: lines.join("\n"), url };
@@ -88,7 +96,7 @@ export async function textOf(
   due: Due[],
   { url, stopUrl, ...how }: { locale: Locale; today: Day; url: string; stopUrl: string },
 ): Promise<{ subject: string; text: string }> {
-  const { t, lines } = await linesOf(due, how, mostLines);
+  const { t, lines } = await linesOf(due, how, { most: mostLines });
   return {
     subject: t("subject", { count: due.length }),
     text: [

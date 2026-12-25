@@ -3,7 +3,6 @@ import {
   channel,
   channelList,
   connectPush,
-  type Day,
   id,
   limits,
   linkTelegram,
@@ -21,6 +20,7 @@ import { createHash } from "node:crypto";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { asPerson, type Db } from "../db/as-person.ts";
+import { theDay } from "../db/conditions.ts";
 import {
   channels,
   deliveries,
@@ -35,9 +35,10 @@ import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { inTurn } from "../http/turns.ts";
 import { errorKind, log } from "../log.ts";
-import { day, mustBeFew } from "../sign-in/limit.ts";
+import { day, hour, mustBeFew } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import type { MustBeFresh } from "./sign-in.ts";
+import { isPush, isPushIn, sessionOf } from "../push/channels.ts";
 import { areKeys } from "../push/seal.ts";
 import { isPushAddress, openPushKey, type PushAddress } from "../push/service.ts";
 import type { Bot } from "../telegram/bot.ts";
@@ -190,10 +191,11 @@ export function messagesCommands(
       answer: channel,
       refuses: ["full"],
     },
-    (person, { body: { address, ...keys }, c }) => {
+    async (person, { body: { address, ...keys }, c }) => {
       if (!isPushAddress(address))
         throw new Refusal("invalid", { fields: [{ path: "address", code: "not_an_option" }] });
       if (!areKeys(keys)) throw new Refusal("invalid", { fields: [{ path: "key", code: "wrong_format" }] });
+      await mustBeFew(web, seal("push connect", person.id), 30, hour);
       const to: PushAddress = { url: address, ...keys, session: person.sessionId };
       const hash = hashOf(address);
       const label = c.req.header("User-Agent")?.slice(0, 300) ?? null;
@@ -201,9 +203,7 @@ export function messagesCommands(
         // The browser gives another address now and then, and the one before is dead then.
         await db
           .delete(channels)
-          .where(
-            and(isPush(person.id), sql`${sessionIn} = ${person.sessionId}`, ne(channels.externalId, hash)),
-          );
+          .where(and(isPushIn(person.id, person.sessionId), ne(channels.externalId, hash)));
         const { rows } = await db.execute<{ id: string }>(
           sql`select app.turn_on_push(${hash}, ${JSON.stringify(to)}::jsonb, ${label}) as id`,
         );
@@ -223,12 +223,15 @@ export function messagesCommands(
       params: one,
       refuses: ["not_found"],
     },
-    (person, { params }) =>
-      asPerson(web, person.id, async (db) => {
+    async (person, { params }) => {
+      // For the person and not for the browser, because somebody can turn it off and on to get a new one.
+      await mustBeFew(web, seal("push test", person.id), 10, hour);
+      await asPerson(web, person.id, async (db) => {
         if ((await db.$count(channels, and(isPush(person.id), eq(channels.id, params.id)))) === 0)
           throw new Refusal("not_found");
         await db.execute(sql`select app.send_test(${params.id})`);
-      }),
+      });
+    },
   );
 
   forPerson(
@@ -311,10 +314,6 @@ export function messagesCommands(
   );
 }
 
-const isPush = (personId: string) => and(eq(channels.personId, personId), eq(channels.kind, "push"));
-const sessionIn = sql`${channels.address} ->> 'session'`;
-const sessionOf = ({ kind, address }: typeof channels.$inferSelect) =>
-  kind === "push" ? (address as PushAddress).session : null;
 const hashOf = (text: string) => createHash("sha256").update(text).digest("base64url");
 
 async function turn(db: Db, personId: string, channelId: string, on: boolean) {
@@ -336,7 +335,6 @@ async function turn(db: Db, personId: string, channelId: string, on: boolean) {
 /** The walls of the database hide the dates of a home where the person lives no more. */
 async function datesIn(db: Db, messageIds: string[]) {
   if (messageIds.length === 0) return [];
-  const theDay = sql<Day | null>`coalesce(${occurrences.movedTo}, least(${occurrences.dueOn}, ${occurrences.guessOn}))`;
   const rows = await db
     .selectDistinct({
       messageId: deliveryItems.deliveryId,

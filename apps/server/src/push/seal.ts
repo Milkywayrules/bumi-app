@@ -71,6 +71,6 @@ export function passFor(origin: string, publicUrl: string, key: KeyObject, now: 
   return `${what}.${signed.toString("base64url")}`;
 }
 
-/** A name for a message that says nothing about it. A newer one with the same name takes its place. */
+/** A name for a message that says nothing about it. A repeat with the same name takes its place. */
 export const topicOf = (text: string) =>
   createHmac("sha256", "topic").update(text).digest("base64url").slice(0, 32);

@@ -1,5 +1,15 @@
 import { brand } from "@app/contract";
-import { expect, january, looksRight, newHome, type Page, runWorker, signedIn, test } from "./test.ts";
+import {
+  type Ask,
+  expect,
+  january,
+  looksRight,
+  newHome,
+  type Page,
+  runWorker,
+  signedIn,
+  test,
+} from "./test.ts";
 
 test.use({ locale: "id-ID", timezoneId: "Asia/Jakarta" });
 
@@ -69,19 +79,16 @@ test("somebody turns on reminders in this browser, tries one, and turns them off
   await expect(offer).toHaveCount(0);
 
   await page.goto("/settings");
-  await expect(page.getByText("Menyala. Pengingat muncul di layar perangkat ini.")).toBeVisible();
+  await expect(page.getByText(/^Menyala\. Kalau .* tidak dibuka di sini selama 30 hari/)).toBeVisible();
   await looksRight(page);
   await page.getByRole("button", { name: "Coba kirim" }).click();
   await expect(page.getByText(/^Sudah kami kirim\./)).toBeVisible();
   await runWorker();
 
-  const channels = async () =>
-    (await ask("GET", "/channels")).items.filter(({ kind }: { kind: string }) => kind === "push");
+  const channels = () => pushOf(ask);
   const [before] = await channels();
   // The browser gets another address, and tells us at the next visit.
-  await page.evaluate(() =>
-    localStorage.setItem("test-address", `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`),
-  );
+  await changeAddress(page);
   await page.reload();
   await expect.poll(async () => (await channels())[0]?.id).not.toBe(before.id);
   expect(await channels()).toHaveLength(1);
@@ -94,6 +101,83 @@ test("somebody turns on reminders in this browser, tries one, and turns them off
   await page.reload();
   await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
   expect(await channels()).toEqual([]);
+  // They answered, so the page with the reminders does not ask either.
+  await page.goto("/reminders");
+  await expect(page.getByRole("link", { name: /Listrik/ })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+});
+
+const pushOf = async (ask: Ask) =>
+  (await ask("GET", "/channels")).items.filter(({ kind }: { kind: string }) => kind === "push");
+const addressHere = (page: Page) => page.evaluate(() => localStorage.getItem("test-address"));
+const changeAddress = (page: Page) =>
+  page.evaluate(() =>
+    localStorage.setItem("test-address", `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`),
+  );
+const turnOn = async (page: Page) => {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Nyalakan" }).click();
+  await expect(page.getByText("Pengingat di perangkat ini sudah menyala.")).toBeVisible();
+};
+
+test("turning it off wins over the page that turns it on again by itself", async ({ page }) => {
+  await withPush(page);
+  const { ask } = await signedIn(page);
+  await turnOn(page);
+  // The address changed, so the next visit wants to save the new one. The network is slow just then.
+  await changeAddress(page);
+  const asked = Promise.withResolvers<void>();
+  const goOn = Promise.withResolvers<void>();
+  await page.route("**/api/v1/channels", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    asked.resolve();
+    await goOn.promise;
+    return route.continue();
+  });
+  await page.reload();
+  await asked.promise;
+  await page.getByRole("button", { name: "Matikan" }).click();
+  await expect(page.getByText("Pengingat di perangkat ini sudah dimatikan.")).toBeVisible();
+  goOn.resolve();
+  await page.waitForResponse((answer) => answer.url().endsWith("/disconnect"));
+  expect(await pushOf(ask)).toEqual([]);
+  await expect.poll(() => addressHere(page)).toBeNull();
+});
+
+test("after a session that ended, only the same person gets the reminders back", async ({ page }) => {
+  await withPush(page);
+  const { ask, email } = await signedIn(page);
+  await turnOn(page);
+  const signOutFromAfar = async () => {
+    const mine = (await ask("GET", "/devices")).items.find((one: { isThis: boolean }) => one.isThis);
+    await ask("POST", `/devices/${mine.id}/off`);
+  };
+  await signOutFromAfar();
+  const other = await signedIn(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
+  expect(await pushOf(other.ask)).toEqual([]);
+  const same = await signedIn(page, { email });
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Matikan" })).toBeVisible();
+  expect(await pushOf(same.ask)).toHaveLength(1);
+});
+
+test("a browser that the company forgot gets a new address", async ({ page }) => {
+  await withPush(page);
+  const { ask } = await signedIn(page);
+  await turnOn(page);
+  const before = await addressHere(page);
+  await page.route("**/api/v1/channels", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const answer = await route.fetch();
+    const { items, ...rest } = await answer.json();
+    for (const one of items) if (one.isThis) one.status = "broken";
+    await route.fulfill({ response: answer, json: { ...rest, items } });
+  });
+  await page.reload();
+  await expect.poll(() => addressHere(page)).not.toBe(before);
+  await expect.poll(async () => (await pushOf(ask)).length).toBe(1);
 });
 
 test("somebody who said no is not asked again, and signing out leaves nothing", async ({ page }) => {
@@ -148,8 +232,10 @@ test("an iPhone first needs the app on its Home Screen", async ({ page }) => {
     expect((await page.request.get(src)).headers()["content-type"], src).toBe("image/png");
 });
 
-type Shown = { title: string; body?: string; data?: string; icon?: string };
-declare const self: {
+type Shown = { title: string; body?: string; data?: string; icon?: string; tag?: string };
+declare const self: EventTarget & {
+  isOpen?: boolean;
+  work?: Promise<unknown>;
   shown: Shown[];
   registration: { showNotification: (title: string, how: Omit<Shown, "title">) => Promise<void> };
 };
@@ -174,12 +260,41 @@ test("the script in the background shows a message", async ({ page, context }) =
   );
   await inside.send("ServiceWorker.enable");
   const { origin } = new URL(page.url());
-  const notification = { title: "Listrik jatuh tempo besok", body: "", navigate: `${origin}/reminders` };
+  const notification = {
+    title: "Listrik jatuh tempo besok",
+    body: "",
+    navigate: `${origin}/reminders`,
+    tag: "one",
+  };
   await inside.send("ServiceWorker.deliverPushMessage", {
     origin,
     registrationId: await found,
     data: JSON.stringify({ web_push: 8030, notification }),
   });
-  const { title, navigate: data } = notification;
-  await expect.poll(() => worker.evaluate(() => self.shown)).toMatchObject([{ title, body: "", data }]);
+  const { title, navigate: data, tag } = notification;
+  await expect.poll(() => worker.evaluate(() => self.shown)).toMatchObject([{ title, body: "", data, tag }]);
+
+  // A press goes to the page that is open already, or opens one.
+  const press = () =>
+    worker.evaluate(async (address) => {
+      const did: string[] = [];
+      const pages = [
+        { url: `${new URL(address).origin}/settings`, focus: () => did.push("wrong page") },
+        ...(self.isOpen ? [{ url: address, focus: () => did.push("focus") }] : []),
+      ];
+      Object.defineProperty(self, "clients", {
+        configurable: true,
+        value: { matchAll: async () => pages, openWindow: (url: string) => did.push(`open ${url}`) },
+      });
+      const event = Object.assign(new Event("notificationclick"), {
+        notification: { data: address, close: () => did.push("close") },
+        waitUntil: (work: Promise<unknown>) => (self.work = work),
+      });
+      self.dispatchEvent(event);
+      await self.work;
+      return did;
+    }, data);
+  expect(await press()).toEqual(["close", `open ${data}`]);
+  await worker.evaluate(() => void (self.isOpen = true));
+  expect(await press()).toEqual(["close", "focus"]);
 });

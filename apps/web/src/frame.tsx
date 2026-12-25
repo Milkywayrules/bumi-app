@@ -1,6 +1,6 @@
 import { brand, locales } from "@app/contract";
 import { Logo, MainMenu, Messages, PicturePackProvider } from "@app/ui";
-import { Link, Outlet, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useLanguage } from "./language.tsx";
@@ -59,10 +59,14 @@ function Outside() {
 function Inside({ session: { me, home } }: { session: Session }) {
   const t = useTranslations("menu");
   const navigate = useNavigate();
+  const router = useRouter();
   useEffect(() => {
     // Later is soon enough, and without a connection the next visit tries again.
-    void import("./push.ts").then(({ keepPush }) => keepPush(me.id)).catch(() => undefined);
-  }, [me.id]);
+    void import("./push.ts")
+      .then(({ keepPush }) => keepPush(me.id))
+      .then((changed) => (changed ? router.invalidate() : undefined))
+      .catch(() => undefined);
+  }, [me.id, router]);
   return (
     <div className="md:flex">
       <MainMenu

@@ -346,7 +346,7 @@ export const id = {
   push: {
     title: "Di perangkat ini",
     detail: "Pengingat muncul di layar, walaupun {app} sedang ditutup.",
-    on: "Menyala. Pengingat muncul di layar perangkat ini.",
+    on: "Menyala. Kalau {app} tidak dibuka di sini selama 30 hari, kamu keluar otomatis dan pengingat di layar ini ikut berhenti.",
     broken: "Pengingat terakhir tidak sampai ke sini. Coba nyalakan lagi.",
     permission:
       "Browser ini memblokir pemberitahuan dari {app}. Izinkan dulu di pengaturan browser, lalu buka lagi halaman ini.",
@@ -361,7 +361,8 @@ export const id = {
     failed: "Browser ini belum bisa menerima pengingat. Coba lagi nanti, atau pakai browser lain.",
     full: "Pengingat sudah menyala di terlalu banyak browser. Keluarkan dulu perangkat yang tidak kamu pakai lagi.",
     offer: "Mau diingatkan di layar juga?",
-    offerText: "Pengingat seperti ini bisa langsung muncul di perangkat ini, walaupun {app} sedang ditutup.",
+    offerText:
+      "Pengingat seperti ini bisa langsung muncul di perangkat ini, walaupun {app} sedang ditutup. Nama dan tanggalnya ikut terlihat di layar.",
     notNow: "Tidak usah",
     understood: "Mengerti",
   },
