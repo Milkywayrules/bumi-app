@@ -85,7 +85,7 @@ test("two people see the next date on a small phone, under a title of two lines"
   expect(menu - top, "enough of the number to read it").toBeGreaterThan(60);
   await looksRight(phone);
 
-  // The whole scene leads to the bill, and the buttons in it still do their own work.
+  // The whole scene leads to the bill.
   const picture = (await phone.getByRole("main").locator("img").first().boundingBox())!;
   await phone.mouse.click(picture.x + picture.width / 2, picture.y + picture.height / 2);
   await expect(title(phone)).toHaveText("Air rumah ibu");

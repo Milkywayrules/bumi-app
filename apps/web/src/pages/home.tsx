@@ -96,7 +96,7 @@ function Attention({ overview, members }: { overview: Together; members: Member[
         ]
           .filter(Boolean)
           .join(". ")}
-        // A third button would push the next dates off the screen of a small phone.
+        // A third button would push the next dates off the screen of a small phone. A wide one follows, so that both are the same.
         more={isNear && household.several ? { label: t("details"), link: toThing } : undefined}
         actions={
           isNear ? (

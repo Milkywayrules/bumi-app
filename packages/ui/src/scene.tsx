@@ -22,11 +22,12 @@ export function Scene({ item, title, detail, more, actions }: Props) {
       className="relative grid items-center overflow-hidden has-[.covers-card:focus-visible]:overflow-visible rounded-scene bg-scene px-3.5 pb-3.5 text-center text-on-tint md:grid-cols-[1fr_0.85fr] md:py-2 md:ps-10 md:pe-2 md:text-start"
     >
       {/* The picture grows with the height of the phone, so that more of what follows the scene can be seen.
-          Every drawing has empty room above and below it, and the margins take some of that. */}
+          Every drawing has empty room above and below it, and the margins take some of that.
+          They are in px, because larger text would make them larger than that room and cut the drawing. */}
       <ItemPicture
         item={item}
         size="large"
-        className="mx-auto -mt-6 -mb-2 max-w-[clamp(11rem,30svh,20rem)] md:order-2 md:my-0 md:max-w-100"
+        className="mx-auto -mt-[24px] -mb-[8px] max-w-[clamp(11rem,30svh,20rem)] md:order-2 md:my-0 md:max-w-100"
       />
       <div>
         <div className="type-display text-scene wrap-anywhere [&>*]:text-[length:inherit] [&>*]:font-[inherit]">
