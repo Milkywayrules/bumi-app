@@ -19,6 +19,7 @@ flowchart LR
 ```
 
 - **Tables change in two steps.** The tables must fit the new version and the one before, so a column is added first and removed one release later. Going back means starting the previous images. The database stays.
+- **The domain that sends our email needs SPF, DKIM and DMARC.** Without them, mail programs cannot tell a false code from ours.
 - **No ports on the server** except those of the proxy. The database is never open to the internet.
 - The health check of the server asks the database. Start with the worker, which updates the tables. The server waits for it.
 - `TRUSTED_IP_HEADER` is `x-real-ip`, set by `web`. Other apps on the network of the database can reach `server` without `web`, so the limits for sign-in must not trust this header alone. Change it before putting any other service in front.

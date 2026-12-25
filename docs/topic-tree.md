@@ -31,7 +31,7 @@ Change the state in the pull request that changes the topic.
 | 1.1.6 History, undo and the bin | built | |
 | **1.2 The shared engine** | | |
 | 1.2.1 A thing with a next date, a cost and a proof | built | |
-| 1.2.2 Repeating dates: the 31st, moving one month, skipping, ending | built | An end date cannot be set on the page |
+| 1.2.2 Repeating dates: the 31st, moving one month, skipping, ending | part | An end date cannot be set on the page |
 | 1.2.3 Repeating by kilometres or months | built | |
 | 1.2.4 Three time zones | built | |
 | 1.2.5 One person in charge, and "Saya urus" | built | |
@@ -57,7 +57,8 @@ Change the state in the pull request that changes the topic.
 | **1.6 Other household matters** | | |
 | 1.6.1 Identity card, passport, contracts | open | |
 | 1.6.2 Shopping lists and stock | later | [Left out](research/household-features/product-proposal.md#leave-out) |
-| 1.6.3 Chores, health, pets, plants, family dates, emergency sheet | open | |
+| 1.6.3 Chores, pets, plants, family dates, emergency sheet | open | |
+| 1.6.4 Health: vaccinations, medicine, check-ups | open | Sensitive data. Decide first whether we want it at all |
 | **1.7 Money and proof** | | |
 | 1.7.1 Costs by month and by thing | part | API, CLI and AI have it, the page does not |
 | 1.7.2 Sum to set aside for the next 30 days | built | |
@@ -103,11 +104,11 @@ Change the state in the pull request that changes the topic.
 
 | Topic | State | Missing, or where to read more |
 | --- | --- | --- |
-| 4.1 Staging | part | The owner's server |
+| 4.1 Staging | part | The owner's server, and the records of the domain for [email](plan/hosting.md#from-a-merge-to-a-server) |
 | 4.2 Production | open | Stage 6 |
 | 4.3 Logs and alarms from outside | built | |
 | 4.4 Backups and a tested restore | part | A second provider, files, and a try on the real server |
-| 4.5 Cost and abuse | part | Limits are built. Bots, and a warning before a service costs money |
+| 4.5 Cost and abuse | part | Limits for each person are built. [Those for the public](plan/security.md#gate-before-public-sign-up), bots, and a warning before a service costs money |
 | 4.6 Hosting Kabumi yourself | open | |
 
 ## 5. Security and privacy
@@ -115,9 +116,9 @@ Change the state in the pull request that changes the topic.
 | Topic | State | Missing, or where to read more |
 | --- | --- | --- |
 | 5.1 Accounts: codes, devices, signing out everywhere | part | Changing or losing the email address. Google and passkeys come later |
-| 5.2 Application: walls, browser, roles, who might attack | built | [Security](plan/security.md) |
+| 5.2 Application: walls, browser, roles, who might attack | part | The full checklists and [a review from outside](plan/security.md#gate-before-public-sign-up) |
 | 5.3 Household data: photos, locked phones, people who left | part | Agreement for photos |
-| 5.4 Packages and actions | built | Who can publish the CLI |
+| 5.4 Packages and actions | part | Who can publish the CLI |
 | 5.5 Incidents | open | |
 
 ## 6. Design

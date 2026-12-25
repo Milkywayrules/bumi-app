@@ -107,7 +107,7 @@ The answer holds the closed date, the next date and the entry, so that the page 
 - `GET …/things/{id}` and the answer to a new thing hold the schedules with their version, so the page can change them. The last entries come from `GET …/entries?thingId=`.
 - What an entry holds stands in `content`, and its fields depend on `content.kind`. Only fuel has litres, only a payment has kilowatt-hours. A change names only the fields that change, and the kind stays.
 
-Planned, and not there yet: agreements for the privacy text, being an adult and photos (`/consents`, before stage 5), and bounces from the email company (`/mail/events`).
+Planned, and not there yet: agreements for the privacy text, being an adult and photos (`/consents`, before stage 5), and bounces from the email company (`/mail/events`, with its own secret, or a stranger could silence somebody's reminders).
 
 ## AI tools
 

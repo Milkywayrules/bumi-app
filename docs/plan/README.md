@@ -126,14 +126,14 @@ The proposal stays as it was written. These points were built in another way, or
 | A second date for BPJS, when the cover stops | Only a hint while adding |
 | Telegram leads and email backs it up | Each channel that works gets its own message |
 | Private items are off for AI and the CLI | A person can connect their private space on its own, after a warning |
-| A couple copies the shared history into a new home | The new home gets the things and their dates. Payments, proofs and history are in the download |
+| A couple copies the shared history into a new home | The new home gets the things and their dates. Payments and proofs are in the download. The history of changes stays in the old home |
 | An estimate of the late fee for vehicle tax | Only on the public page |
 
 ## Tests
 
 | Layer | What | Where |
 | --- | --- | --- |
-| Dates | Real Indonesian dates and the cases in `rules.test.ts`, plus random rules checked against each other | Vitest, no database |
+| Dates | The tests in `packages/contract/src/dates/`, with real Indonesian dates, plus random rules checked against each other | Vitest, no database |
 | Walls | `apps/server/test/walls.sql`, then each command as owner, member, stranger, AI, someone waiting for approval and someone who left. The tables of Drizzle compared with the real ones | Vitest with a real PostgreSQL |
 | Reminders | A clock we move, a provider that times out, a worker killed at each step, a server that sleeps for two days | Vitest with a real PostgreSQL |
 | Contract | The server's answers match the OpenAPI file. A changed file needs a commit | CI |

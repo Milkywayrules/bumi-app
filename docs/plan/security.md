@@ -48,7 +48,7 @@ What a caller must not choose is filled in by the database: who added or decided
 - The link that ends the emails holds a signed token for one channel of one person. It needs no session, works without an end date and can do nothing else. The worker signs it, and the server has only the public key. In the email it stands behind the `#`, and opening it changes nothing. A mail program sends it in the address, so the proxy in front must not write addresses into a log. That is how Traefik comes.
 - A name that somebody at home typed never brings a web address or a line of its own into an email from us. Numbers stay as they are, so a mail program can still make a link out of a phone number or an address that is only numbers. The one exception is the host of an AI app, in the email that says it was let in, because that is what the person has to compare.
 - Session cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, new after sign-in, 30 days. A list of devices, with "keluar dari semua".
-- A fresh code for: closing a home, deleting an account, passing on, claiming or taking back ownership, a download, connecting Telegram, connecting a program, and deletion requests with more than 10 items.
+- A fresh code for: closing a home, deleting an account, passing on, claiming or taking back ownership, a download, connecting Telegram, connecting a program, and deletion requests with more than 10 items. Changing the email address is not built. It will need one too, because whoever changes it owns the account.
 - The secret of an invitation stands after `#` in the link, so it reaches no log.
 - better-auth keeps the sessions and the keys of programs. Our commands call it. Only two of its own paths are open, see [AI access](#ai-access), and a test lists every path.
 
@@ -109,13 +109,13 @@ The webhook compares its secret in constant time and stores each `update_id` onc
 
 ## Browser push
 
-Planned for stage 4b. The database can store a push address already, but nothing checks it yet, so whoever builds this adds the check first.
+Planned for stage 4b. The database can store a push address already, but no command does it yet and nothing checks it, so whoever builds this adds the check first.
 
 A push address comes from the browser, so it could point at our own network. We will accept only HTTPS and the exact hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. We will check when saving and again when sending, and never follow a redirect.
 
 ## Logs
 
-One JSON line for each request: route, result, time, request id. No addresses, names, amounts, titles, tokens or full IP numbers. The logs of the proxy are off or shortened in the same way. Tests check that an unknown address, an error and a broken answer leave nothing typed in the logs, and `deploy/test.sh` searches the logs of all parts for passwords. No test yet sends a marked household through all commands.
+One JSON line for each request: route, result, time, request id. No addresses, names, amounts, titles, tokens or full IP numbers. The logs of the proxy are off or shortened in the same way. Tests check that an unknown address and an error leave nothing typed in the logs, and `deploy/test.sh` searches the logs of all parts for passwords. No test yet sends a marked household through all commands.
 
 ## Privacy
 
@@ -129,7 +129,7 @@ This is our reading, not legal advice. We read [PP 33/2026](../research/stack-se
 | What we never ask for | Identity card numbers and photos, location, bank access |
 | Bills and costs | Treated like financial data, the stricter reading |
 | Agreement | With version and time, and as easy to take back as to give. Telegram has one today. The privacy text, being an adult and photos of papers follow before stage 5 |
-| Three days | Stopping after a withdrawal, correcting, giving access and reporting a leak each have a limit of 3 × 24 hours. The app does the first three at once, by itself |
+| Three days | Stopping after a withdrawal, correcting, giving access and reporting a leak each have a limit of 3 × 24 hours. The app does the first three at once, by itself. Only an email address cannot be corrected yet |
 | A leak | One page of steps in the repository before outside families join, with the texts ready in Indonesian |
 
 ### Gate before outside families
