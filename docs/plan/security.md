@@ -48,7 +48,7 @@ What a caller must not choose is filled in by the database: who added or decided
 - The link that ends the emails holds a signed token for one channel of one person. It needs no session, works without an end date and can do nothing else. The worker signs it, and the server has only the public key. In the email it stands behind the `#`, and opening it changes nothing. A mail program sends it in the address, so the proxy in front must not write addresses into a log. That is how Traefik comes.
 - A name that somebody at home typed never brings a web address or a line of its own into an email from us. Numbers stay as they are, so a mail program can still make a link out of a phone number or an address that is only numbers.
 - Session cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, new after sign-in, 30 days. A list of devices, with "keluar dari semua".
-- A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, an AI connection that can edit, and deletion requests with more than 10 items.
+- A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, connecting Telegram, an AI connection that can edit, and deletion requests with more than 10 items.
 - The secret of an invitation stands after `#` in the link, so it reaches no log.
 - better-auth keeps the sessions, but none of its own paths are open. Our commands call it, and a test lists every path.
 
@@ -100,8 +100,8 @@ sequenceDiagram
 
 The webhook compares its secret in constant time and stores each `update_id` once. The secret is derived from the token of the bot, so nobody has to store it. A link works for 10 minutes and one time. The bot first asks "connect to the account of S…?", and a Telegram account that is already linked is never taken over. A button says what was pressed, for which date and in which version, and never who may do it. We look up the person by the Telegram account and run the same command as the page, so somebody who left can press an old button without effect.
 
-- **Agreement:** the page says what Telegram gets to see before it makes a link, and notes the version of that text. Disconnecting takes the agreement back, on the page or with `/stop`.
-- **What leaves:** names of things and homes, and days. No amounts, and nothing by name from the private space, which also has no buttons.
+- **Agreement:** the page says what Telegram gets to see before it makes a link, and notes the version of that text when the link is used. Making a link needs a fresh code, and an email says that something was connected. Disconnecting ends open links and takes the agreement back, on the page or with `/stop`.
+- **What leaves:** names of things, their bills and homes, first names of people at home in "diurus Bagas" and in news, and days. No amounts, and nothing by name from the private space, which also has no buttons.
 - **Private chats only.** 40 updates a minute for one Telegram account, and the rest is dropped.
 - **The token** stands in the address of each request, so an error never carries that address and redirects are refused.
 

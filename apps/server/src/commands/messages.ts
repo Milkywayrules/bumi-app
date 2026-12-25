@@ -34,6 +34,7 @@ import { inTurn } from "../http/turns.ts";
 import { errorKind, log } from "../log.ts";
 import { secondsToWait } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
+import type { MustBeFresh } from "./sign-in.ts";
 import type { Bot } from "../telegram/bot.ts";
 import { disconnect, newLink } from "../telegram/link.ts";
 import { openReader } from "../reminders/stop-link.ts";
@@ -46,6 +47,7 @@ type Needs = { web: Pool; seal: Seal; bot: Bot | null };
 export function messagesCommands(
   { forAnyone, forPerson }: ReturnType<typeof commands>,
   { web, seal, bot }: Needs,
+  mustBeFresh: MustBeFresh,
 ) {
   forPerson(
     {
@@ -176,10 +178,12 @@ export function messagesCommands(
       name: "linkTelegram",
       body: linkTelegram,
       answer: telegramLink,
-      refuses: ["not_found", "not_ready"],
+      refuses: ["not_found", "not_ready", "fresh_code_needed"],
     },
     async (person) => {
       if (!bot) throw new Refusal("not_found");
+      // Whoever connects reads and answers in the name of this person for as long as it lasts.
+      await mustBeFresh(person);
       const seconds = await secondsToWait(web, seal("telegram link", person.id), 20, 60 * 60);
       if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
       const name = await bot.name().catch((error: unknown) => {
@@ -199,7 +203,7 @@ export function messagesCommands(
       params: one,
       refuses: ["not_found"],
     },
-    (person, { params }) => asPerson(web, person.id, (db) => disconnect(db, person.id, params.id)),
+    (person, { params }) => asPerson(web, person.id, (db) => disconnect(db, params.id)),
   );
 
   forPerson(
@@ -246,7 +250,14 @@ async function turn(db: Db, personId: string, channelId: string, on: boolean) {
   const [row] = await db
     .update(channels)
     .set({ status: on ? "on" : "off" })
-    .where(and(eq(channels.id, channelId), eq(channels.personId, personId)))
+    .where(
+      and(
+        eq(channels.id, channelId),
+        eq(channels.personId, personId),
+        // It is connected or it is not, because the agreement goes with it.
+        ne(channels.kind, "telegram"),
+      ),
+    )
     .returning();
   return row;
 }

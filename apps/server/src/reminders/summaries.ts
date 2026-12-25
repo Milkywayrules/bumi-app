@@ -212,7 +212,12 @@ async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skip
     log("a message cannot be written", errorKind(error));
     await drizzle(client)
       .update(deliveries)
-      .set({ status: "retry", sendAt: inMinutes(5) })
+      .set({
+        status: "retry",
+        sendAt: inMinutes(5),
+        // What may have arrived before stays known.
+        errorCode: sql`case when ${deliveries.status} in ('unknown', 'sending') then ${repeated} else ${deliveries.errorCode} end`,
+      })
       .where(and(eq(deliveries.id, found), ne(deliveries.status, "sent")));
     return "skipped";
   } finally {

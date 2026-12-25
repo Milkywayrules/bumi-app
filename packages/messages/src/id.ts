@@ -643,7 +643,7 @@ export const id = {
     telegramIsOff: "Telegram sudah diputuskan.",
     telegramAsk: "Sambungkan Telegram?",
     telegramAskText:
-      'Pesannya berisi nama barang, nama rumah, dan tanggalnya, tanpa nominal. Telegram menyimpannya di server mereka, di luar Indonesia. Isi "Hanya saya" tidak pernah disebut. Kamu bisa memutuskannya kapan saja.',
+      'Pesannya berisi nama barang dan tagihannya, nama rumah, nama orang di rumah, dan tanggalnya, tanpa nominal. Kabar soal siapa yang masuk atau jadi pemilik juga dikirim. Telegram menyimpannya di server mereka, di luar Indonesia. Isi "Hanya saya" tidak pernah disebut. Kamu bisa memutuskannya kapan saja.',
     telegramAgree: "Setuju, lanjutkan",
     telegramOpenTitle: "Buka di Telegram",
     telegramOpenText:
@@ -777,6 +777,10 @@ export const id = {
       open: "Sudah beres? Tandai di {name}: {url}",
       stop: "Tidak mau email seperti ini lagi? Matikan di sini: {url}",
     },
+    telegram: {
+      subject: "Telegram tersambung ke akunmu",
+      text: "Telegram {person} baru saja disambungkan ke akun {name}-mu. Pengingat dan kabar rumah masuk ke sana juga, dan bisa ditandai beres dari sana.\n\nBukan kamu? Putuskan di sini: {url}",
+    },
     news: {
       wants_to_join: {
         subject: "Ada yang mau ikut masuk ke rumahmu",
@@ -861,7 +865,7 @@ export const id = {
       quiet: "diingatkan lagi {day}",
       markDone: "Sudah beres",
       claim: "Saya urus",
-      release: "Tidak jadi aku urus",
+      release: "Batal urus",
       snooze: "Ingatkan besok",
       undo: "Batalkan yang barusan",
       back: "Kembali ke daftar",

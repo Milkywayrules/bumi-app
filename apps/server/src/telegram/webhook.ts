@@ -1,7 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { brand, changeId, type ErrorCode, id, type Locale } from "@app/contract";
 import { loadMessages } from "@app/messages";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { createTranslator } from "use-intl/core";
 import { z } from "zod";
@@ -14,6 +14,9 @@ import type { App } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { inTurn } from "../http/turns.ts";
 import { errorKind, log } from "../log.ts";
+import type { InBackground } from "../background.ts";
+import type { SendMail } from "../mail.ts";
+import { takeEmail } from "../mail-of-today.ts";
 import { secondsToWait } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import { dayIn } from "../time.ts";
@@ -48,7 +51,15 @@ const onOpen = z.tuple([z.literal("open"), id]);
 const onUndo = z.tuple([z.literal("undo"), changeId]);
 const onLink = z.tuple([z.literal("link"), z.string()]);
 
-type Needs = { web: Pool; seal: Seal; publicUrl: string };
+type Needs = {
+  web: Pool;
+  auth: Pool;
+  seal: Seal;
+  publicUrl: string;
+  sendMail: SendMail;
+  mailPerDay: number;
+  inBackground: InBackground;
+};
 type From = z.output<typeof user>;
 /** Somebody whose Telegram belongs to an account. */
 type Known = { personId: string; channelId: string; locale: Locale; today: string };
@@ -59,7 +70,7 @@ export function telegramWebhook(
   app: App,
   bot: Bot,
   homes: Homes,
-  { web, seal, publicUrl }: Needs,
+  { web, auth, seal, publicUrl, sendMail, mailPerDay, inBackground }: Needs,
   now: () => Date,
 ) {
   app.post(webhookPath, async (c) => {
@@ -110,10 +121,7 @@ export function telegramWebhook(
         .set({ status: "on" })
         .where(isTheirs(personId))
         .returning({ id: channels.id });
-      const [settings] = await db
-        .select({ locale: personSettings.locale, timeZone: personSettings.timeZone })
-        .from(personSettings)
-        .where(eq(personSettings.personId, personId));
+      const settings = await settingsOf(db, personId);
       if (!channel || !settings) return null;
       const { locale, timeZone } = settings;
       return { personId, channelId: channel.id, locale, today: dayIn(timeZone, now()) };
@@ -143,7 +151,7 @@ export function telegramWebhook(
     }
     if (!known) return void (await say(t("stranger", names)));
     if (command === "/stop") {
-      await asPerson(web, known.personId, (db) => disconnect(db, known.personId, known.channelId));
+      await asPerson(web, known.personId, (db) => disconnect(db, known.channelId));
       return void (await say(t("stopped", names)));
     }
     await say(t("help", names));
@@ -180,7 +188,11 @@ export function telegramWebhook(
         throw error;
       }
       await tell(await whyNot(error.code, known.locale));
-      await draw(known, pressed, {}, onDate.safeParse(parts).data?.[1]);
+      const dateId = onDate.safeParse(parts).data?.[1];
+      // The second press of a quick thumb must not take the way back from the first one.
+      const back =
+        dateId && error.code === "already_closed" ? await lastChange(known.personId, dateId) : null;
+      await draw(known, pressed, { undo: back }, dateId);
     }
   }
 
@@ -198,9 +210,30 @@ export function telegramWebhook(
       const personId = people[0]!.id;
       // So that the settings show which Telegram it is.
       const label = [...from.first_name].slice(0, 80).join("");
-      await asPerson(web, personId, (db) => db.update(channels).set({ label }).where(isTheirs(personId)));
+      const locale = await asPerson(web, personId, async (db) => {
+        await db.update(channels).set({ label }).where(isTheirs(personId));
+        return (await settingsOf(db, personId))!.locale;
+      });
+      inBackground("say that Telegram is connected", tellByEmail(personId, label, locale));
     }
     return isLinked;
+  }
+
+  /** Somebody else can have done it on an open phone. */
+  async function tellByEmail(personId: string, label: string, locale: Locale): Promise<void> {
+    const { rows } = await auth.query<{ email: string }>('select email from auth."user" where id = $1', [
+      personId,
+    ]);
+    if (!rows[0] || !(await takeEmail(web, "news", mailPerDay))) return;
+    const messages = await loadMessages[locale]();
+    const t = createTranslator({ locale, messages, namespace: "mail.telegram" });
+    const values = { name: brand.name, person: plain(label), url: `${publicUrl}/settings` };
+    await sendMail({
+      to: rows[0].email,
+      subject: t("subject", values),
+      text: t("text", values),
+      key: randomUUID(),
+    });
   }
 
   type Done = { shown: { opened?: string; undo?: string | null }; said?: string; dateId?: string };
@@ -214,12 +247,24 @@ export function telegramWebhook(
     const back = onUndo.safeParse(parts);
     if (back.success) {
       const change = back.data[1];
-      const homeId = await homeOf(personId, (db) =>
-        db.select({ id: events.householdId }).from(events).where(eq(events.changeId, change)).limit(1),
+      const [about] = await asPerson(web, personId, (db) =>
+        db
+          .select({ homeId: events.householdId, dateId: events.objectId })
+          .from(events)
+          .where(
+            and(
+              eq(events.changeId, change),
+              eq(events.objectType, "occurrence"),
+              eq(events.action, "update"),
+            ),
+          )
+          .limit(1),
       );
+      if (!about) throw new Refusal("not_found");
+      const { homeId, dateId } = about;
       await homes.countChange(person);
       await homes.enter(person, homeId, true, (at) => undo(at, change));
-      return { shown: {}, said: t("undone") };
+      return { shown: {}, said: t("undone"), dateId };
     }
 
     const pressed = onDate.safeParse(parts);
@@ -236,6 +281,19 @@ export function telegramWebhook(
     }));
     const said = what === "done" && isUnknown ? t("saidNoAmount") : t(`said.${what}`);
     return { shown: { undo: change }, said, dateId };
+  }
+
+  /** The last thing that happened to a date, when this person did it. */
+  async function lastChange(personId: string, dateId: string): Promise<string | null> {
+    const [last] = await asPerson(web, personId, (db) =>
+      db
+        .select({ id: events.changeId, by: events.personId })
+        .from(events)
+        .where(and(eq(events.objectId, dateId), eq(events.objectType, "occurrence")))
+        .orderBy(desc(events.id))
+        .limit(1),
+    );
+    return last?.by === personId ? last.id : null;
   }
 
   async function homeOf(personId: string, look: (db: Db) => PromiseLike<{ id: string }[]>) {
@@ -288,6 +346,14 @@ async function act(
     payment: { amountIdr, paidBy: at.person.id, note: null, partial: false },
   });
   return amountIdr === null;
+}
+
+async function settingsOf(db: Db, personId: string) {
+  const [settings] = await db
+    .select({ locale: personSettings.locale, timeZone: personSettings.timeZone })
+    .from(personSettings)
+    .where(eq(personSettings.personId, personId));
+  return settings;
 }
 
 const isTheirs = (personId: string) => and(eq(channels.personId, personId), eq(channels.kind, "telegram"));

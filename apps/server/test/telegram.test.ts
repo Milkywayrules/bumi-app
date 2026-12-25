@@ -48,9 +48,9 @@ async function newWorld() {
   const app = await newApp({ now, bot });
   const worker = openPool(app.urls.app_worker, "test worker");
   afterAll(() => worker.end());
-  const mails: Mail[] = [];
+  const emails: Mail[] = [];
   const how: Sending = {
-    sendMail: async (mail) => void mails.push(mail),
+    sendMail: async (mail) => void emails.push(mail),
     bot,
     mailPerDay: 1000,
     publicUrl,
@@ -118,7 +118,7 @@ async function newWorld() {
     calls,
     said,
     how,
-    mails,
+    emails,
     post,
     telegram,
     person,
@@ -133,7 +133,8 @@ const channelOf = async (who: Browser) =>
   (await ok(who, "GET", "/channels")).items.find(({ kind }: { kind: string }) => kind === "telegram");
 
 test("a link connects one Telegram account after a question, and works only once", async () => {
-  const { person, telegram, sql } = await newWorld();
+  const app = await newWorld();
+  const { person, telegram, sql } = app;
   const sari = await person("sari");
   expect(await ok(sari, "GET", "/channels")).toMatchObject({
     items: [{ kind: "email" }],
@@ -165,6 +166,23 @@ test("a link connects one Telegram account after a question, and works only once
   const [, old] = await telegram(8).press(`link ${token}`);
   expect(old!.text).toMatch(/^Link ini sudah tidak berlaku/);
   expect(await telegram(8).write(`/start ${token}`)).toMatchObject([{ text: old!.text }]);
+
+  await app.finished();
+  const mail = app.mails.findLast(({ to }) => to === "sari@example.com");
+  expect(mail).toMatchObject({ subject: "Telegram tersambung ke akunmu" });
+  expect(mail!.text).toContain("Telegram Sari baru saja");
+  // A link that was still open ends together with the connection.
+  const open = await tokenFor(sari);
+  await mine.write("/stop");
+  expect((await mine.press(`link ${open}`))[1]!.text).toMatch(/^Link ini sudah tidak berlaku/);
+  expect(await channelOf(sari)).toBeUndefined();
+  await mine.press(`link ${await tokenFor(sari)}`);
+  const { id } = await channelOf(sari);
+  expect((await sari.send("PATCH", `/api/v1/channels/${id}`, { on: false })).status).toBe(404);
+  // An open phone is not enough.
+  await sql("update auth.session set created_at = now() - interval '1 hour'");
+  const again = await sari.send("POST", "/api/v1/channels/telegram-link", { agreed: telegramText });
+  expect(again.body).toMatchObject({ code: "fresh_code_needed" });
 
   // An account that belongs to somebody else is never taken over.
   const bagas = await person("bagas");
@@ -203,7 +221,7 @@ test("only Telegram is heard, once for each update, and only in a private chat",
 });
 
 test("the message of a day has buttons, and one press marks a bill as done", async () => {
-  const { person, connected, work, lastId, mails, sql } = await newWorld();
+  const { person, connected, work, lastId, emails, sql } = await newWorld();
   const sari = await person("sari");
   const path = await home(sari);
   await bill(sari, path, "Listrik @toko");
@@ -222,7 +240,7 @@ test("the message of a day has buttons, and one press marks a bill as done", asy
   });
   expect(message!.text).toContain(publicUrl);
   // The email says the same, and does not know of the other one.
-  expect(mails).toHaveLength(1);
+  expect(emails).toHaveLength(1);
 
   await sql("update app.person_setting set last_active_at = now() - interval '50 days'");
   const id = await lastId();
@@ -241,8 +259,9 @@ test("the message of a day has buttons, and one press marks a bill as done", asy
   expect(rows).toEqual([{ is_here: true }]);
 
   // A second press on the old button changes nothing.
-  const [again] = await mine.press(press("done"), id);
+  const [again, still] = await mine.press(press("done"), id);
   expect(again!.text).not.toContain("Nominalnya");
+  expect(still!.buttons).toEqual(after!.buttons);
   expect((await dates(sari, path))[0]).toMatchObject({ status: "done", paidUnknown: 1 });
 
   const [undone, back] = await mine.press(after!.buttons[0]![1], id);
@@ -315,6 +334,35 @@ test("several bills are a list, and people at home take one from each other", as
   const [stale, now] = await mine.press(`claim ${listrik.id} ${listrik.version}`, id);
   expect(stale!.text).toMatch(/^Baru saja ada yang mengubah ini/);
   expect(now!.text).toContain("Listrik: Tagihan, jatuh tempo Rabu, 20 Januari, diurus Bagas");
+});
+
+test("dates of one thing are told apart, and a long list still fits", async () => {
+  const { person, connected, work, lastId, sql } = await newWorld();
+  const sari = await person("Sari");
+  const path = await home(sari);
+  const schedules = [
+    { clientId: uuid(), title: "Pajak /stop", rule: { ...monthly, everyUnit: "year" } },
+    { clientId: uuid(), title: "Cicilan", rule: { ...monthly, anchorDate: "2026-12-12" } },
+  ];
+  await ok(sari, "POST", `${path}/things`, { clientId: uuid(), kind: "vehicle", name: "Mobil", schedules });
+  const mine = await connected(sari, 7);
+  const [message] = await work();
+  const names = message!.buttons.map(([text]) => text);
+  expect(names[0]).toBe("Mobil: Pajak / stop");
+  expect(new Set(names).size).toBe(names.length);
+  expect(names.filter((name) => /^Mobil: Cicilan \(\d+ \w+\)$/.test(name)).length).toBeGreaterThan(1);
+  const [, opened] = await mine.press(message!.buttons[0]![1], await lastId());
+  expect(opened!.text).toContain("Yang ini: Mobil: Pajak / stop");
+
+  const long = "a.".repeat(40);
+  await sql(`update app.thing set name = '${long}'; update app.schedule set title = '${long}'`);
+  for (let i = 0; i < 12; i++) await bill(sari, path, `${i}${long}`.slice(0, 80));
+  await sql(
+    `update app.schedule set title = '${long}'; update app.occurrence set snoozed_until = '2027-01-14'`,
+  );
+  const [full] = await work("2027-01-14T01:00:00Z");
+  expect(full!.text.length).toBeLessThanOrEqual(4096);
+  expect(full!.text).toMatch(/dan \d+ lagi/);
 });
 
 test("an old button does nothing for somebody who left, or for another account", async () => {

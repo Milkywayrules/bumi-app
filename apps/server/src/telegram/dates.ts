@@ -2,7 +2,7 @@ import { addDays, brand, type Day, dayThatCounts, type Locale } from "@app/contr
 import { loadMessages } from "@app/messages";
 import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { createTranslator } from "use-intl/core";
+import { createFormatter, createTranslator } from "use-intl/core";
 import type { Db } from "../db/as-person.ts";
 import {
   deliveryItems,
@@ -99,19 +99,32 @@ type Shown = { opened?: string | undefined; undo?: string | null };
 
 // Telegram takes 4096 characters, and names can be long.
 const mostLines = 10;
-const mostOnButton = 30;
+const mostLetters = 4096;
+const mostOnButton = 40;
 
-/** A name in a message. Telegram also turns @names into links. */
-export const plain = (name: string) => harmless(name).replaceAll(/[@＠](?=\S)/gu, "$& ");
+/** A name in a message. Telegram also turns @names into links, and /words into commands that one tap sends. */
+export const plain = (name: string) =>
+  harmless(name)
+    .replaceAll(/[@＠](?=\S)/gu, "$& ")
+    .replaceAll(/(?<!\w)\/(?=\w)/gu, "/ ");
 
 /**
  * The message of a day. It says the same as the email, without amounts and without names from the private
  * space, and each date that can be answered has buttons.
  */
-export async function messageOf(
+export async function messageOf(dates: ToldDate[], reader: Reader, shown: Shown = {}): Promise<ChatMessage> {
+  let message: ChatMessage;
+  let lines = mostLines;
+  do message = await written(dates, reader, shown, lines--);
+  while (message.text.length > mostLetters && lines > 0);
+  return message;
+}
+
+async function written(
   dates: ToldDate[],
   { personId, locale, today, url }: Reader,
-  { opened, undo }: Shown = {},
+  { opened, undo }: Shown,
+  most: number,
 ): Promise<ChatMessage> {
   const messages = await loadMessages[locale]();
   const t = createTranslator({ locale, messages, namespace: "telegram.day" });
@@ -119,7 +132,7 @@ export async function messageOf(
   const { when, nameOf } = await wordsForDays(locale, today);
   const shared = dates.filter(({ personal }) => !personal);
   const hidden = dates.filter(({ personal, status }) => personal && status === "open").length;
-  const shown = shared.slice(0, mostLines);
+  const shown = shared.slice(0, most);
   const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;
   const isQuiet = ({ snoozedUntil }: ToldDate) => snoozedUntil !== null && snoozedUntil > today;
   const isMine = ({ claimedBy }: ToldDate) => claimedBy === null || claimedBy === personId;
@@ -140,7 +153,7 @@ export async function messageOf(
     ].filter((part) => part !== false);
     return `${isDone ? "✓" : "•"} ${[line, ...more].join(", ")}`;
   });
-  if (shared.length > mostLines) lines.push(day("more", { count: shared.length - mostLines }));
+  if (shared.length > most) lines.push(day("more", { count: shared.length - most }));
   if (hidden > 0) lines.push(`• ${day("personal", { count: hidden })}`);
 
   const buttonsOf = (date: ToldDate): Button[] => {
@@ -160,27 +173,39 @@ export async function messageOf(
   };
   const open = shown.filter((date) => date.status === "open" && buttonsOf(date).length > 0);
   const one = open.length === 1 ? open[0] : open.find(({ id }) => id === opened);
+  // As short as it can be while no other date here has the same words.
+  const wordsFor = (date: ToldDate) => {
+    const names = open.filter((other) => other.thing === date.thing);
+    if (names.length === 1) return shorten(plain(date.thing), mostOnButton);
+    const same = names.filter((other) => other.title === date.title);
+    const at = same.length > 1 && date.day ? ` (${shortDay(locale, date.day)})` : "";
+    return `${shorten(plain(date.thing), 16)}: ${shorten(plain(date.title), 20)}${at}`;
+  };
   const buttons: Button[][] = undo ? [[{ text: t("undo"), callback_data: `undo ${undo}` }]] : [];
   if (one) {
     buttons.push(...buttonsOf(one).map((button) => [button]));
     if (open.length > 1) buttons.push([{ text: t("back"), callback_data: "list" }]);
   } else {
-    for (const { id, thing } of open)
-      buttons.push([{ text: shorten(plain(thing)), callback_data: `open ${id}` }]);
+    for (const date of open) buttons.push([{ text: wordsFor(date), callback_data: `open ${date.id}` }]);
   }
   const title = left > 0 ? day("subject", { count: left }) : t("nothingLeft");
-  const asks = one
-    ? open.length > 1 && t("which", { thing: plain(one.thing) })
-    : open.length > 1 && t("choose");
+  const asks = one ? open.length > 1 && t("which", { thing: wordsFor(one) }) : open.length > 1 && t("choose");
   return {
     text: [title, lines.join("\n"), asks, t("open", { name: brand.name, url })].filter(Boolean).join("\n\n"),
     buttons,
   };
 }
 
-const shorten = (name: string) => {
+const shorten = (name: string, most: number) => {
   const letters = [...name];
-  return letters.length > mostOnButton ? `${letters.slice(0, mostOnButton - 1).join("")}…` : name;
+  return letters.length > most ? `${letters.slice(0, most - 1).join("")}…` : name;
 };
+
+const shortDay = (locale: Locale, day: Day) =>
+  createFormatter({ locale }).dateTime(new Date(`${day}T00:00:00Z`), {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 
 export const tomorrow = (today: Day) => addDays(today, 1);

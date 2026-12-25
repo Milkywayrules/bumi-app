@@ -641,7 +641,7 @@ export const en = {
     telegramIsOff: "Telegram is disconnected.",
     telegramAsk: "Connect Telegram?",
     telegramAskText:
-      "Messages name the thing, the home and the date, never an amount. Telegram keeps them on its servers outside Indonesia. What only you can see is never named. You can disconnect at any time.",
+      "Messages name the thing and its bill, the home, people who live there and the date, never an amount. News about who joins or becomes an owner is sent too. Telegram keeps them on its servers outside Indonesia. What only you can see is never named. You can disconnect at any time.",
     telegramAgree: "I agree, go on",
     telegramOpenTitle: "Open it in Telegram",
     telegramOpenText:
@@ -774,6 +774,10 @@ export const en = {
       },
       open: "Already done? Mark it in {name}: {url}",
       stop: "Rather not get these emails? Turn them off here: {url}",
+    },
+    telegram: {
+      subject: "Telegram is connected to your account",
+      text: "The Telegram of {person} was just connected to your {name} account. Reminders and news from home now go there too, and can be answered there.\n\nWasn't that you? Disconnect it here: {url}",
     },
     news: {
       wants_to_join: {

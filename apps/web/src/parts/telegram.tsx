@@ -3,14 +3,16 @@ import { useLoaderData, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
-import { Trouble, useSave, useWork } from "../work.tsx";
+import { Trouble, useSave } from "../work.tsx";
 import { QrCode } from "./qr-code.tsx";
+import { SureDialog } from "./sure-dialog.tsx";
 
 /** Messages in a chat, for a person who agreed to that. It is not here when the server has no bot. */
 export function Telegram() {
   const t = useTranslations("settings");
   const { channels } = useLoaderData({ from: "/inside/settings" });
   const [asked, setAsked] = useState(false);
+  const [address, setAddress] = useState<string | null>(null);
   const { busy, problem, save } = useSave();
   const channel = channels.items.find(({ kind }) => kind === "telegram");
   if (!channel && !channels.offers.includes("telegram")) return null;
@@ -42,22 +44,28 @@ export function Telegram() {
         )}
       </div>
       <Trouble problem={problem} />
-      {asked && <Connect onClose={() => setAsked(false)} />}
+      {asked && (
+        <SureDialog
+          title={t("telegramAsk")}
+          text={t("telegramAskText")}
+          action={t("telegramAgree")}
+          work={async () => setAddress((await api.linkTelegram()).address)}
+          onClose={() => setAsked(false)}
+        />
+      )}
+      {address && !asked && <Waiting address={address} onClose={() => setAddress(null)} />}
     </>
   );
 }
 
-function Connect({ onClose }: { onClose: () => void }) {
+/** The answer is given in Telegram, maybe on another device, so the page looks for it. */
+function Waiting({ address, onClose }: { address: string; onClose: () => void }) {
   const t = useTranslations("settings");
   const app = useTranslations("app");
   const say = useMessage();
   const router = useRouter();
-  const [address, setAddress] = useState<string | null>(null);
-  const { busy, problem, run } = useWork();
 
-  // The answer is given in Telegram, maybe on another device, so the page looks for it.
   useEffect(() => {
-    if (!address) return;
     let isOver = false;
     const look = async () => {
       if (document.hidden) return;
@@ -76,38 +84,23 @@ function Connect({ onClose }: { onClose: () => void }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onReturn);
     };
-  }, [address, onClose, router, say, t]);
+  }, [onClose, router, say, t]);
 
   return (
     <Dialog
       open
       onOpenChange={onClose}
-      title={t(address ? "telegramOpenTitle" : "telegramAsk")}
-      description={t(address ? "telegramOpenText" : "telegramAskText")}
+      title={t("telegramOpenTitle")}
+      description={t("telegramOpenText")}
       closeLabel={app("close")}
     >
-      {address ? (
-        <>
-          <ButtonLink wide link={<a href={address} target="_blank" rel="noreferrer" />}>
-            {t("telegramOpen")}
-          </ButtonLink>
-          <QrCode text={address} label={t("telegramQr")} />
-          <p role="status" className="text-center text-ink-quiet">
-            {t("telegramWaiting")}
-          </p>
-        </>
-      ) : (
-        <>
-          <Trouble problem={problem} />
-          <Button
-            wide
-            disabled={busy}
-            onClick={() => void run(async () => setAddress((await api.linkTelegram()).address))}
-          >
-            {t("telegramAgree")}
-          </Button>
-        </>
-      )}
+      <ButtonLink wide link={<a href={address} target="_blank" rel="noreferrer" />}>
+        {t("telegramOpen")}
+      </ButtonLink>
+      <QrCode text={address} label={t("telegramQr")} />
+      <p role="status" className="text-center text-ink-quiet">
+        {t("telegramWaiting")}
+      </p>
     </Dialog>
   );
 }
