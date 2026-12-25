@@ -162,6 +162,7 @@ A broken channel shows a notice in the app, and the message goes to the next wor
 | A person leaves or is removed | Nothing | Access, AI connections and messages stop in the same transaction. A copy, frozen at that moment, waits as a download for 30 days, see below |
 | A household | 30 days, read-only, and everybody is told, also by email. An owner can open it again until then. At once only if nobody else was at home in the last 30 days | Nobody sees it from that moment. The worker erases everything, after all downloads are made |
 | The extra on a logo | Two days after its event | Cleared, so that it says nothing about somebody's belief for longer |
+| What a program asked to delete | 7 days after its 30 minutes are over | The worker deletes the request, with the reason that the program wrote |
 | An account | Nothing | Everything stops at once, see below. An owner first passes the home on or closes it. A home where nobody else lives goes along |
 
 Rules for the worker that erases:

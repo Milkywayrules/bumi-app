@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   addDays,
   addInterval,
+  type AskedDeletion,
   brand,
   type Change,
   type Costs,
@@ -25,7 +26,7 @@ import {
 } from "@app/contract";
 import { Command, CommanderError, Option } from "commander";
 import { Api } from "./api.ts";
-import { oneDate, oneThing, Several } from "./find.ts";
+import { oneDate, oneEntry, oneSchedule, oneThing, Several } from "./find.ts";
 import { clean, codeOf, out, outJson, outTable, say } from "./print.ts";
 import { serverFrom, signIn } from "./sign-in.ts";
 import { exitCodes, Stop } from "./stop.ts";
@@ -125,7 +126,7 @@ function build(): Command {
     const last = await api.inHome<Page<Entry>>("GET", `/entries?${search({ thingId: id, limit: "10" })}`);
     if (last.items.length === 0) return;
     out(`\n${t("lastEntries")}`);
-    outTable(last.items.map(({ content }) => entryRow(content)));
+    outTable(last.items.map((one) => [...entryRow(one.content), codeOf(one)]));
   });
 
   readable("templates").action(({ json }: Json) => {
@@ -172,6 +173,12 @@ function build(): Command {
     .option("--kwh <kwh>", t("options.kwh"), milli)
     .option("--note <text>", t("options.note"))
     .action(logSomething);
+
+  readable("request-delete", "which")
+    .addOption(new Option("--schedule <which>", t("options.schedule")).conflicts("entry"))
+    .option("--entry <code>", t("options.entry"))
+    .option("--reason <text>", t("options.reason"))
+    .action(askToDelete);
 
   readable("costs")
     .addOption(oneOf("--by <what>", t("options.by"), ["month", "thing"]).default("month"))
@@ -220,6 +227,7 @@ const abouts = {
   add: t("commands.add"),
   done: t("commands.done"),
   log: t("commands.log"),
+  "request-delete": t("commands.requestDelete"),
   costs: t("commands.costs"),
   history: t("commands.history"),
 };
@@ -558,6 +566,33 @@ async function logSomething(which: string, { json, on, note, ...more }: Logged):
   );
   if (json) return outJson(saved);
   say(t("logged", { thing: clean(thing.name) }));
+}
+
+type ToDelete = Json & { schedule?: string; entry?: string; reason?: string };
+/** Deletes nothing. The link leads to the page where the person decides. */
+async function askToDelete(which: string, { json, schedule, entry, reason }: ToDelete): Promise<void> {
+  const api = Api.open();
+  const thing = oneThing(await api.all<Thing>("/things"), which);
+  let target: { type: string; id: string; version: number } = { ...thing, type: "things" };
+  if (schedule !== undefined) {
+    const { schedules } = await api.inHome<WholeThing>("GET", `/things/${thing.id}`);
+    target = { ...oneSchedule(schedules, schedule), type: "schedules" };
+  }
+  if (entry !== undefined)
+    target = {
+      ...oneEntry(await api.all<Entry>("/entries", { thingId: thing.id }), entry),
+      type: "entries",
+    };
+  const { type, id, version: seen } = target;
+  const asked = await api.inHome<AskedDeletion>(
+    "POST",
+    "/deletion-requests",
+    { clientId: randomUUID(), targets: [{ type, id, version: seen }], ...(reason && { reason }) },
+    true,
+  );
+  if (json) return outJson(asked);
+  say(t("notDeletedYet"));
+  out(asked.url);
 }
 
 /** Runs one command and returns its exit code. Results go to stdout, everything else to stderr. */

@@ -13,7 +13,7 @@ You look for ways that a change could expose or harm a household that trusts us.
 3. Check access for each record from another household's account, secrets in code and logs, and new dependencies.
 4. For personal data, check what is collected, who can see it, what appears on a locked phone, and when it is deleted.
 5. Report each finding with a realistic attack, its effect, how sure you are and the smallest fix.
-6. Read the pull request description last, and test its claims.
+6. Read the draft of the pull request description last, and test its claims.
 7. After a fix, read the fix. Name the commit you read, and say what you did not check.
 
 ## Never

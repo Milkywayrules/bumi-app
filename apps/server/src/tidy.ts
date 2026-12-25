@@ -24,6 +24,8 @@ export async function tidy(pool: Pool): Promise<void> {
       answers as (delete from auth.oauth_consent where reference_id not in (select id from alive))
     delete from auth.oauth_refresh_token where expires_at < now() or reference_id not in (select id from alive)
   `);
+  // Nobody can decide them any more. They hold words of a program, so they do not stay.
+  await pool.query("delete from app.deletion_request where expires_at < now() - interval '7 days'");
   // The oldest backup is 35 days old, so nobody has to repeat these any more.
   await pool.query("delete from app.journal where copied_at < now() - interval '60 days'");
   await pool.query("delete from app.telegram_link where expires_at < now()");

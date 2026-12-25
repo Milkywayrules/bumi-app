@@ -7,6 +7,7 @@ import type {
   Channel,
   ChannelList,
   Connection,
+  DeletionRequest,
   Device,
   Download,
   DueDate,
@@ -223,6 +224,11 @@ export const api = {
     send<void>("POST", `/homes/${home}/${type}/${id}/restore`, version === null ? undefined : { version }),
   erase: (home: string, type: BinItem["type"], id: string) =>
     send<void>("POST", `/homes/${home}/${type}/${id}/erase`),
+
+  deletionRequest: (home: string, id: string) =>
+    ask<DeletionRequest>(`/homes/${home}/deletion-requests/${id}`),
+  answerDeletion: (home: string, id: string, answer: "confirm" | "refuse") =>
+    send<DeletionRequest>("POST", `/homes/${home}/deletion-requests/${id}/${answer}`),
 
   deleteFile: (home: string, id: string) => send<void>("POST", `/homes/${home}/files/${id}/delete`),
   addFile: (

@@ -12,6 +12,7 @@ import { claimsCommands } from "../commands/claims.ts";
 import { closingCommands } from "../commands/closing.ts";
 import { costsCommands } from "../commands/costs.ts";
 import { datesCommands } from "../commands/dates.ts";
+import { deletionsCommands } from "../commands/deletions.ts";
 import { entriesCommands } from "../commands/entries.ts";
 import { downloadsCommands } from "../commands/downloads.ts";
 import { filesCommands, isUpload } from "../commands/files.ts";
@@ -126,6 +127,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   historyCommands(atHome);
   if (needs.bot) telegramWebhook(app, needs.bot, homes, needs, now);
   binCommands(atHome);
+  deletionsCommands(atHome, needs.publicUrl, mustBeFresh);
   shareCommands(homes);
   closingCommands(atHome, mustBeFresh);
   claimsCommands(atHome, mustBeFresh);

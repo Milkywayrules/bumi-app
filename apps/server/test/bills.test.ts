@@ -811,6 +811,13 @@ test("for a stranger, somebody who left and somebody who waits, the home does no
     "GET /history": undefined,
     [`POST /history/${history.items[0].id}/undo`]: undefined,
     "GET /bin": undefined,
+    "POST /deletion-requests": {
+      clientId: uuid(),
+      targets: [{ type: "things", id: thing.id, version: thing.version }],
+    },
+    [`GET /deletion-requests/${uuid()}`]: undefined,
+    [`POST /deletion-requests/${uuid()}/confirm`]: undefined,
+    [`POST /deletion-requests/${uuid()}/refuse`]: undefined,
     [`POST /files/${file.id}/delete`]: undefined,
     [`POST /files/${file.id}/restore`]: undefined,
   };

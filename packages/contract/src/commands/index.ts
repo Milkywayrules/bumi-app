@@ -1,6 +1,7 @@
 export * from "./connections.ts";
 export * from "./costs.ts";
 export * from "./dates.ts";
+export * from "./deletions.ts";
 export * from "./downloads.ts";
 export * from "./entries.ts";
 export * from "./files.ts";

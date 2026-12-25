@@ -1,4 +1,4 @@
-import type { DueDate, Thing } from "@app/contract";
+import type { DueDate, Entry, Schedule, Thing } from "@app/contract";
 import { clean, codeOf } from "./print.ts";
 import { Stop } from "./stop.ts";
 import { t } from "./words.ts";
@@ -12,7 +12,7 @@ function match<Item>(items: Item[], which: string, named: (item: Item) => Named)
   const ways = [
     all.filter(({ ids }) => ids.includes(wanted)),
     all.filter(({ ids }) => /^[\da-f]{6}$/.test(wanted) && ids.some((id) => id.endsWith(wanted))),
-    all.filter(({ name }) => name.toLowerCase() === wanted),
+    all.filter(({ name }) => wanted !== "" && name.toLowerCase() === wanted),
     all.filter(({ name }) => wanted !== "" && name.toLowerCase().includes(wanted)),
   ];
   return (ways.find((found) => found.length > 0) ?? []).map(({ item }) => item);
@@ -45,6 +45,24 @@ const ofThing = (thing: Pick<Thing, "id" | "name">): Named => ({
 });
 export const oneThing = <Item extends Pick<Thing, "id" | "name">>(items: Item[], which: string): Item =>
   onlyOne(match(items, which, ofThing), which, ofThing);
+
+const ofSchedule = (one: Pick<Schedule, "id" | "title">): Named => ({
+  ids: [one.id],
+  name: one.title,
+  row: [one.title, codeOf(one)],
+});
+export const oneSchedule = <Item extends Pick<Schedule, "id" | "title">>(
+  items: Item[],
+  which: string,
+): Item => onlyOne(match(items, which, ofSchedule), which, ofSchedule);
+/** An entry has no name, so only its code tells which one it is. */
+const ofEntry = (one: Entry): Named => ({
+  ids: [one.id],
+  name: "",
+  row: [one.content.happenedOn, codeOf(one)],
+});
+export const oneEntry = (items: Entry[], which: string): Entry =>
+  onlyOne(match(items, which, ofEntry), which, ofEntry);
 
 type Row = { thing: Pick<Thing, "id" | "name">; date: DueDate | null };
 const rowOf = ({ thing, date }: Row) =>

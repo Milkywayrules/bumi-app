@@ -186,7 +186,8 @@ if command -v node >/dev/null; then
   node scripts/build-crew.mjs --check || failed=1
   node --test scripts/build-crew.test.mjs >/dev/null || fail "the tests of build-crew.mjs fail. Run: node --test scripts/build-crew.test.mjs"
   node scripts/check-layout.mjs >/dev/null || fail "the layout check fails. Run: node scripts/check-layout.mjs"
-  node --test .claude/skills/bumi-check-design/scripts/look.test.mjs >/dev/null || fail "the tests of look.mjs fail. Run: node --test .claude/skills/bumi-check-design/scripts/look.test.mjs"
+  # What it said is shown, because on a slow computer it can fail once and then never again.
+  said="$(node --test .claude/skills/bumi-check-design/scripts/look.test.mjs 2>&1)" || { echo "$said" >&2; fail "the tests of look.mjs fail. Run: node --test .claude/skills/bumi-check-design/scripts/look.test.mjs"; }
 else
   fail "node is needed to check the crew files and the design tool"
 fi
