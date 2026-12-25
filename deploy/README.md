@@ -89,7 +89,7 @@ Try this on staging first. Stored copies are named after their time, such as `ho
    psql --set ON_ERROR_STOP=1 --host <host> --username <administrator> --password --dbname <new name> --file /tmp/backup.sql
    ```
 
-   At the end it lists homes that have no owner now, because the new one was named after this copy. Give each the oldest member who still lives there as owner: `update app.membership set role = 'owner' where household_id = '…' and person_id = '…' and approved_at is not null and left_at is null;`
+   At the end it lists homes that have no owner now, because the new one was named after this copy. Where nobody lives there either, the worker closes the home within an hour and erases it after 30 days. That is right for a home that ended, but somebody can also have moved in after this copy, so keep the list in case they ask. Give each of the others the oldest member who still lives there as owner: `update app.membership set role = 'owner' where household_id = '…' and person_id = '…' and approved_at is not null and left_at is null;`
 
    Then remove both files, also when a step failed: `rm /tmp/backup /tmp/backup.sql`
 

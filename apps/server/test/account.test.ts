@@ -83,7 +83,13 @@ test("an account ends with what only that person had, and the others keep theirs
   expect(await codeOf(sari, "POST", "/me/delete")).toBe("fresh_code_needed");
   await admin.query("update auth.session set created_at = now()");
   const other = await newBrowser().signIn(sari.email);
+  await admin.query(
+    `insert into app.ai_connection (household_id, person_id, via, oauth_client, client_name, can_write)
+     values ($1, $2, 'cli', 'x', 'Laptop Sari', false)`,
+    [shared.id, sari.id],
+  );
   await ok(sari, "POST", "/me/delete");
+  expect(await count(`app.person where id = '${sari.id}' and name is null`)).toBe(1);
 
   // Out everywhere at once, and the address can start again with nothing.
   for (const browser of [sari.browser, other])
@@ -105,6 +111,7 @@ test("an account ends with what only that person had, and the others keep theirs
   expect(await count(`app.person where id = '${sari.id}' and name is null and erased_at is not null`)).toBe(
     1,
   );
+  expect(await count("app.ai_connection where client_name <> ''")).toBe(0);
   // What the others see stays.
   expect((await ok(bagas, "GET", `/homes/${shared.id}/things/${thing.id}`)).name).toBe("Listrik");
   const { items } = await ok(bagas, "GET", `/homes/${shared.id}/members`);
@@ -133,12 +140,16 @@ test("nobody leaves others without an owner, unless the home is closing", async 
 
 test("with another owner it goes, and a home where somebody just left keeps its 30 days", async () => {
   const [sari, bagas] = [await signIn("sari"), await signIn("bagas")];
+  const closing = await newHome(sari, "Tutup");
+  await ok(sari, "POST", `/homes/${closing.id}/close`, { atOnce: false });
   const [two, empty] = [await newHome(sari, "Berdua"), await newHome(sari, "Kosong")];
   await letIn(two, bagas, "owner");
   await letIn(empty, bagas);
   await ok(bagas, "POST", `/homes/${empty.id}/members/${bagas.id}/leave`);
-  expect(await goes(sari)).toEqual({ Berdua: "leave", Kosong: "erase" });
+  expect(await goes(sari)).toEqual({ Tutup: "erase", Berdua: "leave", Kosong: "erase" });
   await ok(sari, "POST", "/me/delete");
+  // The backups hear of it at once, also when the home was closing already.
+  expect(await count(`app.journal where object ->> 'id' = '${closing.id}'`)).toBe(1);
   await work();
   const open = "erase_after between now() + interval '29 days' and now() + interval '31 days'";
   expect(await count(`app.household where id = '${empty.id}' and ${open}`)).toBe(1);

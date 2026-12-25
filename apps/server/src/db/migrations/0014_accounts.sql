@@ -18,8 +18,8 @@ begin
   if me is null or app.connection_id() is not null then raise exception 'only a signed-in person' using errcode = '42501'; end if;
   update app.person_setting set erase_requested_at = now() where person_id = me and erase_requested_at is null;
   if not found then return; end if;
-  -- The person first and then the homes, as everywhere, or two people could wait for each other. Nobody comes in
-  -- or leaves until this is done.
+  -- The person first and then the homes, as when somebody is let in or leaves, or both could wait for each other.
+  -- Nobody comes in or leaves until this is done.
   perform from app.membership where person_id = me and left_at is null order by household_id for update;
   perform from app.household where id in (select household_id from app.membership where person_id = me and left_at is null) order by id for update;
   update app.household h set deleted_at = coalesce(h.deleted_at, now()), erase_after = case
@@ -94,6 +94,20 @@ begin
     end if;
   end if;
   return null;
+end $$;
+
+-- As before, and it waits for the last owner who erases their account at the same moment.
+create or replace function app.reopen_household(home uuid) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.must_be_person();
+  perform from app.household where id = home for update;
+  update app.household set deleted_at = null, erase_after = null where id = home and app.i_own(home) and erase_after > now();
+  if not found then return false; end if;
+  -- Only inside the app. An email that says so could be the last one, after the home closes again.
+  insert into app.delivery (person_id, kind, slot, notice)
+    select m.person_id, 'notice', gen_random_uuid()::text, jsonb_build_object('code', 'home_stays_open', 'home', home) from app.membership m
+    where m.household_id = home and m.person_id <> app.person_id() and m.approved_at is not null and m.left_at is null;
+  return true;
 end $$;
 
 alter function app.homes_without_me() owner to app_definer;
