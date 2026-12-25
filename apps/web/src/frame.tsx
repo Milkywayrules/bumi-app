@@ -58,7 +58,7 @@ function Outside() {
   );
 }
 
-function Inside({ session: { me, home } }: { session: Session }) {
+function Inside({ session: { me, home, waiting } }: { session: Session }) {
   const t = useTranslations("menu");
   const navigate = useNavigate();
   return (
@@ -74,10 +74,10 @@ function Inside({ session: { me, home } }: { session: Session }) {
         add={{ label: t("add"), onClick: () => void navigate({ to: "/add" }), tour: "add" }}
       />
       <div className="min-w-0 flex-1 pb-[calc(min(7rem,30vw)+env(safe-area-inset-bottom))] md:pb-10">
-        <header className="mx-auto flex max-w-5xl items-center gap-2.5 px-4 pt-3 md:px-8 md:pt-6">
+        <header className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2.5 px-4 pt-3 md:px-8 md:pt-6">
           <Logo look={me.logo} extra={me.logoExtra ?? undefined} className="size-9" />
-          <p className="min-w-0 flex-1 font-bold wrap-anywhere">{home?.name ?? brand.name}</p>
-          <ToReminders />
+          <p className="flex-[1_1_6rem] font-bold wrap-anywhere">{home?.name ?? brand.name}</p>
+          <ToReminders isWaiting={waiting.length > 0} />
         </header>
         <main id="content" tabIndex={-1} className="mx-auto max-w-5xl px-4 py-3 md:px-8 md:py-5">
           {home?.erasedOn && <Closing on={home.erasedOn} />}
@@ -89,13 +89,13 @@ function Inside({ session: { me, home } }: { session: Session }) {
 }
 
 /** Only on the first page. Somebody who was removed from their only home finds the reason there. */
-function ToReminders() {
+function ToReminders({ isWaiting }: { isWaiting: boolean }) {
   const t = useTranslations("overview");
   const data = useMatch({ from: "/", shouldThrow: false })?.loaderData;
-  // Somebody new has nothing to read yet.
-  if (!data || (!data.overview && data.unread === 0)) return null;
+  // Somebody new, without a home, has nothing to read yet.
+  if (!data || (!data.overview && !isWaiting && data.unread === 0)) return null;
   return (
-    <Link to="/reminders" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 font-bold">
+    <Link to="/reminders" className="ms-auto inline-flex min-h-11 items-center gap-1.5 font-bold">
       <Icon name="bell" />
       {t("reminders", { count: data.unread })}
     </Link>

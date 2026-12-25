@@ -27,3 +27,12 @@ export const Shelf: Story = {
     </DateShelf>
   ),
 };
+export const LongNameAmongOthers: Story = {
+  render: () => (
+    <DateShelf label="Tanggal berikutnya">
+      <DateCard item="gatehouse" name="IPL" number={28} unit="Desember" link={link} />
+      <DateCard item="receipt" name="Iuran keamanan cluster Melati" number={30} unit="Desember" link={link} />
+      <DateCard item="router" name="Internet" number={5} unit="Januari" link={link} />
+    </DateShelf>
+  ),
+};

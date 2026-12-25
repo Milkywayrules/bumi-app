@@ -69,3 +69,23 @@ for (const [locale, pages] of Object.entries(titles) as [Locale, Record<string, 
         await test.step(path, () => looksRight(page));
       }
     });
+
+test("a small phone shows the next date without scrolling, and large text still fits", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  await page.goto("/");
+  const number = page
+    .getByRole("list", { name: "Tanggal berikutnya" })
+    .getByText("20", { exact: true })
+    .first();
+  const top = (await number.boundingBox())!.y;
+  const menu = (await page.getByRole("navigation").boundingBox())!.y;
+  expect(menu - top, "enough of the number to read it").toBeGreaterThan(60);
+
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: "Pengingat" })).toBeVisible();
+  expect((await header.boundingBox())!.height, "the name does not stand letter by letter").toBeLessThan(260);
+  await looksRight(page);
+});

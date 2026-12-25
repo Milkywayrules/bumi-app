@@ -33,7 +33,7 @@ export function Reminders() {
     <Page title={t("title")}>
       {items.length > 0 && <p className="mt-3 text-ink-quiet">{t("text")}</p>}
       {notices.length > 0 && <News notices={notices} />}
-      {items.length === 0 && (
+      {items.length + notices.length === 0 && (
         <div className="mt-6">
           <Empty face="asleep">{t("none")}</Empty>
         </div>

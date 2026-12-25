@@ -80,7 +80,7 @@ function Attention({ overview, members }: { overview: Together; members: Member[
   const household = householdOf(nearest.homeId);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6 md:gap-8">
       <Scene
         item={itemOf(nearest.thing)}
         title={<PageTitle title={lead} tab={menu("home")} />}
