@@ -13,7 +13,7 @@ import { openPush } from "./push/service.ts";
 import { planEverySchedule } from "./reminders/dates.ts";
 import { messagesLeft } from "./reminders/late.ts";
 import { openSigner } from "./reminders/stop-link.ts";
-import { planSummaries, sendSummaries } from "./reminders/summaries.ts";
+import { planSummaries, sendSummaries, sendToBrowsers } from "./reminders/summaries.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
 import { openBot } from "./telegram/bot.ts";
@@ -73,6 +73,7 @@ await start("worker", async () => {
         log("messages are late or dates are missing");
       }
     }),
+    repeat("browser messages", 30_000, (stopped) => sendToBrowsers(pool, sending, stopped)),
     repeat("mail", Math.min(hour, signEvery * 12), async () => {
       if (await enoughEmailLeft(pool, settings.MAIL_PER_DAY)) await signOfLife(settings, "mail");
       else log("most emails of today are gone");

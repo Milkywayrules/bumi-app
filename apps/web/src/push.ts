@@ -23,7 +23,7 @@ function kept(): Kept | null {
     const [person, address] = (localStorage.getItem(place) ?? "").split(" ");
     return person && address ? { person, address } : null;
   } catch {
-    return null; // Then they stay on for as long as the browser keeps the address.
+    return null; // Such a browser cannot show reminders either.
   }
 }
 function keep(what: Kept | null) {
@@ -94,14 +94,18 @@ export async function turnOnPush(
   how: Pick<Connecting, "key" | "isBroken">,
 ): Promise<"on" | "refused" | "failed"> {
   if ((await Notification.requestPermission()) !== "granted") return "refused";
+  turningOn = true;
   try {
     await connect(person, how);
     rememberAsked();
     return "on";
   } catch (error) {
-    // A browser can refuse for reasons of its own, such as a private window or no connection to its company.
-    if (!(error instanceof ApiError)) return "failed";
+    // A browser can refuse for reasons of its own, such as a private window or no connection to its company. And
+    // our server refuses the address of a company that it does not know.
+    if (!(error instanceof ApiError) || error.code === "invalid") return "failed";
     throw error;
+  } finally {
+    turningOn = false;
   }
 }
 
@@ -145,19 +149,38 @@ export function rememberAsked() {
   }
 }
 
+let turningOn = false;
+const hashOf = async (address: string) => {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(address)));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace("=", "");
+};
+
 /**
- * A browser changes its address now and then, and a session ends. This turns the reminders on again, and says
- * whether it did.
+ * Makes the server and this browser agree again, and says whether something changed. A browser gets another
+ * address now and then, and a session ends. Then the reminders are turned on again for the same person. When
+ * this browser does not show them, but the server sends them somewhere for it, that ends.
  */
 export async function keepPush(person: string): Promise<boolean> {
   const before = kept();
-  if (before?.person !== person || pushNeeds() !== "nothing" || Notification.permission !== "granted")
-    return false;
+  // Somebody else is here now, so nothing of the last person shows up any more.
+  if (before && before.person !== person) await forgetPush();
+  const start = kept()?.address;
+  // A press can come in between, and it wins.
+  const isWanted = () => !turningOn && kept()?.address === start;
   const { items, pushKey }: ChannelList = await api.channels();
+  const mine = items.find(({ isThis }) => isThis);
+  const canShow = pushNeeds() === "nothing" && Notification.permission === "granted";
+  if (!start || !canShow) {
+    if (!mine || !isWanted()) return false;
+    await api.disconnect(mine.id);
+    return true;
+  }
   const here = await navigator.serviceWorker.getRegistration();
-  const now = await here?.pushManager.getSubscription();
-  const status = items.find(({ isThis }) => isThis)?.status;
-  if (!pushKey || (status === "on" && now?.endpoint === before.address)) return false;
-  const isWanted = () => kept()?.address === before.address;
-  return isWanted() && connect(person, { key: pushKey, isBroken: status === "broken", isWanted });
+  const now = (await here?.pushManager.getSubscription())?.endpoint;
+  const isRight = mine?.status === "on" && now === start && mine.addressHash === (await hashOf(now));
+  if (!pushKey || isRight || !isWanted()) return false;
+  return connect(person, { key: pushKey, isBroken: mine?.status === "broken", isWanted });
 }

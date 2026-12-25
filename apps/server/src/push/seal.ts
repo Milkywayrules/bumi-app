@@ -1,12 +1,4 @@
-import {
-  createCipheriv,
-  createECDH,
-  createHmac,
-  hkdfSync,
-  type KeyObject,
-  randomBytes,
-  sign,
-} from "node:crypto";
+import { createCipheriv, createECDH, hkdfSync, type KeyObject, randomBytes, sign } from "node:crypto";
 
 /** What a browser gave us: its public key and a secret, both in base64url. */
 export type BrowserKeys = { key: string; secret: string };
@@ -70,7 +62,3 @@ export function passFor(origin: string, publicUrl: string, key: KeyObject, now: 
   const signed = sign("sha256", Buffer.from(what), { key, dsaEncoding: "ieee-p1363" });
   return `${what}.${signed.toString("base64url")}`;
 }
-
-/** A name for a message that says nothing about it. A repeat with the same name takes its place. */
-export const topicOf = (text: string) =>
-  createHmac("sha256", "topic").update(text).digest("base64url").slice(0, 32);

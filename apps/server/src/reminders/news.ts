@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { createFormatter, createTranslator } from "use-intl/core";
 import type { PushMessage } from "../push/service.ts";
 import type { ChatMessage } from "../telegram/bot.ts";
-import { harmless, plain } from "./text.ts";
+import { harmless, plain, short } from "./text.ts";
 
 type News = {
   code: Exclude<(typeof noticeCodes)[number], "home_stays_open">;
@@ -81,7 +81,7 @@ export async function chatOfNews(news: News, words: Words): Promise<ChatMessage>
 
 /** The same news in a browser. The screen shows it in two parts. */
 export async function pushOfNews(news: News, words: Words): Promise<PushMessage> {
-  const { t, values } = await wordsOf(news, words, harmless);
+  const { t, values } = await wordsOf(news, words, short);
   return {
     title: t(`${news.code}.subject`),
     body: t(`${news.code}.text`, values),

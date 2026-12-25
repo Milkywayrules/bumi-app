@@ -65,8 +65,12 @@ export type Channel = z.infer<typeof channel>;
 
 /** With the channels that this server has, so that nobody is offered one that cannot work. */
 export const channelList = listOf(
-  // The browser that asks, when its own messages are on.
-  channel.extend({ isThis: z.boolean() }),
+  channel.extend({
+    /** The browser that asks, when its own messages are on. */
+    isThis: z.boolean(),
+    /** SHA-256 of the address that its messages go to, so that the browser can see whether that is its own. */
+    addressHash: z.string().nullable(),
+  }),
 ).extend({
   offers: z.array(z.enum(["telegram"])),
   /** What a browser needs before it lets us send. Null while this server cannot. */

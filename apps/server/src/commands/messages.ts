@@ -175,7 +175,10 @@ export function messagesCommands(
           .where(eq(channels.personId, person.id))
           .orderBy(asc(channels.id));
         return {
-          items: rows.map((row) => ({ ...row, isThis: sessionOf(row) === person.sessionId })),
+          items: rows.map((row) => {
+            const isThis = sessionOf(row) === person.sessionId;
+            return { ...row, isThis, addressHash: isThis ? row.externalId : null };
+          }),
           offers: bot ? ["telegram" as const] : [],
           pushKey: await pushKey(),
         };
@@ -227,7 +230,12 @@ export function messagesCommands(
       // For the person and not for the browser, because somebody can turn it off and on to get a new one.
       await mustBeFew(web, seal("push test", person.id), 10, hour);
       await asPerson(web, person.id, async (db) => {
-        if ((await db.$count(channels, and(isPush(person.id), eq(channels.id, params.id)))) === 0)
+        if (
+          (await db.$count(
+            channels,
+            and(isPush(person.id), eq(channels.id, params.id), eq(channels.status, "on")),
+          )) === 0
+        )
           throw new Refusal("not_found");
         await db.execute(sql`select app.send_test(${params.id})`);
       });

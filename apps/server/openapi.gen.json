@@ -1976,6 +1976,12 @@
                           },
                           "isThis": {
                             "type": "boolean"
+                          },
+                          "addressHash": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -1983,7 +1989,8 @@
                           "kind",
                           "label",
                           "status",
-                          "isThis"
+                          "isThis",
+                          "addressHash"
                         ]
                       }
                     },

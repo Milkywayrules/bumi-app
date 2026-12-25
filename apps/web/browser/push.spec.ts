@@ -1,3 +1,4 @@
+import { createECDH } from "node:crypto";
 import { brand } from "@app/contract";
 import {
   type Ask,
@@ -22,7 +23,7 @@ async function withPush(page: Page) {
     } catch {
       // The empty page before the first one has no storage.
     }
-    Object.defineProperty(Notification, "permission", { get: () => permission });
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
     Notification.requestPermission = async () => {
       permission = "granted";
       localStorage.setItem("test-permission", permission);
@@ -51,6 +52,9 @@ async function withPush(page: Page) {
       const address = localStorage.getItem(place);
       return address ? make(address) : null;
     };
+    ServiceWorkerRegistration.prototype.getNotifications = async () => [
+      { close: () => localStorage.setItem("test-closed", "1") } as unknown as Notification,
+    ];
     PushManager.prototype.getSubscription = old;
     PushManager.prototype.subscribe = async () => {
       const address =
@@ -153,14 +157,57 @@ test("after a session that ended, only the same person gets the reminders back",
     await ask("POST", `/devices/${mine.id}/off`);
   };
   await signOutFromAfar();
-  const other = await signedIn(page);
-  await page.goto("/settings");
-  await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
-  expect(await pushOf(other.ask)).toEqual([]);
   const same = await signedIn(page, { email });
   await page.goto("/settings");
   await expect(page.getByRole("button", { name: "Matikan" })).toBeVisible();
   expect(await pushOf(same.ask)).toHaveLength(1);
+  await signOutFromAfar();
+
+  // Somebody else signs in on this phone, and the last reminders go away.
+  const other = await signedIn(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
+  await expect.poll(() => addressHere(page)).toBeNull();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("test-closed"))).toBe("1");
+  expect(await pushOf(other.ask)).toEqual([]);
+  await signedIn(page, { email });
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
+});
+
+test("reminders that go to a browser of somebody else come back or end", async ({ page }) => {
+  await withPush(page);
+  const { ask } = await signedIn(page);
+  const steal = async () => {
+    const key = createECDH("prime256v1").generateKeys("base64url");
+    const address = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`;
+    return (await ask("POST", "/channels", { address, key, secret: "A".repeat(22) })).id as string;
+  };
+  await steal();
+  await page.goto("/settings");
+  await expect.poll(async () => (await pushOf(ask)).length).toBe(0);
+  await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
+
+  await turnOn(page);
+  const theirs = await steal();
+  await page.reload();
+  await expect.poll(async () => (await pushOf(ask))[0]?.id).not.toBe(theirs);
+  expect(await pushOf(ask)).toHaveLength(1);
+});
+
+test("saying no to the browser says what to do", async ({ page }) => {
+  await withPush(page);
+  await page.addInitScript(() => {
+    let permission = "default";
+    Object.defineProperty(Notification, "permission", { get: () => permission });
+    Notification.requestPermission = async () => (permission = "denied") as "denied";
+  });
+  const { ask } = await signedIn(page);
+  await newHome(ask, january);
+  await runWorker();
+  await page.goto("/reminders");
+  await page.getByRole("button", { name: "Nyalakan" }).click();
+  await expect(page.getByText(/^Browser ini memblokir pemberitahuan/)).toBeVisible();
 });
 
 test("a browser that the company forgot gets a new address", async ({ page }) => {

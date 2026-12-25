@@ -3,12 +3,12 @@ import { brand, limits } from "@app/contract";
 import { expect, test, vi } from "vitest";
 import { openPool } from "../src/db/pool.ts";
 import { areKeys, sealFor } from "../src/push/seal.ts";
-import { isPushAddress, openPush } from "../src/push/service.ts";
+import { isPushAddress, openPush, PushError } from "../src/push/service.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
 import { messagesLeft } from "../src/reminders/late.ts";
-import { planSummaries, type Sending, sendSummaries } from "../src/reminders/summaries.ts";
+import { planSummaries, type Sending, sendSummaries, sendToBrowsers } from "../src/reminders/summaries.ts";
 import { tidy } from "../src/tidy.ts";
-import { type Browser, newApp, ok, publicUrl } from "./client.ts";
+import { type Browser, idOf, newApp, ok, publicUrl } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
@@ -64,11 +64,12 @@ async function newWorld() {
     world.clock = clock;
     expect(await planSummaries(worker, new Date(clock))).toBe(0);
     await sendSummaries(worker, how);
+    await sendToBrowsers(worker, how);
     return sent.splice(0);
   };
   const sari = await app.newBrowser().signIn("sari@example.com");
   const home = await ok(sari, "POST", "/homes", { name: "Rumah", timeZone: "Asia/Jakarta" });
-  const bill = (name: string, homeId = home.id) =>
+  const bill = (name: string, homeId = home.id, title = "Tagihan") =>
     ok(sari, "POST", `/homes/${homeId}/things`, {
       clientId: crypto.randomUUID(),
       kind: "utility",
@@ -76,7 +77,7 @@ async function newWorld() {
       schedules: [
         {
           clientId: crypto.randomUUID(),
-          title: "Tagihan",
+          title,
           rule: { mode: "fixed", anchorDate: "2027-01-20", everyN: 1, everyUnit: "month" },
           expectedIdr: 486_000,
         },
@@ -175,7 +176,6 @@ test("a browser gets the message of the day, and only that browser can read it",
       Buffer.from(signature!, "base64url"),
     ),
   ).toBe(true);
-  expect(one!.headers["Topic"]).toMatch(/^[\w-]{32}$/);
   // Nothing new later that day, and nothing about it in a log.
   expect(await at("2027-01-13T05:00:00Z")).toEqual([]);
   expect(lines.join("")).not.toMatch(/Listrik|fcm\.googleapis/);
@@ -207,7 +207,7 @@ test("a phone that was off for a day still gets that day, and reads the date", a
       title: "Listrik: Tagihan, jatuh tempo Rabu, 20 Januari",
     });
   // With one name, the second would throw away the first at the company.
-  expect(first!.headers["Topic"]).not.toBe(second!.headers["Topic"]);
+  expect(first!.headers).not.toHaveProperty("Topic");
   expect(Number(first!.headers["TTL"])).toBe(3 * 24 * 60 * 60);
   // Apple wants the same pass again for a while.
   expect(second!.headers["Authorization"]).toBe(first!.headers["Authorization"]);
@@ -227,20 +227,80 @@ test("a session that runs out ends the messages, and signing in again brings the
   expect(await at("2027-01-19T01:00:00Z")).toHaveLength(1);
 });
 
-test("a browser that refuses holds back no email and rings no alarm, but three of them do", async () => {
-  const { sari, at, bill, world, worker, newBrowser, how } = await newWorld();
-  const mails: string[] = [];
-  how.sendMail = async ({ to }) => void mails.push(to);
+test("a browser that refuses rings no alarm, but those of three people do", async () => {
+  const { sari, at, bill, world, worker, newBrowser, home, letIn } = await newWorld();
   world.answer = () => new Response(null, { status: 403 });
   await ok(sari, "POST", "/channels", phone().body);
   await bill("Listrik");
   expect(await at()).toHaveLength(1);
-  expect(mails).toEqual(["sari@example.com"]);
   expect(await messagesLeft(worker)).toBe(true);
   for (let nr = 0; nr < 2; nr++)
     await ok(await newBrowser().signIn("sari@example.com"), "POST", "/channels", phone().body);
   expect(await at("2027-01-19T01:00:00Z")).toHaveLength(3);
+  expect(await messagesLeft(worker)).toBe(true);
+  for (const name of ["bagas", "mia"]) {
+    const browser = await newBrowser().signIn(`${name}@example.com`);
+    await letIn(home.id, await idOf(browser));
+    await ok(browser, "POST", "/channels", phone().body);
+  }
+  expect((await at("2027-01-20T01:00:00Z")).length).toBeGreaterThanOrEqual(5);
   expect(await messagesLeft(worker)).toBe(false);
+});
+
+test("a company that does not answer holds back no email, and no other person for long", async () => {
+  const { sari, bill, worker, newBrowser, how, home, letIn, world, adminUrl } = await newWorld();
+  const mails: string[] = [];
+  how.sendMail = async ({ to }) => void mails.push(to);
+  const slow: string[] = [];
+  how.sendPush = ({ url }) => (slow.push(url), Promise.reject(new PushError("no_answer")));
+  await ok(sari, "POST", "/channels", phone().body);
+  for (let nr = 0; nr < 3; nr++)
+    await ok(await newBrowser().signIn("sari@example.com"), "POST", "/channels", phone().body);
+  const bagas = await newBrowser().signIn("bagas@example.com");
+  await letIn(home.id, await idOf(bagas));
+  const his = phone();
+  await ok(bagas, "POST", "/channels", his.body);
+  await bill("Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  await sendSummaries(worker, how);
+  expect([mails.toSorted(), slow]).toEqual([["bagas@example.com", "sari@example.com"], []]);
+  // One try for each of them, and the other three browsers wait.
+  await sendToBrowsers(worker, how);
+  expect(slow).toHaveLength(2);
+  expect(slow).toContain(his.address);
+  const waiting = "select count(*)::int as n from app.delivery where status = 'waiting' and send_at > now()";
+  expect(await query(adminUrl, waiting)).toEqual([{ n: 3 }]);
+});
+
+test("after two minutes the rest waits for the next time", async () => {
+  const { sari, bill, worker, newBrowser, how, world } = await newWorld();
+  for (const who of [sari, await newBrowser().signIn("sari@example.com")])
+    await ok(who, "POST", "/channels", phone().body);
+  await bill("Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  let later = 0;
+  let sent = 0;
+  const now = performance.now.bind(performance);
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now() + later);
+  how.sendPush = async () => void (sent++, (later += 121_000));
+  await sendToBrowsers(worker, how);
+  expect(sent).toBe(1);
+  await sendToBrowsers(worker, how);
+  expect(sent).toBe(2);
+  clock.mockRestore();
+});
+
+test("the longest names fit into one message", async () => {
+  const { sari, home, at, bill } = await newWorld();
+  const long = "🏠".repeat(40);
+  await ok(sari, "PATCH", `/homes/${home.id}`, { version: home.version, name: long });
+  const second = await ok(sari, "POST", "/homes", { name: long, timeZone: "Asia/Jakarta" });
+  const mine = phone();
+  await ok(sari, "POST", "/channels", mine.body);
+  for (let nr = 0; nr < 3; nr++) for (const { id } of [home, second]) await bill("🧾".repeat(40), id, long);
+  const [one] = await at();
+  expect(mine.read(one!.body)).toMatchObject({ web_push: 8030 });
+  expect(one!.body.length).toBeLessThan(4096);
 });
 
 test("signing out ends the messages, from there and from afar", async () => {
@@ -277,7 +337,9 @@ test("a browser that is gone is not called again, and one that is busy is", asyn
   await query(adminUrl, "update app.delivery set send_at = now() where status = 'retry'");
   world.answer = () => new Response(null, { status: 410 });
   expect(await at()).toHaveLength(1);
-  expect(await channelsOf(sari)).toMatchObject([{ status: "broken" }]);
+  const [gone] = await channelsOf(sari);
+  expect(gone).toMatchObject({ status: "broken" });
+  expect((await sari.send("POST", `/api/v1/channels/${gone.id}/test`)).status).toBe(404);
   await bill("Air");
   expect(await at("2027-01-14T01:00:00Z")).toEqual([]);
   // Turned on again it works again.
@@ -312,6 +374,8 @@ test("a try goes out once a minute, and only to a browser of one's own", async (
   }
   const { id: last } = await ok(sari, "POST", "/channels", mine.body);
   expect((await sari.send("POST", `/api/v1/channels/${last}/test`)).body.code).toBe("too_many");
+  for (let nr = 11; nr <= 30; nr++) await ok(sari, "POST", "/channels", mine.body);
+  expect((await sari.send("POST", "/api/v1/channels", mine.body)).body.code).toBe("too_many");
   await query(adminUrl, "delete from app.rate_limit");
   const email = (await ok(sari, "GET", "/channels")).items[0];
   expect((await sari.send("POST", `/api/v1/channels/${email.id}/test`)).status).toBe(404);

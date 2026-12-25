@@ -28,6 +28,13 @@ export const plain = (name: string) =>
     .replaceAll(/[@＠](?=\S)/gu, "$& ")
     .replaceAll(/(?<![\p{L}\p{N}_])\/ ?|\/(?![\p{L}\p{N}_]) ?/gu, "/ ");
 
+const mostLetters = 40;
+/** For a browser, where a whole message has to fit into 4096 bytes. */
+export const short = (name: string) => {
+  const letters = [...harmless(name)];
+  return letters.length > mostLetters ? `${letters.slice(0, mostLetters - 1).join("")}…` : letters.join("");
+};
+
 /**
  * `when` says how a day is seen from today, and `nameOf` gives the day alone. What somebody can read days after
  * `today` names the day instead of saying "tomorrow".
@@ -57,17 +64,18 @@ export async function wordsForDays(locale: Locale, today: Day, readLater = false
 async function linesOf(
   due: Due[],
   { locale, today }: { locale: Locale; today: Day },
-  { most, readLater = false }: { most: number; readLater?: boolean },
+  { most, forBrowser = false }: { most: number; forBrowser?: boolean },
 ) {
   const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.day" });
-  const { when } = await wordsForDays(locale, today, readLater);
+  const { when } = await wordsForDays(locale, today, forBrowser);
+  const name = forBrowser ? short : harmless;
   const shared = due.filter((one) => !one.personal);
   const hidden = due.length - shared.length;
   const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;
   const lines = shared.slice(0, most).map((one) => {
     const { thing, title, home } = one;
-    const values = { thing: harmless(thing), title: harmless(title), when: when(one) };
-    return manyHomes ? t("lineAtHome", { ...values, home: harmless(home) }) : t("line", values);
+    const values = { thing: name(thing), title: name(title), when: when(one) };
+    return manyHomes ? t("lineAtHome", { ...values, home: name(home) }) : t("line", values);
   });
   if (shared.length > most) lines.push(t("more", { count: shared.length - most }));
   if (hidden > 0) lines.push(t("personal", { count: hidden }));
@@ -80,7 +88,7 @@ export async function pushOf(
   { url: home, ...how }: { locale: Locale; today: Day; url: string },
 ): Promise<PushMessage> {
   const url = `${home}/reminders`;
-  const { t, lines } = await linesOf(due, how, { most: mostInBrowser, readLater: true });
+  const { t, lines } = await linesOf(due, how, { most: mostInBrowser, forBrowser: true });
   // With one bill, that bill is the news.
   if (due.length === 1) return { title: lines[0]!, body: "", url };
   return { title: t("subject", { count: due.length }), body: lines.join("\n"), url };

@@ -1,12 +1,12 @@
 import { createPrivateKey, generateKeyPairSync } from "node:crypto";
 import type { Pool } from "pg";
-import { type BrowserKeys, passFor, sealFor, topicOf } from "./seal.ts";
+import { type BrowserKeys, passFor, sealFor } from "./seal.ts";
 
 /** One browser of one person. `session` is where they were signed in when they turned it on. */
 export type PushAddress = BrowserKeys & { url: string; session: string };
 export type PushMessage = { title: string; body: string; url: string };
 
-/** For how long the company keeps a message for a phone that is off. */
+/** For how long the company may keep a message for a phone that is off. Apple may keep only the newest. */
 const keptSeconds = 3 * 24 * 60 * 60;
 
 /**
@@ -41,7 +41,7 @@ export class PushError extends Error {
   }
 }
 
-/** Sends one message. With the same `id` it takes the place of the one before, so a repeat shows once. */
+/** Sends one message. With the same `id` it takes the place of the one before on the screen, so a repeat shows once. */
 export type SendPush = (to: PushAddress, message: PushMessage, id: string) => Promise<void>;
 
 const keyName = "push";
@@ -94,7 +94,6 @@ export async function openPush(
           "Content-Encoding": "aes128gcm",
           "Content-Type": "application/octet-stream",
           TTL: String(keptSeconds),
-          Topic: topicOf(id),
           // It is what somebody waits for in the morning, so a sleeping phone may show it too.
           Urgency: "high",
         },

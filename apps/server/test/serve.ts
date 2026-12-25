@@ -7,7 +7,7 @@ import { openDownloads } from "../src/downloads/make.ts";
 import { openPush } from "../src/push/service.ts";
 import { planEverySchedule } from "../src/reminders/dates.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
-import { planSummaries, sendSummaries } from "../src/reminders/summaries.ts";
+import { planSummaries, sendSummaries, sendToBrowsers } from "../src/reminders/summaries.ts";
 import { buildApp, standInBot } from "./app.ts";
 import { at, loginUrls, startPostgres } from "./postgres.ts";
 
@@ -52,6 +52,7 @@ all.post("/test/worker", async (c) => {
   await planEverySchedule(worker, now());
   await planSummaries(worker, now());
   await sendSummaries(worker, sending);
+  await sendToBrowsers(worker, sending);
   await downloads.make();
   return c.body(null, 204);
 });

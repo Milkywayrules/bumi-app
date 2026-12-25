@@ -111,12 +111,23 @@ export type Sending = {
 
 const longest = 2 * 60_000;
 
-/** Sends what waits, one after the other. After two minutes the rest is for the next time, so that new days get planned. */
-export async function sendSummaries(pool: Pool, how: Sending, stopped?: AbortSignal): Promise<void> {
+/** Sends the emails and chats that wait. */
+export const sendSummaries = (pool: Pool, how: Sending, stopped?: AbortSignal) =>
+  sendWaiting(pool, how, false, stopped);
+
+/**
+ * Sends what waits for browsers. It has a line of its own, because the address comes from the person and one that
+ * does not answer costs ten seconds. No email may wait for that.
+ */
+export const sendToBrowsers = (pool: Pool, how: Sending, stopped?: AbortSignal) =>
+  sendWaiting(pool, how, true, stopped);
+
+/** One after the other. After two minutes the rest is for the next time, so that new days get planned. */
+async function sendWaiting(pool: Pool, how: Sending, toBrowsers: boolean, stopped?: AbortSignal) {
   const until = performance.now() + longest;
   while (performance.now() < until) {
     if (stopped?.aborted) return;
-    const next = await take(pool, how);
+    const next = await take(pool, how, toBrowsers);
     if (next === "nothing") return;
     if (next === "skipped") continue;
     const { id, attempts } = next;
@@ -166,6 +177,14 @@ async function sendBrowser(
       await drizzle(pool).update(channels).set({ status: "broken" }).where(eq(channels.id, channelId));
       return { status: "cancelled", errorCode: code, payload: null };
     }
+    if (code === "no_answer")
+      // Their other browsers can be as slow, so the next person comes first.
+      await pool.query(
+        `update app.delivery d set send_at = greatest(send_at, now() + interval '1 minute') from app.channel c, app.channel mine
+         where c.id = d.channel_id and c.kind = 'push' and c.person_id = mine.person_id and mine.id = $1
+           and d.status in ('waiting', 'retry')`,
+        [channelId],
+      );
     const result = tryLater(attempts, code, ["400", "401", "403", "413"].includes(code));
     return result.status === "retry" && seconds !== null
       ? { ...result, sendAt: inMinutes(seconds / 60) }
@@ -227,13 +246,13 @@ type Taken = TakenMail | TakenChat | TakenPush;
  * Takes one message for two minutes. When this worker dies, another one sends the same words with the same
  * key, and the email company sends the email only once.
  */
-async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skipped"> {
+async function take(pool: Pool, how: Sending, toBrowsers: boolean): Promise<Taken | "nothing" | "skipped"> {
   const client = await pool.connect();
   let broken: Error | undefined;
   let found: string | undefined;
   try {
     await client.query("begin");
-    const taken = await takeInside(client, how, (id) => (found = id));
+    const taken = await takeInside(client, how, toBrowsers, (id) => (found = id));
     await client.query("commit");
     return taken;
   } catch (error) {
@@ -259,6 +278,7 @@ async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skip
 async function takeInside(
   client: PoolClient,
   how: Sending,
+  toBrowsers: boolean,
   foundOne: (id: string) => void,
 ): Promise<Taken | "nothing" | "skipped"> {
   const db = drizzle(client);
@@ -267,7 +287,7 @@ async function takeInside(
     .from(deliveries)
     .where(
       and(
-        sql`${deliveries.channelId} is not null`,
+        sql`${deliveries.channelId} in (select id from app.channel where (kind = 'push') = ${toBrowsers})`,
         or(
           and(
             inArray(deliveries.status, ["waiting", "retry", "unknown"]),

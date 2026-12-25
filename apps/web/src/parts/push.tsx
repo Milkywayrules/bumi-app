@@ -23,9 +23,11 @@ function usePush({ items, pushKey }: ChannelList) {
         key: pushKey!,
         isBroken: channel?.status === "broken",
       });
-      setNeeds(pushNeeds());
+      const after = pushNeeds();
+      setNeeds(after);
       if (how === "on") await show(t("isOn"));
       else if (how === "failed") say({ text: t("failed") });
+      else if (after === "permission") say({ text: t("permission", app) });
     });
   return {
     channel,
