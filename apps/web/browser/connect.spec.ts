@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { programAt } from "./program.ts";
 import {
   anotherPhone,
   codeFor,
@@ -34,35 +34,14 @@ async function newProgram(more: Record<string, string> = {}) {
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   const { baseURL } = test.info().project.use;
   const returnTo = `http://127.0.0.1:${(server.address() as AddressInfo).port}/return`;
-  const verifier = randomBytes(32).toString("base64url");
-  const asked = new URLSearchParams({
-    response_type: "code",
-    client_id: "cli",
-    redirect_uri: returnTo,
-    scope: "read write offline_access",
-    state: "abc",
-    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
-    code_challenge_method: "S256",
-    resource: `${baseURL}/api`,
-    ...more,
-  });
+  const { address, keyFor } = programAt(returnTo, more);
   const redeem = async () => {
-    const answer = await fetch(`${baseURL}/api/auth/oauth2/token`, {
-      method: "POST",
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        client_id: "cli",
-        code: heard[0]!.get("code")!,
-        code_verifier: verifier,
-        redirect_uri: returnTo,
-      }),
-    });
-    const { access_token: key } = (await answer.json()) as { access_token: string };
+    const key = await keyFor(heard[0]!.get("code")!);
     const call = await fetch(`${baseURL}/api/v1/connection`, { headers: { Authorization: `Bearer ${key}` } });
     return call.json();
   };
   return {
-    address: `/api/auth/oauth2/authorize?${asked}`,
+    address,
     host: new URL(returnTo).host,
     heard,
     redeem,

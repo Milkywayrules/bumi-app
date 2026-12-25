@@ -11,6 +11,16 @@ export const test = base.extend<{ noMistakes: void; mistakes: string[] }>({
   mistakes: async ({}, use) => use([]),
   noMistakes: [
     async ({ page, mistakes }, use) => {
+      // What the browser notes about a refused request holds neither what was sent nor the reason.
+      const refused: string[] = [];
+      page.on("response", async (answer) => {
+        if (answer.status() < 400 || !answer.url().includes("/api/v1/")) return;
+        const nr = refused.push("") - 1; // in the order of the answers
+        const said = await answer.text().catch(() => "nothing that can still be read");
+        const request = answer.request();
+        const sent = request.postData() ?? "nothing";
+        refused[nr] = `${request.method()} ${answer.url()} sent ${sent} and got ${said}`;
+      });
       page.on("pageerror", (error) => mistakes.push(error.message));
       page.on("console", (message) => {
         if (message.type() !== "error") return;
@@ -25,7 +35,7 @@ export const test = base.extend<{ noMistakes: void; mistakes: string[] }>({
         ),
       );
       await use();
-      expect(mistakes).toEqual([]);
+      expect(mistakes, ["mistakes in the page", ...refused].join("\n")).toEqual([]);
     },
     { auto: true },
   ],

@@ -1,11 +1,12 @@
 import { type AskingApp, brand } from "@app/contract";
-import { Button, ButtonLink, Choice } from "@app/ui";
-import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
+import { Button, Choice } from "@app/ui";
+import { useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api, ApiError } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { SureDialog } from "../parts/sure-dialog.tsx";
+import { ToStart } from "../parts/to-start.tsx";
 import type { Session } from "../session.ts";
 import { Trouble, useWork } from "../work.tsx";
 import { SignIn } from "./sign-in.tsx";
@@ -37,17 +38,6 @@ export function Connect() {
   if (isAiApp && !app) return null; // just signed in, and the server is still looking
   return (
     <Ask session={session} request={request} address={address} app={app} onOver={() => setIsOver(true)} />
-  );
-}
-
-function ToStart() {
-  const t = useTranslations("connect");
-  return (
-    <div className="mt-6">
-      <ButtonLink look="quiet" link={<Link to="/" />}>
-        {t("toStart")}
-      </ButtonLink>
-    </div>
   );
 }
 
