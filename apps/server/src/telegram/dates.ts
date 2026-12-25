@@ -164,7 +164,8 @@ async function written(
       (other) =>
         other !== date &&
         other.status === "open" &&
-        (["thing", "title", "home", "day"] as const).every((part) => other[part] === date[part]),
+        other.day === date.day &&
+        (["thing", "title", "home"] as const).every((part) => plain(other[part]) === plain(date[part])),
     );
   const buttonsOf = (date: ToldDate): Button[] => {
     const press = (what: string) => `${what} ${date.id} ${date.version}`;
