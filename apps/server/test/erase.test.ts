@@ -10,11 +10,11 @@ import { openStorage, type Storage } from "../src/backup/storage.ts";
 import { openPool } from "../src/db/pool.ts";
 import { emptyBins } from "../src/erase.ts";
 import { readSettings } from "../src/settings.ts";
-import { newApp } from "./client.ts";
+import { newApp, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-const { files, newBrowser, adminUrl, urls } = await newApp({
+const { files, newBrowser, adminUrl, urls, letIn } = await newApp({
   now: () => new Date("2027-01-10T03:00:00Z"),
 });
 const admin = new Pool({ connectionString: adminUrl });
@@ -27,7 +27,6 @@ afterAll(async () => {
   await admin.end();
   await rm(folder, { recursive: true, force: true });
 });
-const uuid = () => crypto.randomUUID();
 const settings = readSettings("ops", {
   APP_ENV: "local",
   PUBLIC_URL: "http://localhost",
@@ -172,11 +171,7 @@ test("a restored backup learns again what was erased, who left and what ended", 
   for (const name of ["pergi", "kembali"]) {
     const browser = await newBrowser().signIn(`${name}@example.com`);
     const id = (await browser.send("GET", "/api/v1/me")).body.id as string;
-    await query(
-      adminUrl,
-      `insert into app.membership (household_id, person_id, role) values ('${home.id}', '${id}', 'member');
-       update app.membership set approved_at = now() where person_id = '${id}'`,
-    );
+    await letIn(home.id, id);
     people.push(id);
   }
   const [gone, back] = people;

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { limits } from "@app/contract";
-import { type Browser, newApp } from "./client.ts";
+import { type Browser, idOf, newApp, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
@@ -9,12 +9,7 @@ afterEach(() => void (lines.length = 0));
 
 let clock = "2027-01-10T03:00:00Z";
 afterEach(() => void (clock = "2027-01-10T03:00:00Z"));
-const { app, seal, newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
-
-const uuid = () => crypto.randomUUID();
-let people = 0;
-const newPerson = () => newBrowser().signIn(`orang${++people}@example.com`);
-const idOf = async (browser: Browser): Promise<string> => (await browser.send("GET", "/api/v1/me")).body.id;
+const { app, seal, adminUrl, newPerson } = await newApp({ now: () => new Date(clock) });
 
 /** Somebody with a home, and short names for its addresses. */
 async function newHome(timeZone = "Asia/Jakarta") {
