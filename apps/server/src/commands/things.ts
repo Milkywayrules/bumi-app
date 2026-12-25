@@ -105,9 +105,11 @@ export function thingsCommands(atHome: HomeCommands) {
       answer: thing,
       refuses: ["stale"],
     },
-    async (at, { params, body: { version, ...values } }) => {
+    async (at, { params, body: { version, details, ...values } }) => {
       const row = sameVersion(await thingRow(at, params.thingId, true), version);
-      return toThing(await save(at, row, changesOf({ ...row, details: detailsOf(row) }, values)));
+      const known = { ...row, details: detailsOf(row) };
+      const wanted = { ...values, ...(details && { details: { ...known.details, ...details } }) };
+      return toThing(await save(at, row, changesOf(known, wanted)));
     },
   );
 

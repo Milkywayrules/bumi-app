@@ -300,6 +300,7 @@ export const templates = [
     askFor: "date_on_paper",
     // There is still time for a repair. After the last day nothing helps any more.
     remindDays: [-30, -7, 0],
+    beforeClosedDay: false,
   },
   {
     ...paper,

@@ -69,7 +69,9 @@ test("where a holiday means paying earlier, the due day itself is too late", () 
 });
 
 test("paying on the due day of an unknown year may be too late where a holiday means earlier", () => {
-  expect(paidLate("2030-05-01", "2030-05-01", "earlier", calendar)).toBeNull();
-  expect(paidLate("2030-05-01", "2030-05-02", "earlier", calendar)).toBe(true);
-  expect(paidLate("2030-05-01", "2030-04-10", "earlier", calendar)).toBe(false);
+  expect(paidLate("2030-05-08", "2030-05-08", "earlier", calendar)).toBeNull();
+  expect(paidLate("2030-05-08", "2030-05-09", "earlier", calendar)).toBe(true);
+  expect(paidLate("2030-05-08", "2030-04-10", "earlier", calendar)).toBe(false);
+  // 1 May is a holiday in every year.
+  expect(paidLate("2030-05-01", "2030-05-01", "earlier", calendar)).toBe(true);
 });

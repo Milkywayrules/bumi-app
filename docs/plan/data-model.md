@@ -25,7 +25,7 @@ erDiagram
 
 | Table | Example |
 | --- | --- |
-| `thing` | "Motor Beat", with plate and province in `details` |
+| `thing` | "Motor Beat", with plate and province in `details`. An appliance has its brand, its room and the day it was bought there |
 | `schedule` | "Pajak tahunan", every year, counted from 14 May 2026 |
 | `occurrence` | 14 May 2027, open, taken by Bagas |
 | `entry` | Paid Rp 312.000 on 20 April 2027 |
@@ -73,7 +73,7 @@ What "done" does to the schedule, in the same transaction:
 | `fixed` | Stays | Stays | `seq` + 1. Usually it exists already |
 | `from_completion` | The day it was done, and the kilometres then | + 1 | `seq` 1. With `every_km`, the odometer is required |
 | `from_document` | The new date from the paper | + 1 | `seq` 0. Without the new date: an open one with `needs_date`, which reminds every week |
-| `estimated` | The day of purchase, and the gap worked out again from the last five, at first with the one that somebody named at the start, at least 1 day and at most 730 | + 1 | `seq` 1 |
+| `estimated` | The day of purchase, and the gap worked out again from the last five, the first time with the one that somebody named at the start, at least 1 day and at most 730 | + 1 | `seq` 1 |
 
 Skipping does the same, but counts `from_completion` from the date that was due and takes the first result after today. Skipping an `estimated` date counts from the day of the skip. It is not a purchase, so the gap stays. **Undo** depends on the mode:
 

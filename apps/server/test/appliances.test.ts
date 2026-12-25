@@ -60,6 +60,41 @@ test.each(["electricity-token", "gas-cylinder"] as const)(
   },
 );
 
+test("a skipped date, a corrected start and a slip in the year do not count as purchases", async () => {
+  clock = "2027-01-02T03:00:00Z";
+  const { ok, add, next, done } = await newHome();
+  const skipped = await add("electricity-token", "2027-01-01");
+  const corrected = await add("electricity-token", "2027-01-01");
+  const slip = await add("electricity-token", "2025-12-15");
+  clock = "2027-01-31T03:00:00Z";
+  const { id, version } = await next(skipped.id);
+  await ok("POST", `/occurrences/${id}/skip`, { version });
+  await done(corrected.id, "2027-01-31");
+  await done(slip.id, "2027-01-31");
+  expect(await next(slip.id)).toMatchObject({ day: "2027-03-02" });
+
+  const [schedule] = (await ok("GET", `/things/${corrected.id}`)).schedules;
+  await ok("PATCH", `/schedules/${schedule.id}`, {
+    version: schedule.version,
+    rule: { anchorDate: "2027-01-28" },
+  });
+  clock = "2027-02-10T03:00:00Z";
+  await done(skipped.id, "2027-02-10");
+  await done(corrected.id, "2027-02-10");
+  expect(await next(skipped.id)).toMatchObject({ day: "2027-03-12" });
+  expect(await next(corrected.id)).toMatchObject({ day: "2027-02-20" });
+});
+
+test("a page that does not know a detail leaves it alone", async () => {
+  const { ok, add } = await newHome();
+  const { id, version } = await add("fridge-cleaning", "2027-01-01", { details: { brand: "Sharp" } });
+  const { details } = await ok("PATCH", `/things/${id}`, {
+    version,
+    details: { plate: null, room: "Dapur" },
+  });
+  expect(details).toEqual({ plate: null, province: null, brand: "Sharp", room: "Dapur", boughtOn: null });
+});
+
 test("a warranty ends once, and asks for nothing after somebody closed it", async () => {
   clock = "2027-06-01T03:00:00Z";
   const { add, next, done } = await newHome();

@@ -27,8 +27,8 @@ export const kilometres = z.int().nonnegative().max(limits.odometerKm);
 // Not z.int32(), because the OpenAPI library would write it as any number.
 export const version = z.int().positive().max(2_147_483_647);
 
-// PostgreSQL cannot store the character U+0000.
-export const text = z.string().refine((value) => !value.includes("\0"));
+// PostgreSQL cannot store the character U+0000, nor half of an emoji.
+export const text = z.string().refine((value) => !value.includes("\0") && value.isWellFormed());
 
 export const shortText = text.trim().min(1).max(limits.name);
 export const note = text.trim().min(1).max(limits.note);

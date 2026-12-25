@@ -4,6 +4,7 @@ import {
   type Day,
   dueDate,
   type EntryContent,
+  daysBetween,
   giveDate,
   id,
   limits,
@@ -174,9 +175,12 @@ export async function finishDate(
   if (!partial) {
     const dates = await datesOf(at.db, schedule);
     const purchases = dates.flatMap((each) => each.settledOn ?? []);
-    // The first time, this is the purchase that somebody named at the start. After a skip it is no purchase.
-    if (schedule.anchorDate !== null && !dates.some((each) => each.status === "skipped"))
-      purchases.push(schedule.anchorDate);
+    // The first time, this is the purchase that somebody named at the start. After a skip it is no purchase,
+    // and one from years ago is more likely a slip than a cylinder that lasted that long.
+    const { anchorDate } = schedule;
+    const isFirst = purchases.length === 0 && !dates.some((each) => each.status === "skipped");
+    if (isFirst && anchorDate !== null && daysBetween(anchorDate, settledOn) <= 365)
+      purchases.push(anchorDate);
     await close(at, schedule, date, "done", settledOn, {
       type: "done",
       today: at.today,
