@@ -28,6 +28,7 @@ import type {
   WholeThing,
   addHome,
   addEntry,
+  addSchedule,
   addThing,
   changeDate,
   changeHome,
@@ -184,6 +185,11 @@ export const api = {
     send<Output<typeof placeOfThing>>("POST", `/homes/${home}/things/${id}/copy`, body),
   changeSchedule: (home: string, id: string, body: Input<typeof changeSchedule>) =>
     send<Schedule>("PATCH", `/homes/${home}/schedules/${id}`, body),
+
+  addSchedule: (home: string, thingId: string, body: Input<typeof addSchedule>) =>
+    send<Schedule>("POST", `/homes/${home}/things/${thingId}/schedules`, body),
+  deleteSchedule: (home: string, id: string, version: number) =>
+    send<void>("POST", `/homes/${home}/schedules/${id}/delete`, { version }),
 
   /** At most 400 days, both ends included. Open dates, or those of one thing, can be from any period. */
   dates: async (home: string, period: { from: string; to: string; status?: string; thingId?: string }) =>

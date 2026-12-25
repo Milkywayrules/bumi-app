@@ -3,6 +3,7 @@ import { plan, weekday } from "../dates/index.ts";
 import { limits } from "../limits.ts";
 import { localDate } from "../values.ts";
 import {
+  aboutTaxDay,
   calendar,
   consequenceDay,
   firstDueDay,
@@ -142,4 +143,15 @@ test("the rules that a biller publishes are the ones that we copied", () => {
     ["driving-licence", null, null, "apply_again"],
   ]);
   expect(consequenceDay(templateOn("internet-indihome-10", "2027-01-01")!, "2027-02-10")).toBe("2027-02-11");
+});
+
+test("a saved tax day still says from when it can be paid", () => {
+  for (const [periodEnd, province] of [
+    ["2027-05-14", "ID-JB"],
+    ["2027-05-14", "ID-KB"],
+    ["2027-05-14", null],
+  ] as const) {
+    const { dueOn, payFrom, onClosedDay } = vehicleTaxDates(periodEnd, province);
+    expect(aboutTaxDay(dueOn, province)).toEqual({ payFrom, onClosedDay });
+  }
 });

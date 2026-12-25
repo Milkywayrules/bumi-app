@@ -483,6 +483,7 @@ export const en = {
     payFrom: "There you can pay from {day}.",
     payBefore: "There you can pay from {from}, and by {due} at the latest.",
     last: { oil: "Last oil change", service: "Last service" },
+    lastDone: "Last done",
     lastKm: "At how many kilometres?",
     lastKmHelp: "Leave it empty if you don't remember. Then only the months count.",
     everyMonths: "Every how many months",
@@ -493,6 +494,20 @@ export const en = {
     guess: "An estimate from the kilometres you noted",
     noReading: "Nothing noted yet.",
     lastRead: "{km} km, noted {day}",
+    addRule: "Add a reminder",
+    addRuleTitle: "A new reminder for {thing}",
+    addRuleWhat: "What should we remind you of?",
+    ruleAdded: "{title} is saved.",
+    deleteRule: "Delete this reminder",
+    ruleDeleted: "The reminder {title} is deleted.",
+    ruleRestored: "The reminder {title} is back.",
+    dueRule: "This one is due already, so its date stays. The change counts for the next one.",
+    provinceCheck:
+      "In West Kalimantan the tax is due one day before its period ends. Check the tax date after you save.",
+    closedLater: "If the Samsat office is closed that day, you can still pay there until {day}.",
+    closedUnsure:
+      "The Samsat office may be closed that day. There you can pay on the next working day, but nobody can say yet which day that is. To be safe, pay by {day}.",
+    closedUnknown: "The Samsat office may be closed that day. To be safe, pay by {day}.",
     note: "Note fuel or kilometres",
     noteTitle: "Note for {thing}",
     noteKind: "What do you want to note?",
@@ -512,6 +527,10 @@ export const en = {
   },
   pay: {
     title: "Is {thing} paid?",
+    doneCheck:
+      "{thing} is marked as paid. The next one is around {day}. The date can differ each year, so check it when the new bill comes.",
+    doneLate:
+      "{thing} is marked as paid. The next one is {day}. This one was late, so compare that date with the new tax sheet.",
     workTitle: "{thing}: is it done?",
     workText: "We count the next date from here.",
     workDay: "Done on",
@@ -619,7 +638,7 @@ export const en = {
     text: "Nobody at home can see the bills you keep under “Only me”.",
     switch: "Nobody else at home can see it, and that includes the owner.",
     settled:
-      "The first try may have been saved already, so its place can't change here any more. If in doubt, look under Everything first.",
+      "The first try may have been saved already, so its place can't change here any more. If in doubt, look under All first.",
     leftIn: "The first try may have been saved in {home}, where the others can see it.",
     placeGone: "You can't add anything to {home} any more.",
     placeInstead: "Add it to {home}",

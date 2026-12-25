@@ -1,13 +1,13 @@
-import { type Day, doubtAbout } from "@app/contract";
+import { type Day, doubtAbout, type ScheduleRule } from "@app/contract";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 
-/** The day on a new paper. One in a strange year is asked for twice, because it hides the paper for years. */
-export function useNewDay(today: Day) {
+/** A day that somebody types. A new one in a strange year is asked for twice, because it hides the date for years. */
+export function useNewDay(today: Day, first: Day = "", mode: ScheduleRule["mode"] = "from_document") {
   const t = useTranslations("add");
-  const [day, setDay] = useState<Day>("");
+  const [day, setDay] = useState(first);
   const [doubted, setDoubted] = useState<Day | null>(null);
-  const doubt = day ? doubtAbout({ mode: "from_document", anchorDate: day }, today) : null;
+  const doubt = day && day !== first ? doubtAbout({ mode, anchorDate: day }, today) : null;
   return {
     day,
     setDay,

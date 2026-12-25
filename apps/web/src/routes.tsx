@@ -199,7 +199,20 @@ const thing = createRoute({
         api.members(id),
       ]);
       const dates = [...late, ...coming, ...needsDate.filter((date) => date.thing.id === thingId)];
-      return { homeId: id, today, whole, dates, history, members: members.items };
+      // A vehicle has several rules, so each line of its history says which one it was.
+      const done =
+        whole.kind === "vehicle"
+          ? await api.dates(id, {
+              from: addDays(today, -farAway),
+              to: addDays(today, farAway),
+              status: "done",
+              thingId,
+            })
+          : [];
+      const titles = new Map(
+        whole.kind === "vehicle" ? [...done, ...dates].map((date) => [date.id, date.schedule.title]) : [],
+      );
+      return { homeId: id, today, whole, dates, history, titles, members: members.items };
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_found") throw notFound();
       throw error;

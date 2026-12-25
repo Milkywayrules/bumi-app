@@ -489,6 +489,7 @@ export const id = {
     payFrom: "Di sini pajaknya bisa dibayar mulai {day}.",
     payBefore: "Di sini pajaknya bisa dibayar mulai {from}, dan paling lambat {due}.",
     last: { oil: "Terakhir ganti oli", service: "Terakhir servis" },
+    lastDone: "Terakhir dikerjakan",
     lastKm: "Di kilometer berapa?",
     lastKmHelp: "Kosongkan kalau lupa. Nanti yang dihitung hanya bulannya.",
     everyMonths: "Tiap berapa bulan",
@@ -499,6 +500,20 @@ export const id = {
     guess: "Perkiraan dari kilometer yang kamu catat",
     noReading: "Belum ada yang dicatat.",
     lastRead: "{km} km, dicatat {day}",
+    addRule: "Tambah pengingat",
+    addRuleTitle: "Pengingat baru untuk {thing}",
+    addRuleWhat: "Mau diingatkan soal apa?",
+    ruleAdded: "{title} sudah dicatat.",
+    deleteRule: "Hapus pengingat ini",
+    ruleDeleted: "Pengingat {title} dihapus.",
+    ruleRestored: "Pengingat {title} dikembalikan.",
+    dueRule: "Yang ini sudah waktunya, jadi tanggalnya tetap. Perubahannya berlaku untuk yang berikutnya.",
+    provinceCheck:
+      "Di Kalimantan Barat, pajak jatuh tempo sehari sebelum masa berlakunya habis. Setelah disimpan, cek lagi tanggal pajaknya.",
+    closedLater: "Kalau Samsat tutup hari itu, di sini masih bisa dibayar sampai {day}.",
+    closedUnsure:
+      "Samsat bisa jadi tutup hari itu. Di sini boleh dibayar di hari kerja berikutnya, tapi belum pasti hari apa. Biar aman, bayar paling lambat {day}.",
+    closedUnknown: "Samsat bisa jadi tutup hari itu. Biar aman, bayar paling lambat {day}.",
     note: "Catat bensin atau kilometer",
     noteTitle: "Catat untuk {thing}",
     noteKind: "Mau catat apa?",
@@ -518,6 +533,10 @@ export const id = {
   },
   pay: {
     title: "{thing} sudah dibayar?",
+    doneCheck:
+      "{thing} ditandai lunas. Berikutnya kira-kira {day}. Tanggalnya bisa beda tiap tahun, jadi cek lagi kalau tagihan barunya datang.",
+    doneLate:
+      "{thing} ditandai lunas. Berikutnya {day}. Karena kali ini telat, cocokkan tanggal itu dengan lembar pajak yang baru.",
     workTitle: "{thing} sudah selesai?",
     workText: "Tanggal berikutnya kami hitung dari sini.",
     workDay: "Dikerjakan tanggal",

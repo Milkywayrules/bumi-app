@@ -43,15 +43,30 @@ export const provinceRules: readonly ProvinceRule[] = [
   },
 ];
 
+const ruleFor = (province: string | null, day: Day) =>
+  inForce(
+    provinceRules.filter((each) => each.province === province),
+    day,
+  );
+
+/** What we know about a due day that is saved already: from when one can pay, and what a closed day does. */
+export function aboutTaxDay(
+  dueOn: Day,
+  province: string | null,
+): { payFrom: Day | null; onClosedDay: OnClosedDay | null } {
+  const { payFrom, onClosedDay } = vehicleTaxDates(
+    addDays(dueOn, ruleFor(province, dueOn)?.dueDaysBefore ?? 0),
+    province,
+  );
+  return { payFrom, onClosedDay };
+}
+
 /** The dates of one tax period. `payFrom` and `onClosedDay` are null where we know no rule. */
 export function vehicleTaxDates(
   periodEnd: Day,
   province: string | null,
 ): { dueOn: Day; payFrom: Day | null; onClosedDay: OnClosedDay | null } {
-  const rule = inForce(
-    provinceRules.filter((each) => each.province === province),
-    periodEnd,
-  );
+  const rule = ruleFor(province, periodEnd);
   if (!rule) return { dueOn: periodEnd, payFrom: null, onClosedDay: null };
   return {
     dueOn: addDays(periodEnd, -rule.dueDaysBefore),

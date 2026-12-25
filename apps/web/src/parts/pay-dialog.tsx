@@ -1,4 +1,4 @@
-import type { Day, DueDate, Entry } from "@app/contract";
+import { calendar, type Day, type DueDate, type Entry, paidLate, templateOn } from "@app/contract";
 import { Button, Choice, Dialog, FileField, SwitchRow, TextField, useMessage } from "@app/ui";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -65,6 +65,7 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
   const finish = useFinishLabel()(date);
   const work = isWork(date);
   const { countsKm } = date.schedule;
+  const template = date.schedule.template === null ? undefined : templateOn(date.schedule.template, today);
   const isPaper = date.schedule.mode === "from_document";
   const [km, setKm] = useState("");
   const newDay = useNewDay(today);
@@ -86,13 +87,21 @@ export function PayDialog({ homeId, today, date, clientId, household, open, onOp
         ...(isPaper && !partial && newDay.day !== "" && { newDueOn: newDay.day }),
       });
       const change = lastChange();
+      const { dueOn, settledOn } = after;
+      // After a late payment some offices count from another day.
+      const isCheckedLate =
+        template?.checkNext === "when_late" &&
+        dueOn !== null &&
+        settledOn !== null &&
+        paidLate(dueOn, settledOn, null, calendar) === true;
+      const paid = isCheckedLate ? "doneLate" : template?.checkNext === "always" ? "doneCheck" : "doneNext";
       // The second try after a lost answer gives back what the first one noted, so the form does not decide.
       const isOpen = after.status === "open";
       const noted = entry && "amountIdr" in entry.content ? entry.content.amountIdr : null;
       let text = isOpen
         ? t("partialDone", { thing, amount: words.money(noted ?? 0) })
         : next?.day
-          ? t(work ? "workNext" : "doneNext", { thing, day: words.day(next.day) })
+          ? t(work ? "workNext" : paid, { thing, day: words.day(next.day) })
           : t(work ? "workDone" : next?.needsDate ? "needsNewDue" : "done", { thing });
       if (file && entry) {
         setSending(true);

@@ -1,24 +1,16 @@
-import {
-  type Day,
-  daysBetween,
-  type DueDate,
-  type Entry,
-  type File as Proof,
-  type Schedule,
-  type Thing,
-  type WholeThing,
-} from "@app/contract";
-import { Button, Choice, Dialog, Icon, ItemPicture, itemOf, Status, TextField, useMessage } from "@app/ui";
+import { daysBetween, type Entry, type File as Proof, type Schedule } from "@app/contract";
+import { Button, Dialog, Icon, ItemPicture, itemOf, Status, useMessage } from "@app/ui";
 import { useLoaderData, useNavigate, useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { addressOfProof, api, lastChange } from "../api.ts";
 import { Heading, PageTitle } from "../page.tsx";
-import { AmountField, useAmounts } from "../parts/amount-field.tsx";
+import { AddRuleDialog, missingRules } from "../parts/add-rule-dialog.tsx";
 import { CardDialog } from "../parts/card-dialog.tsx";
 import { Claim } from "../parts/claim.tsx";
 import { useDateName, useFinishLabel } from "../parts/date-name.ts";
 import { type Household, useHouseholds } from "../parts/household.ts";
+import { EditDialog } from "../parts/edit-dialog.tsx";
 import { NewDayDialog } from "../parts/new-day-dialog.tsx";
 import { NoteDialog } from "../parts/note-dialog.tsx";
 import { AddProof } from "../parts/pay-dialog.tsx";
@@ -29,7 +21,7 @@ import { ShiftDialog } from "../parts/shift-dialog.tsx";
 import { useUndo } from "../parts/undo.ts";
 import { VehicleDates } from "../parts/vehicle-dates.tsx";
 import { askedFor, isLate, soonDays, useWords } from "../say.ts";
-import { Trouble, useFieldError, useSave, useWork } from "../work.tsx";
+import { Trouble, useSave, useWork } from "../work.tsx";
 
 export function ThingPage() {
   const t = useTranslations("thing");
@@ -38,7 +30,7 @@ export function ThingPage() {
   const things = useTranslations("things");
   const words = useWords();
   const shown = useLoaderData({ from: "/inside/things/$thingId" });
-  const { homeId, today, whole, dates, history, members } = shown;
+  const { homeId, today, whole, dates, history, titles, members } = shown;
   const householdOf = useHouseholds(members);
   const household = householdOf(homeId);
   const pay = usePay({ days: { [homeId]: today }, householdOf });
@@ -46,7 +38,9 @@ export function ThingPage() {
   const nameOf = useDateName();
   const finishLabel = useFinishLabel();
   const isVehicle = whole.kind === "vehicle";
-  const [asking, setAsking] = useState<"edit" | "delete" | "shift" | "card" | "note" | "day" | null>(null);
+  const [asking, setAsking] = useState<"edit" | "delete" | "shift" | "card" | "note" | "day" | "rule" | null>(
+    null,
+  );
   // Which date a dialog is about. A vehicle has one of each kind, and a bill only its next one.
   const [aboutId, setAboutId] = useState<string | null>(null);
   // Which rule the form changes. Null is the vehicle itself.
@@ -63,6 +57,7 @@ export function ThingPage() {
     setOpened(shown);
     setAsking("edit");
   };
+  const missing = missingRules(whole);
   const editedDate = edited.dates.find(({ schedule }) => schedule.id === ruleId);
   const editedRule = edited.whole.schedules.find(({ id }) => id === ruleId);
   // Right after a payment the button is for the next bill, and nobody should press it by habit.
@@ -95,6 +90,7 @@ export function ThingPage() {
             homeId={homeId}
             today={today}
             dates={dates}
+            province={whole.details.province}
             household={household}
             canShare={!onlyMe}
             onFinish={pay.ask}
@@ -156,7 +152,12 @@ export function ThingPage() {
             />
           ))}
         </ul>
-        <div>
+        <div className="flex flex-wrap gap-2">
+          {missing.length > 0 && (
+            <Button look="quiet" onClick={() => setAsking("rule")}>
+              {vehicle("addRule")}
+            </Button>
+          )}
           <Button look="quiet" onClick={() => edit(isVehicle ? null : (whole.schedules[0]?.id ?? null))}>
             {isVehicle ? t("editTitle", { thing: whole.name }) : t("edit")}
           </Button>
@@ -174,7 +175,14 @@ export function ThingPage() {
             </div>
           </section>
         )}
-        <History key={whole.id} homeId={homeId} thingId={whole.id} first={history} household={household} />
+        <History
+          key={whole.id}
+          homeId={homeId}
+          thingId={whole.id}
+          first={history}
+          household={household}
+          titles={titles}
+        />
       </div>
       <div className="flex flex-wrap gap-2 md:col-span-2">
         <Share
@@ -205,6 +213,15 @@ export function ThingPage() {
       {asking === "day" && about?.needsDate && (
         <NewDayDialog homeId={homeId} today={today} date={about} onClose={() => setAsking(null)} />
       )}
+      {asking === "rule" && (
+        <AddRuleDialog
+          homeId={homeId}
+          thing={whole}
+          today={today}
+          missing={missing}
+          onClose={() => setAsking(null)}
+        />
+      )}
       {asking === "note" && (
         <NoteDialog
           homeId={homeId}
@@ -214,7 +231,7 @@ export function ThingPage() {
           onClose={() => setAsking(null)}
         />
       )}
-      <Edit
+      <EditDialog
         // New values after every change, also one from somebody else.
         key={`${edited.whole.version} ${ruleId} ${editedRule?.version} ${editedDate?.version} ${editedDate?.day}`}
         homeId={homeId}
@@ -293,6 +310,8 @@ function Rule({
   );
 }
 
+/** What each date was for, for the history of a vehicle. Empty for a bill. */
+type Titles = ReadonlyMap<string, string>;
 type HistoryPage = { items: Entry[]; next: string | null };
 
 function History({
@@ -300,11 +319,13 @@ function History({
   thingId,
   first,
   household,
+  titles,
 }: {
   homeId: string;
   thingId: string;
   first: HistoryPage;
   household: Household;
+  titles: Titles;
 }) {
   const t = useTranslations("thing");
   // What was fetched after the first page. A change starts again from the first page.
@@ -320,7 +341,7 @@ function History({
       {entries.length === 0 && <p className="text-ink-quiet">{t("noHistory")}</p>}
       <ul className="list-none">
         {entries.map((entry) => (
-          <Line key={entry.id} homeId={homeId} entry={entry} household={household} />
+          <Line key={entry.id} homeId={homeId} entry={entry} household={household} titles={titles} />
         ))}
       </ul>
       <Trouble problem={problem} />
@@ -344,7 +365,17 @@ function History({
   );
 }
 
-function Line({ homeId, entry, household }: { homeId: string; entry: Entry; household: Household }) {
+function Line({
+  homeId,
+  entry,
+  household,
+  titles,
+}: {
+  homeId: string;
+  entry: Entry;
+  household: Household;
+  titles: Titles;
+}) {
   const t = useTranslations("thing");
   const vehicle = useTranslations("vehicle");
   const format = useFormatter();
@@ -371,7 +402,9 @@ function Line({ homeId, entry, household }: { homeId: string; entry: Entry; hous
     <li className="border-t border-hairline py-3">
       <p className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span>
-          <span className="font-semibold">{t(`kinds.${content.kind}`)}</span>{" "}
+          <span className="font-semibold">
+            {(entry.dateId !== null && titles.get(entry.dateId)) || t(`kinds.${content.kind}`)}
+          </span>{" "}
           <span className="text-ink-quiet">
             {day}
             {paidBy && `, ${household.nameOf(paidBy)}`}
@@ -473,232 +506,6 @@ function ProofBody({
 }
 
 type Asks = { homeId: string; open: boolean; onOpenChange: (open: boolean) => void };
-
-type Shown = { today: Day; whole: WholeThing; dates: DueDate[] };
-
-function Edit({
-  homeId,
-  from: { today, whole },
-  schedule,
-  next,
-  household,
-  open,
-  onOpenChange,
-}: Asks & {
-  from: Shown;
-  schedule: Schedule | undefined;
-  next: DueDate | undefined;
-  household: Household;
-}) {
-  const vehicle = useTranslations("vehicle");
-  // A vehicle has its name and plate in one form, and each of its rules in another.
-  const isVehicle = whole.kind === "vehicle";
-  const hasName = !isVehicle || !schedule;
-  const charge = useTranslations("charge");
-  const t = useTranslations("thing");
-  const add = useTranslations("add");
-  const app = useTranslations("app");
-  const required = useTranslations("fields")("required");
-  const { read, write } = useAmounts();
-  const say = useMessage();
-  const router = useRouter();
-  const nextDay = next?.day ?? "";
-  // A date that is here already, or paid in part, belongs to the past of the rule, so it moves alone. Moving the rule would
-  // leave it where it is and add a second bill.
-  const movesAlone =
-    next !== undefined &&
-    (nextDay <= today || next.movedTo !== null || next.paidIdr > 0 || next.paidUnknown > 0);
-  // The other ways to repeat get their own page, together with vehicles and appliances.
-  const canMove = schedule?.rule.mode === "fixed" || schedule?.rule.mode === "once";
-  const [name, setName] = useState(whole.name);
-  const [plate, setPlate] = useState(whole.details.plate ?? "");
-  const [amount, setAmount] = useState(() => write(schedule?.expectedIdr ?? null));
-  const [due, setDue] = useState(nextDay);
-  const [assigneeId, setAssigneeId] = useState(schedule?.assigneeId ?? null);
-  const [backupId, setBackupId] = useState(
-    // When the person in charge left, everybody is told, and there is nothing to be a backup for.
-    schedule?.assigneeId ? schedule.backupId : null,
-  );
-  const { busy, problem, run } = useWork({ onOld: () => onOpenChange(false) });
-  const wrong = useFieldError(problem);
-
-  // Up to three requests. When a later one fails, the next try starts there and not at the beginning.
-  const saved = useRef<{ thing: Thing; schedule: Schedule | undefined; changes: (string | null)[] }>({
-    thing: whole,
-    schedule,
-    changes: [],
-  });
-  const undoOf = useUndo(homeId);
-  const save = () =>
-    run(async () => {
-      const done = saved.current;
-      const { details } = done.thing;
-      const newPlate = plate.trim() || null;
-      if (name.trim() !== done.thing.name || newPlate !== details.plate) {
-        const thing = await api.changeThing(homeId, whole.id, {
-          version: done.thing.version,
-          name,
-          ...(newPlate !== details.plate && { details: { ...details, plate: newPlate } }),
-        });
-        done.thing = { ...done.thing, ...thing };
-        done.changes.push(lastChange());
-      }
-      const expectedIdr = read(amount);
-      const moved = canMove && due !== nextDay;
-      const rule =
-        moved && !movesAlone
-          ? { rule: { anchorDate: due }, ...(next && { nextDate: { id: next.id, version: next.version } }) }
-          : {};
-      const isNew =
-        expectedIdr !== done.schedule?.expectedIdr ||
-        assigneeId !== done.schedule?.assigneeId ||
-        backupId !== done.schedule?.backupId;
-      if (done.schedule && ("rule" in rule || isNew)) {
-        done.schedule = await api.changeSchedule(homeId, done.schedule.id, {
-          version: done.schedule.version,
-          expectedIdr,
-          assigneeId,
-          backupId,
-          ...rule,
-        });
-        done.changes.push(lastChange());
-      }
-      if (moved && movesAlone) {
-        await api.changeDate(homeId, next.id, { version: next.version, movedTo: due });
-        done.changes.push(lastChange());
-      }
-      // The form closes when the page shows the change. Before that, it would open again with old values.
-      await router.invalidate({ sync: true });
-      onOpenChange(false);
-      say({ text: t("changed"), ...undoOf(done.changes) });
-    });
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(wanted) => !busy && onOpenChange(wanted)}
-      title={t("editTitle", { thing: hasName ? whole.name : schedule!.title })}
-      closeLabel={app("close")}
-    >
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim() && (due || !canMove || !nextDay)) void save();
-        }}
-        className="grid gap-5"
-      >
-        {hasName && (
-          <TextField
-            label={t("name")}
-            name="name"
-            autoComplete="off"
-            value={name}
-            onValueChange={setName}
-            error={name.trim() ? wrong("name") : required}
-          />
-        )}
-        {hasName && isVehicle && (
-          <TextField
-            label={vehicle("plate")}
-            help={vehicle("optional")}
-            name="plate"
-            autoComplete="off"
-            autoCapitalize="characters"
-            value={plate}
-            onValueChange={setPlate}
-            error={wrong("details.plate")}
-          />
-        )}
-        {schedule && (
-          <AmountField
-            label={add("amount")}
-            help={add("amountHelp")}
-            value={amount}
-            onChange={setAmount}
-            error={wrong("expectedIdr")}
-          />
-        )}
-        {canMove && nextDay && (
-          <TextField
-            label={t("due")}
-            {...(movesAlone && schedule?.rule.mode === "fixed" && { help: t("dueAlone") })}
-            name="due"
-            type="date"
-            value={due}
-            onValueChange={setDue}
-            error={due ? (wrong("anchorDate") ?? wrong("movedTo")) : required}
-          />
-        )}
-        {schedule && household.several && (
-          <>
-            <WhoField
-              label={charge("assignee")}
-              nobody={charge("anybody")}
-              household={household}
-              value={assigneeId}
-              onChange={(person) => {
-                setAssigneeId(person);
-                // A backup only makes sense for somebody else.
-                if (person === null || person === backupId) setBackupId(null);
-              }}
-            />
-            {assigneeId && (
-              <WhoField
-                label={charge("backup")}
-                help={charge("backupText")}
-                nobody={charge("noBackup")}
-                household={household}
-                without={assigneeId}
-                value={backupId}
-                onChange={setBackupId}
-              />
-            )}
-          </>
-        )}
-        <Trouble problem={problem} />
-        <Button type="submit" wide disabled={busy}>
-          {app("save")}
-        </Button>
-      </form>
-    </Dialog>
-  );
-}
-
-function WhoField({
-  label,
-  help,
-  nobody,
-  household,
-  without,
-  value,
-  onChange,
-}: {
-  label: string;
-  help?: string;
-  nobody: string;
-  household: Household;
-  without?: string;
-  value: string | null;
-  onChange: (person: string | null) => void;
-}) {
-  const people = household.options.filter((one) => one.value !== without);
-  return (
-    <div className="grid gap-2">
-      {/* The group below has the same name for a screen reader. */}
-      <span aria-hidden="true" className="font-semibold">
-        {label}
-      </span>
-      <Choice
-        label={label}
-        options={[{ value: "", label: nobody }, ...people]}
-        value={value ?? ""}
-        onChange={(person) => onChange(person || null)}
-      />
-      {help && <p className="text-ink-quiet">{help}</p>}
-    </div>
-  );
-}
 
 function Delete({ homeId, open, onOpenChange }: Asks) {
   const t = useTranslations("thing");

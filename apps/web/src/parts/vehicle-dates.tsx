@@ -1,4 +1,13 @@
-import { type Day, daysBetween, type DueDate } from "@app/contract";
+import {
+  aboutTaxDay,
+  calendar,
+  type Day,
+  daysBetween,
+  type DueDate,
+  isClosedDay,
+  lastDayToPay,
+  workDayBefore,
+} from "@app/contract";
 import { Button, Status } from "@app/ui";
 import { useFormatter, useTranslations } from "use-intl";
 import type { Placed } from "../api.ts";
@@ -14,6 +23,8 @@ type Props = {
   homeId: string;
   today: Day;
   dates: Placed<DueDate>[];
+  /** Where the tax is paid. Null when we know no rule for it. */
+  province: string | null;
   household: Household;
   /** What only this person sees does not go onto a card for others. */
   canShare: boolean;
@@ -22,7 +33,16 @@ type Props = {
 };
 
 /** The next date of each rule: the tax, the oil, the service. */
-export function VehicleDates({ homeId, today, dates, household, canShare, onFinish, onAsk }: Props) {
+export function VehicleDates({
+  homeId,
+  today,
+  dates,
+  province,
+  household,
+  canShare,
+  onFinish,
+  onAsk,
+}: Props) {
   const t = useTranslations("vehicle");
   const thing = useTranslations("thing");
   const pay = useTranslations("pay");
@@ -51,6 +71,9 @@ export function VehicleDates({ homeId, today, dates, household, canShare, onFini
                 {km && ` ${t("orAtKm", { km })}`}
                 {isGuess && <span className="block text-ink-quiet">{t("guess")}</span>}
               </p>
+            )}
+            {day && schedule.template === "vehicle-tax" && (
+              <AboutTax day={day} province={province} today={today} />
             )}
             {!day && km && <p>{t("atKm", { km })}</p>}
             {amount !== null && <p className="type-figure font-bold">{words.money(amount)}</p>}
@@ -86,5 +109,25 @@ export function VehicleDates({ homeId, today, dates, household, canShare, onFini
         );
       })}
     </ul>
+  );
+}
+
+/** From when it can be paid, and what to do when the office is closed on the last day. */
+function AboutTax({ day, province, today }: { day: Day; province: string | null; today: Day }) {
+  const t = useTranslations("vehicle");
+  const words = useWords();
+  const { payFrom, onClosedDay } = aboutTaxDay(day, province);
+  const last = lastDayToPay(day, onClosedDay, calendar);
+  const isLastKnown = onClosedDay !== null && last.sure;
+  const closed = isLastKnown ? "closedLater" : onClosedDay ? "closedUnsure" : "closedUnknown";
+  // After the day itself nobody needs advice about it.
+  if (day < today) return null;
+  return (
+    <>
+      {payFrom && <p>{payFrom <= today ? t("payNow") : t("payFrom", { day: words.day(payFrom) })}</p>}
+      {isClosedDay(day, calendar) && (
+        <p>{t(closed, { day: words.day(isLastKnown ? last.day : workDayBefore(day, calendar)) })}</p>
+      )}
+    </>
   );
 }
