@@ -1,6 +1,8 @@
 import {
   calendar,
   type Day,
+  daysBetween,
+  isClosedDay,
   lateTaxInterest,
   lateTaxMonths,
   lateTaxRule,
@@ -15,8 +17,7 @@ import { Heading, Page } from "../page.tsx";
 import { AboutTax } from "../parts/about-tax.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { type Province, provinceCode, ProvinceField } from "../parts/vehicle-rules.tsx";
-import { homeZone, isDay, todayAt } from "../say.ts";
-import { useWords } from "../say.ts";
+import { isDay, todayIn, useWords } from "../say.ts";
 
 /**
  * When the vehicle tax is due and what being late costs, for somebody without an account. Everything is worked
@@ -52,7 +53,9 @@ export function VehicleTax() {
         />
       </div>
       <section role="status" className="mt-6 grid gap-2 rounded-card bg-raised p-4 empty:hidden">
-        {isDay(until) && <Answer until={until} province={province} amount={amount} />}
+        {isDay(until) && (
+          <Answer until={until} province={province} amount={amount} today={todayIn(session?.home)} />
+        )}
       </section>
       <p className="mt-4 text-ink-quiet">{t("private")}</p>
       <section className="mt-8 grid justify-items-start gap-3">
@@ -64,24 +67,38 @@ export function VehicleTax() {
   );
 }
 
-function Answer({ until, province, amount }: { until: Day; province: Province; amount: string }) {
+// Tax runs for a year and can be paid some months before. A later day comes from the plate, which runs for five.
+const farthest = 550;
+
+function Answer({
+  until,
+  province,
+  amount,
+  today,
+}: {
+  until: Day;
+  province: Province;
+  amount: string;
+  today: Day;
+}) {
   const t = useTranslations("vehicleTax");
   const vehicle = useTranslations("vehicle");
   const words = useWords();
   const { read } = useAmounts();
-  const today = todayAt(homeZone());
   const code = provinceCode(province);
   const { dueOn, onClosedDay } = vehicleTaxDates(until, code);
   const day = words.day(dueOn);
+  if (daysBetween(today, until) > farthest) return <p className="text-lg font-bold">{t("tooFar")}</p>;
   if (today <= dueOn)
     return (
       <>
         <p className="text-lg font-bold">{t("due", { day })}</p>
+        {code === null && <p>{t("unknownProvince")}</p>}
         <AboutTax dueOn={dueOn} province={code} today={today} />
       </>
     );
   // On the first days after a closed day, paying can still be in time.
-  if (paidLate(dueOn, today, onClosedDay, calendar) !== true)
+  if (isClosedDay(dueOn, calendar) && paidLate(dueOn, today, onClosedDay, calendar) !== true)
     return (
       <>
         <p className="text-lg font-bold">{t("over", { day })}</p>
@@ -105,7 +122,7 @@ function Answer({ until, province, amount }: { until: Day; province: Province; a
         </p>
       )}
       <p className="text-ink-quiet">
-        {t("estimate")} {months > 12 && t("moreYears")}{" "}
+        {t("estimate")} {months > 12 && t("moreYears")} {dueOn < lateTaxRule.validFrom && t("olderRule")}{" "}
         <a href={lateTaxRule.source.url} rel="noreferrer" className="underline">
           {t("source", { rule: lateTaxRule.source.title })}
         </a>

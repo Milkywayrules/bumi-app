@@ -78,16 +78,20 @@ export function vehicleTaxDates(
 /**
  * The interest on tax that is paid late: 1% for each month that began, for 24 months at most. It holds for the
  * tax and for the part of the city or regency ("opsen"). The fine on the accident insurance comes on top.
+ * That a month counts in full once it began, and that the "opsen" follows, stands in articles 12 and 39 of
+ * https://peraturan.bpk.go.id/Download/372890/Pergub%20DIY%20Nomor%2083%20Tahun%202024.pdf
  */
 export const lateTaxRule = {
   percentPerMonth: 1,
   mostMonths: 24,
+  /** Older tax can fall under the older rules of its province. */
+  validFrom: "2025-01-05",
   source: {
     title: "PP 35/2023",
     url: "https://jdih.kemenkeu.go.id/download/06195e1e-c66b-4254-b3b0-877cfa443aa3/35TAHUN2023PP.pdf",
     checkedOn: "2026-12-25",
   },
-} as const satisfies { percentPerMonth: number; mostMonths: number; source: Source };
+} as const satisfies { percentPerMonth: number; mostMonths: number; validFrom: Day; source: Source };
 
 /** How many months of interest somebody pays on this day. */
 export const lateTaxMonths = (dueOn: Day, paidOn: Day): number =>
