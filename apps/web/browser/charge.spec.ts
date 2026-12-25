@@ -84,9 +84,10 @@ test("two people see the next date on a small phone, under a title of two lines"
     const sentence = link.closest("p")!;
     const words = document.createRange();
     words.selectNodeContents(sentence);
-    return sentence.clientWidth - words.getBoundingClientRect().width;
+    const lines = new Set([...words.getClientRects()].map(({ top }) => Math.round(top)));
+    return lines.size > 1 ? 0 : sentence.clientWidth - words.getBoundingClientRect().width;
   });
-  expect(spare).toBeGreaterThan(8);
+  expect(spare, "on one line, with room left").toBeGreaterThan(8);
   const dates = phone.getByRole("list", { name: "Tanggal berikutnya" });
   const top = (await dates.getByText("20", { exact: true }).first().boundingBox())!.y;
   const menu = (await phone.getByRole("navigation").boundingBox())!.y;

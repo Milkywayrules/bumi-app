@@ -89,3 +89,21 @@ test("under a short title a small phone shows the next date, and large text stil
   expect((await header.boundingBox())!.height, "the name does not stand letter by letter").toBeLessThan(260);
   await looksRight(page);
 });
+
+test("the page for strangers holds with large text on a small phone", async ({ page }) => {
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tagihan rumah, tercatat rapi");
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await looksRight(page);
+    const room = await page.getByText("mengingatkan sebelum jatuh tempo").evaluate((sentence) => {
+      const words = document.createRange();
+      words.selectNodeContents(sentence);
+      const scene = sentence.closest("section")!.getBoundingClientRect();
+      const { left, right } = words.getBoundingClientRect();
+      return Math.min(left - scene.left, scene.right - right);
+    });
+    expect(room, `no word is cut off at ${width} px`).toBeGreaterThan(0);
+  }
+});
