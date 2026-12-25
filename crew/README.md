@@ -53,4 +53,4 @@ Members in different threads message each other directly for three reasons: a sh
 
 Members use the model and effort of the thread that calls them. A role can set `model` and `effort` in its header, once a measurement shows that it pays. Reviewers and testers have no editing tools, but they do have a shell, so "never edit" is a rule and not a lock.
 
-The reasons are in [the decision](../docs/decisions/2026-12-24-crew-and-workflow.md).
+The reasons are in [the decision](../docs/decisions/2026-12-25-only-used-members-stay-callable.md).

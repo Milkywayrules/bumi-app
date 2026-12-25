@@ -5,6 +5,8 @@
 # was recorded, not who did it. A pull request can also change this script, so it stops accidents, not intent.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# File names can hold any byte, and grep skips what it cannot read as text.
+export LC_ALL=C
 
 base="${1:?usage: check-review.sh BASE}"
 head="$(git rev-parse HEAD)"
@@ -34,15 +36,18 @@ body="$(printf '%s' "${PR_BODY:-}" | tr -d '\r' | python3 -c 'import re, sys; pr
 grep -qiE '^((closes|fixes|resolves|part of) #[0-9]+|no issue: [^<[:space:]].*)' <<<"$body" ||
   fail "the description needs a line such as: Closes #12, Part of #12, or No issue: <reason>"
 
-# After a security review, tests may still be added or changed. The code review always covers the last commit.
+# After a security review, tests may still be added, and changed outside the server, whose tests guard
+# the walls between households. The code review always covers the last commit.
 only_tests_since() {
   local sha rest status=0
   sha="$(git rev-parse --verify --quiet "$1^{commit}")" || return 1
   git merge-base --is-ancestor "$sha" HEAD || return 1
   # Not a commit that is on the base already, because nobody read this change there.
   ! git merge-base --is-ancestor "$sha" "$base" || return 1
+  # The branch must start where it started then. Otherwise a merge of main could undo what main fixed since.
+  [[ "$(git merge-base "$sha" "$base")" == "$(git merge-base HEAD "$base")" ]] || return 1
   rest="$(git diff -z --name-status --no-renames "$sha" HEAD | tr '\n\0' '?\n' | paste - - |
-    grep -vE $'^[AM]\t(apps|packages)/[^\t]*\\.(test|spec)\\.tsx?$')" || status=$?
+    grep -avE $'^(A\t(apps|packages)|M\t(apps/web|packages))/[^\t]*\\.(test|spec)\\.tsx?$')" || status=$?
   [[ "$status" -eq 1 && -z "$rest" ]]
 }
 
@@ -68,9 +73,11 @@ trap 'rm -f "$message" "$patterns"' EXIT
 changed="$(git diff -z --name-only --no-renames "$base...HEAD" | tr '\n\0' '?\n')"
 # Exceptions come only from the base, so that a change cannot excuse itself.
 safe="$(git show "$base:scripts/risky.txt" 2>/dev/null | sed -n 's/^!//p')" || safe=""
-[[ -z "$safe" ]] || changed="$(grep -vxFf <(printf '%s\n' "$safe") <<<"$changed")" || true
+if [[ -n "$safe" ]]; then
+  changed="$(grep -avxFf <(printf '%s\n' "$safe") <<<"$changed")" || [[ "$?" -eq 1 ]] || fail "the exceptions in scripts/risky.txt cannot be read"
+fi
 status=0
-risky="$(grep -iEf "$patterns" <<<"$changed")" || status=$?
+risky="$(grep -aiEf "$patterns" <<<"$changed")" || status=$?
 [[ "$status" -le 1 ]] || fail "scripts/risky.txt has a pattern that grep cannot read"
 
 reviewed code || fail "no code review of ${head:0:7}. Add a line to the description: Reviewed: code, ${head:0:7}, no blocking findings"

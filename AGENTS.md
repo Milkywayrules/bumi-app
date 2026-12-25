@@ -23,6 +23,8 @@ Write as if a stranger reads every line. These stay out of files, commits, issue
 - our server's provider, size and address, what else runs on it, and any account or key
 - growth plans, unpublished posts, prices under discussion, and research on named rivals
 
+Only the owner changes the settings, visibility and rules of the repository on GitHub.
+
 One exception: a pull request description may start with the line that says who asked for it and links to the private project.
 
 Private work goes in the project's shared files at `/mnt/project-files/`, one subfolder for each topic. If your session has no such folder, hand the text to whoever started you and commit nothing.

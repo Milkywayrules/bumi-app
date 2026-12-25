@@ -102,9 +102,40 @@ git rm -q apps/server/src/old.test.ts
 git commit -qm "test: remove a test"
 expect fail "a test removed after the security review" "feat: add a file" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"$security"
 git reset -q --hard HEAD~1
+echo y >apps/server/src/old.test.ts
+git commit -qam "test: change a server test"
+expect fail "a changed server test after the security review" "feat: add a file" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"$security"
+git reset -q --hard HEAD~1
 echo y >apps/server/src/a.ts
 git commit -qam "fix: change the file"
 expect fail "code after the security review" "feat: add a file" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"$security"
+
+# Main fixes a file, and the branch merges main but keeps its own old file.
+git checkout -q main
+git checkout -qb fixed
+mkdir -p apps/server/src
+echo old >apps/server/src/b.ts
+git add -A
+git commit -qm "feat: add b"
+start="$(git rev-parse HEAD)"
+git checkout -q main && git merge -q --ff-only fixed
+git checkout -qb undoes "$start"
+echo x >apps/server/src/c.ts
+git add -A
+git commit -qm "feat: add c"
+security="Reviewed: security, $(git rev-parse --short=7 HEAD), no blocking findings"
+git checkout -q main
+echo safe >apps/server/src/b.ts
+git commit -qam "fix: close a hole"
+git checkout -q undoes
+git merge -q -s ours -m "chore: merge main" main
+expect fail "a merge that undoes a fix from main" "feat: add c" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"$'\n'"$security"
+
+git checkout -qb odd main
+echo x >"$(printf 'apps/server/src/z\377.ts')"
+git add -A
+git commit -qm "feat: add an odd name"
+expect fail "a risky file whose name is not text" "feat: add an odd name" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"
 
 git checkout -qb broken main
 printf '^a(\n' >>scripts/risky.txt

@@ -74,6 +74,7 @@ rejects(
   /captain\.md has no text/,
   { rebuild: true },
 );
+rejects("an empty file of a role", ({ path }) => writeFileSync(path("crew/roles/writer.md"), ""), /writer\.md needs a header/, { rebuild: true });
 rejects("a helper that is not true", ({ edit }) => edit(roster, '"helper": true', '"helper": "yes"'), /"helper" can only be true/, { rebuild: true });
 rejects("an edited built file", ({ edit }) => edit(agent, "Never", "Always"), /vira\.md does not match/);
 rejects("a missing built file", ({ path }) => rmSync(path(agent)), /vira\.md does not match/);

@@ -24,14 +24,14 @@ function readPart(folder, name) {
   const path = `crew/${folder}/${name}.md`;
   if (/^[a-z][a-z-]*$/.test(name) && existsSync(join(root, path))) return read(path);
   errors.push(`crew/roster.json uses "${name}", but ${path} does not exist`);
-  return "";
+  return null;
 }
 
 function parseRole(name) {
   const text = readPart("roles", name);
-  const match = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const match = text?.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (!match) {
-    if (text) errors.push(`crew/roles/${name}.md needs a header between --- lines`);
+    if (text !== null) errors.push(`crew/roles/${name}.md needs a header between --- lines`);
     return null;
   }
   const fields = Object.fromEntries(
@@ -64,7 +64,7 @@ function checkMember(id, member) {
 function build(id, member) {
   const role = parseRole(member.role);
   const tones = member.personalities.map((name) => {
-    const text = readPart("personalities", name).trim();
+    const text = (readPart("personalities", name) ?? "").trim();
     if (!text) errors.push(`crew/personalities/${name}.md is empty`);
     if (text.split("\n").length > maxPersonalityLines) {
       errors.push(`crew/personalities/${name}.md is longer than ${maxPersonalityLines} lines`);

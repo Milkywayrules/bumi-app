@@ -1,6 +1,6 @@
 # A full crew is defined, and only members with work are awake
 
-- Status: accepted
+- Status: replaced by [The crew is a set of roles, and only four members are helpers](2026-12-25-only-used-members-stay-callable.md)
 - Decided by: captain
 
 Kabumi has a captain and thirteen named members in five teams: Product, Build, Studio, Growth and Guard. Each is a role plus personalities, and nine can be called from the start. Four wait for a condition written beside their name. [The crew](../../crew/README.md) shows them, and [the workflow](../workflow.md) says how work moves.

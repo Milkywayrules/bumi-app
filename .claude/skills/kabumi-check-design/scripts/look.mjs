@@ -67,12 +67,16 @@ function measure() {
   const layer = (el) => { for (let p = el; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position) || p.matches("dialog,[popover]")) return p; return null; };
   // The part of a line of text that the boxes around it leave visible.
   const seen = (el, rect) => {
-    let { left, right, top, bottom } = rect;
+    let { left, right, top, bottom } = rect, floats = false;
     for (let p = el; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p), b = box(p);
-      if (/^(inline|contents)$/.test(s.display)) continue;
+      // Something with an absolute position leaves every box up to the next one with a position.
+      const past = floats && s.position === "static";
+      if (!past) floats = s.position === "absolute";
+      if (past || /^(inline|contents)$/.test(s.display)) continue;
       if (s.overflowX !== "visible") { left = Math.max(left, b.left); right = Math.min(right, b.right); }
       if (s.overflowY !== "visible") { top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom); }
+      if (s.position === "fixed") break;
     }
     return right > left && bottom > top ? { left, right, top, bottom, height: bottom - top } : null;
   };

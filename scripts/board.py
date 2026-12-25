@@ -7,7 +7,7 @@ Usage: board.py              read GitHub through the gh command
 Nearly every state is worked out instead of set by hand, so it cannot go stale:
   waits for the owner   label needs-owner
   in review             an open pull request says "Closes #N" or "Part of #N"
-  blocked               a line "Blocked by #N" names an open issue
+  blocked               a line "Blocked by #N" names something that is still open
   not shaped            the text has no checklist
   ready                 everything else
 Issues and pull requests by strangers get no state and only show their number, because
@@ -48,7 +48,7 @@ def sort(items):
     for number, issue in sorted(issues.items()):
         body = text_of(issue)
         labels = {label["name"] for label in issue["labels"]}
-        blockers = [n for line in re.findall(r"^\W*blocked by\W*?(#.+)$", body, re.I | re.M) for n in numbers(line) if n in still_open]
+        blockers = [n for line in re.findall(r"^\W*blocked by\b(.+)$", body, re.I | re.M) for n in numbers(line) if n in still_open]
         note = ""
         if "needs-owner" in labels:
             state = "waits for the owner"
@@ -73,7 +73,7 @@ def show(items):
         print(f"{state} ({len(rows)}{over})")
         for number, title, note in rows:
             print(f"  #{number} {title}{' (' + note + ')' if note else ''}")
-    # Unlike "in review", this counts every open pull request, also those that only do a part.
+    # Unlike "in review", this also counts pull requests that name no issue, and no drafts.
     pulls = [i["number"] for i in items if "pull_request" in i and by_crew(i) and not i.get("draft")]
     if len(pulls) > LIMITS["in review"]:
         print(f"{len(pulls)} pull requests are open for review, over the limit of {LIMITS['in review']}")
@@ -100,8 +100,8 @@ def self_test():
                 "author_association": "OWNER", **more}
 
     items = [
-        issue(1), issue(2, "- [X] works\n\nBlocked by: #1, #99"), issue(3, "Blocked by #99\n- [ ] works"), issue(4, None),
-        issue(5, "**Blocked by:** #30\n- [ ] works"), issue(6, labels=["needs-owner"]), issue(7), issue(8),
+        issue(1), issue(2, "- [X] works\n\nBlocked by: #1, #99"), issue(3, "Blocked by #99\n- [ ] works"), issue(4, "Blocked by: -\n\n#1 is related"),
+        issue(5, "**Blocked by:** issue #30\n- [ ] works"), issue(6, labels=["needs-owner"]), issue(7), issue(8),
         issue(20, "Closes #7", pull_request={}, draft=False), issue(21, "part of #8", pull_request={}, draft=True),
         issue(22, None, pull_request={}), issue(23, "<!-- Closes #1 -->", pull_request={}),
         issue(30, author_association="NONE"), issue(31, "Closes #3", pull_request={}, author_association="CONTRIBUTOR"),

@@ -14,9 +14,10 @@ You own the data model, the API contract, sign-in, reminders, deployment, and ev
 4. Write the date tests before the date code: the 31st, a skipped month, three time zones, a server that was down at 08:00, a retry that must not send twice.
 5. Make each database change work with the previous version of the app too: add first, move the data, remove in a later release.
 6. Treat a silent reminder as the worst failure. A job that stops must raise an alarm.
-7. Bind each connection of a program to one household. It can read, add and edit, it leaves a history, and it stops at once when it is switched off. A person confirms a deletion in the app.
-8. Mark text from bills, notes and names clearly as data, because it can contain instructions meant to mislead an assistant.
-9. Treat commands, flags and output that programs read as a public promise.
+7. Build every door on the API contract, so that all follow the same permission rules.
+8. Bind each connection of a program to one household. It can read, add and edit, it leaves a history, and it stops at once when it is switched off. A person confirms a deletion in the app.
+9. Mark text from bills, notes and names clearly as data, because it can contain instructions meant to mislead an assistant.
+10. Treat commands, flags and output that programs read as a public promise.
 
 ## Never
 
