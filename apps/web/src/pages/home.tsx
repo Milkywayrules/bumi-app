@@ -1,5 +1,5 @@
 import { daysBetween, type Member } from "@app/contract";
-import { Button, ButtonLink, DateCard, DateShelf, Icon, itemOf, Scene, SoftCard } from "@app/ui";
+import { Button, ButtonLink, DateCard, DateShelf, itemOf, Scene, SoftCard } from "@app/ui";
 import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
@@ -27,51 +27,31 @@ export function Home() {
           <div className="mt-4 max-w-lg">
             <Waiting personId={me.id} homes={waiting} />
           </div>
-          <p className="mt-6">
-            <ToReminders unread={data?.unread ?? 0} />
-          </p>
         </Page>
       );
-    return <FirstBill isFirst unread={data?.unread ?? 0} />;
+    return <FirstBill isFirst />;
   }
   const { late, needsDate, soon, next } = data.overview;
-  if (!next && late.length + needsDate.length + soon.length === 0)
-    return <FirstBill isFirst={false} unread={data.unread} />;
+  if (!next && late.length + needsDate.length + soon.length === 0) return <FirstBill isFirst={false} />;
   return (
     <div className="grid gap-8">
       {!session.home && waiting.length > 0 && <Waiting personId={me.id} homes={waiting} />}
-      <Attention overview={data.overview} members={data.members} unread={data.unread} />
+      <Attention overview={data.overview} members={data.members} />
     </div>
   );
 }
 
-function FirstBill({ isFirst, unread }: { isFirst: boolean; unread: number }) {
+function FirstBill({ isFirst }: { isFirst: boolean }) {
   const t = useTranslations("overview");
   return (
     <Page title={t(isFirst ? "first" : "empty")}>
       <p className="mt-3 text-lg text-ink-quiet">{t(isFirst ? "firstText" : "emptyText")}</p>
       <ChooseBill />
-      {/* Somebody who was removed from their only home finds the reason here. */}
-      {unread > 0 && (
-        <p className="mt-6">
-          <ToReminders unread={unread} />
-        </p>
-      )}
     </Page>
   );
 }
 
-function ToReminders({ unread }: { unread: number }) {
-  const t = useTranslations("overview");
-  return (
-    <Link to="/reminders" className="inline-flex min-h-12 items-center gap-2 font-bold underline">
-      <Icon name="bell" />
-      {t("reminders", { count: unread })}
-    </Link>
-  );
-}
-
-function Attention({ overview, members, unread }: { overview: Together; members: Member[]; unread: number }) {
+function Attention({ overview, members }: { overview: Together; members: Member[] }) {
   const t = useTranslations("overview");
   const menu = useTranslations("menu");
   const words = useWords();
@@ -100,7 +80,7 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const household = householdOf(nearest.homeId);
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6 md:gap-8">
       <Scene
         item={itemOf(nearest.thing)}
         title={<PageTitle title={lead} tab={menu("home")} />}
@@ -134,9 +114,6 @@ function Attention({ overview, members, unread }: { overview: Together; members:
           )
         }
       />
-      <p className="-my-3">
-        <ToReminders unread={unread} />
-      </p>
       {coming.length > 0 && (
         <section className="grid gap-3">
           <Heading>{t("next")}</Heading>

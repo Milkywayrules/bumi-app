@@ -2,7 +2,7 @@ import { type Day, type TemplateId, templateOn, type Thing } from "@app/contract
 import { TextField } from "@app/ui";
 import { useTranslations } from "use-intl";
 import { NumberField } from "./amount-field.tsx";
-import { isPurchase, type HomeThing } from "./choose-bill.tsx";
+import { isPurchase, type HomeThing } from "./names.ts";
 import { type Rules, useRules } from "./rules.ts";
 import { IntervalFields } from "./vehicle-rules.tsx";
 

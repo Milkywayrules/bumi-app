@@ -18,7 +18,12 @@ export function Scene({ item, title, detail, actions }: Props) {
       data-item={item}
       className="grid items-center overflow-hidden rounded-scene bg-scene px-3.5 pb-3.5 text-center text-on-tint md:grid-cols-[1fr_0.85fr] md:py-2 md:ps-10 md:pe-2 md:text-start"
     >
-      <ItemPicture item={item} size="large" className="mx-auto max-w-80 md:order-2 md:max-w-100" />
+      {/* The picture grows with the height of the phone, so that more of what follows the scene can be seen. */}
+      <ItemPicture
+        item={item}
+        size="large"
+        className="mx-auto max-w-[clamp(11rem,30svh,20rem)] md:order-2 md:max-w-100"
+      />
       <div>
         <div className="type-display text-scene wrap-anywhere [&>*]:text-[length:inherit] [&>*]:font-[inherit]">
           {title}

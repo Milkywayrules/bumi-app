@@ -63,6 +63,9 @@ async function subscribe(key: string, isBroken: boolean): Promise<PushSubscripti
   }
 }
 
+/** While somebody presses the button. */
+let turningOn = false;
+
 type Connecting = { key: string; isBroken: boolean; isWanted?: () => boolean };
 /** `isWanted` is asked again before each step that lasts, because a press can come in between. */
 async function connect(
@@ -81,10 +84,11 @@ async function connect(
       keep({ person, address: endpoint! });
       return true;
     }
-    // It was turned off meanwhile, or on again with an address of its own.
-    if (kept()?.address !== endpoint) await api.disconnect(id);
+    // It was turned off meanwhile, or on again with an address of its own. While a press is turning it on, it can
+    // be about this same address, so nothing is taken away then.
+    if (!turningOn && kept()?.address !== endpoint) await api.disconnect(id);
   }
-  if (!kept()) await here.unsubscribe();
+  if (!turningOn && !kept()) await here.unsubscribe();
   return false;
 }
 
@@ -149,7 +153,6 @@ export function rememberAsked() {
   }
 }
 
-let turningOn = false;
 const hashOf = async (address: string) => {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(address)));
   return btoa(String.fromCharCode(...bytes))
@@ -180,7 +183,15 @@ export async function keepPush(person: string): Promise<boolean> {
   }
   const here = await navigator.serviceWorker.getRegistration();
   const now = (await here?.pushManager.getSubscription())?.endpoint;
-  const isRight = mine?.status === "on" && now === start && mine.addressHash === (await hashOf(now));
+  const isOurs = now !== undefined && mine?.addressHash === (await hashOf(now));
+  const isRight = isOurs && mine?.status === "on" && now === start;
   if (!pushKey || isRight || !isWanted()) return false;
-  return connect(person, { key: pushKey, isBroken: mine?.status === "broken", isWanted });
+  try {
+    return await connect(person, { key: pushKey, isBroken: mine?.status === "broken", isWanted });
+  } catch (error) {
+    // Better none than at an address that is not ours. The next visit tries again.
+    if (!mine || isOurs || !isWanted()) throw error;
+    await api.disconnect(mine.id);
+    return true;
+  }
 }

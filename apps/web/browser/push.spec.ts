@@ -195,6 +195,63 @@ test("reminders that go to a browser of somebody else come back or end", async (
   expect(await pushOf(ask)).toHaveLength(1);
 });
 
+test("an address that is not ours ends when our own cannot be saved", async ({ page, mistakes }) => {
+  await withPush(page);
+  const { ask } = await signedIn(page);
+  await turnOn(page);
+  await page.evaluate(() => localStorage.setItem("test-address", "https://push.example/unknown"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
+  await expect.poll(async () => (await pushOf(ask)).length).toBe(0);
+  // The same company is refused after a press too, in words that help.
+  await page.getByRole("button", { name: "Nyalakan" }).click();
+  await expect(page.getByText(/^Browser ini belum bisa menerima pengingat/)).toBeVisible();
+  const missed = expect.stringContaining("Failed to load resource");
+  expect(mistakes.splice(0)).toEqual([missed, missed]);
+});
+
+test("a press wins over the page that turns it on at the same moment", async ({ page }) => {
+  await withPush(page);
+  const { ask } = await signedIn(page);
+  await turnOn(page);
+  await changeAddress(page);
+  const [{ id }] = await pushOf(ask);
+  await ask("POST", `/channels/${id}/disconnect`);
+  const steps = [0, 1].map(() => ({
+    seen: Promise.withResolvers<void>(),
+    goOn: Promise.withResolvers<void>(),
+  }));
+  let nr = 0;
+  await page.route("**/api/v1/channels", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const step = steps[nr++]!;
+    const response = await route.fetch();
+    step.seen.resolve();
+    await step.goOn.promise;
+    return route.fulfill({ response });
+  });
+  await page.goto("/settings");
+  await steps[0]!.seen.promise;
+  await page.getByRole("button", { name: "Nyalakan" }).click();
+  await steps[1]!.seen.promise;
+  const answered = page.waitForResponse((answer) => answer.request().method() === "POST");
+  steps[0]!.goOn.resolve();
+  await answered;
+  steps[1]!.goOn.resolve();
+  await expect(page.getByText("Pengingat di perangkat ini sudah menyala.")).toBeVisible();
+  expect(await pushOf(ask)).toHaveLength(1);
+});
+
+test("taking back the permission ends the messages", async ({ page }) => {
+  await withPush(page);
+  const { ask } = await signedIn(page);
+  await turnOn(page);
+  await page.evaluate(() => localStorage.setItem("test-permission", "default"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Nyalakan" })).toBeVisible();
+  expect(await pushOf(ask)).toEqual([]);
+});
+
 test("saying no to the browser says what to do", async ({ page }) => {
   await withPush(page);
   await page.addInitScript(() => {

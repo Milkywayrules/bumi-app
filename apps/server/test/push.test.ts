@@ -206,7 +206,7 @@ test("a phone that was off for a day still gets that day, and reads the date", a
     expect(mine.read(one!.body).notification).toMatchObject({
       title: "Listrik: Tagihan, jatuh tempo Rabu, 20 Januari",
     });
-  // With one name, the second would throw away the first at the company.
+  // With a topic, some companies would keep only a few of them.
   expect(first!.headers).not.toHaveProperty("Topic");
   expect(Number(first!.headers["TTL"])).toBe(3 * 24 * 60 * 60);
   // Apple wants the same pass again for a while.
@@ -272,6 +272,27 @@ test("a company that does not answer holds back no email, and no other person fo
   expect(await query(adminUrl, waiting)).toEqual([{ n: 3 }]);
 });
 
+test("the alarm rings when browser messages wait and nobody sends them", async () => {
+  const { sari, bill, worker, how, world, adminUrl } = await newWorld();
+  await ok(sari, "POST", "/channels", phone().body);
+  await bill("Listrik");
+  await planSummaries(worker, new Date(world.clock));
+  await sendSummaries(worker, how);
+  expect(await messagesLeft(worker)).toBe(true);
+  const older = (minutes: number) =>
+    query(
+      adminUrl,
+      `update app.delivery set id = uuidv7(interval '-20 minutes'), send_at = now() - interval '${minutes} minutes' where status = 'waiting'`,
+    );
+  // It was put off, so it is not late yet.
+  await older(1);
+  expect(await messagesLeft(worker)).toBe(true);
+  await older(16);
+  expect(await messagesLeft(worker)).toBe(false);
+  await sendToBrowsers(worker, how);
+  expect(await messagesLeft(worker)).toBe(true);
+});
+
 test("after two minutes the rest waits for the next time", async () => {
   const { sari, bill, worker, newBrowser, how, world } = await newWorld();
   for (const who of [sari, await newBrowser().signIn("sari@example.com")])
@@ -291,8 +312,9 @@ test("after two minutes the rest waits for the next time", async () => {
 });
 
 test("the longest names fit into one message", async () => {
-  const { sari, home, at, bill } = await newWorld();
+  const { sari, home, at, bill, newBrowser } = await newWorld();
   const long = "🏠".repeat(40);
+  const longer = `Rumah ${"a".repeat(70)}`;
   await ok(sari, "PATCH", `/homes/${home.id}`, { version: home.version, name: long });
   const second = await ok(sari, "POST", "/homes", { name: long, timeZone: "Asia/Jakarta" });
   const mine = phone();
@@ -301,6 +323,14 @@ test("the longest names fit into one message", async () => {
   const [one] = await at();
   expect(mine.read(one!.body)).toMatchObject({ web_push: 8030 });
   expect(one!.body.length).toBeLessThan(4096);
+  await ok(sari, "PATCH", `/homes/${home.id}`, { version: home.version + 1, name: longer });
+  const bagas = await newBrowser().signIn("bagas@example.com");
+  const { token } = await ok(sari, "POST", `/homes/${home.id}/invitations`);
+  await ok(bagas, "POST", "/invitations/accept", { token });
+  const [news] = await at();
+  const { body } = mine.read(news!.body).notification as { body: string };
+  expect(body).toContain(`${longer.slice(0, 39)}…`);
+  expect(body).not.toContain(longer);
 });
 
 test("signing out ends the messages, from there and from afar", async () => {
