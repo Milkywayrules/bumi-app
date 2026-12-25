@@ -1,10 +1,11 @@
-import { brand, type DeletionItem, type DeletionRequest } from "@app/contract";
+import { brand, type DeletionItem, type DeletionRequest, limits } from "@app/contract";
 import { Button, ButtonLink } from "@app/ui";
 import { Link, useLoaderData, useParams, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Page } from "../page.tsx";
+import { SureDialog } from "../parts/sure-dialog.tsx";
 import { useWords } from "../say.ts";
 import { chooseHome, type Session } from "../session.ts";
 import { Trouble, useWork } from "../work.tsx";
@@ -58,6 +59,7 @@ function Ask({ session: { me, homes, personal }, homeId, asked }: AskProps) {
   const router = useRouter();
   const { busy, problem, run } = useWork();
   const [answer, setAnswer] = useState<DeletionRequest | null>(null);
+  const [isSure, setIsSure] = useState(false);
   const { id, status, items, reason, program } = answer ?? asked;
   const isPrivate = homeId === personal?.id;
   if (status !== "waiting")
@@ -86,12 +88,12 @@ function Ask({ session: { me, homes, personal }, homeId, asked }: AskProps) {
         )}
       </Page>
     );
-  const decide = (what: "confirm" | "refuse") =>
-    void run(async () => {
-      setAnswer(await api.answerDeletion(homeId, id, what));
-      // Every other page may have shown it.
-      await router.invalidate();
-    });
+  const decide = async (what: "confirm" | "refuse") => {
+    setAnswer(await api.answerDeletion(homeId, id, what));
+    // Every other page may have shown it.
+    await router.invalidate();
+  };
+  const isMuch = items.length > limits.deletionsWithoutCode;
   const named =
     program === null || program.personId !== me.id
       ? t("somebody")
@@ -129,14 +131,26 @@ function Ask({ session: { me, homes, personal }, homeId, asked }: AskProps) {
         <p className="text-ink-quiet">{t("back")}</p>
         <Trouble problem={problem} />
         <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => decide("confirm")}>
+          <Button
+            disabled={busy}
+            onClick={() => (isMuch ? setIsSure(true) : void run(() => decide("confirm")))}
+          >
             {t("confirm")}
           </Button>
-          <Button look="quiet" disabled={busy} onClick={() => decide("refuse")}>
+          <Button look="quiet" disabled={busy} onClick={() => void run(() => decide("refuse"))}>
             {t("refuse")}
           </Button>
         </div>
       </div>
+      {isSure && (
+        <SureDialog
+          title={t("titleMany", { count: items.length })}
+          text={t("back")}
+          action={t("confirm")}
+          work={() => decide("confirm")}
+          onClose={() => setIsSure(false)}
+        />
+      )}
     </Page>
   );
 }

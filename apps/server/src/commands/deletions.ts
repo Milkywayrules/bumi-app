@@ -6,11 +6,13 @@ import {
   type DeletionItem,
   deletionRequest,
   id,
+  limits,
 } from "@app/contract";
 import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { aiConnections, deletionRequests, entries, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
+import type { MustBeFresh } from "./sign-in.ts";
 import { type AtHome, type HomeCommands, inHome, notInBin, sameVersion } from "./at-home.ts";
 
 type Target = z.output<typeof Asked>["targets"][number];
@@ -121,7 +123,7 @@ async function shown(at: AtHome, { row, targets, status }: Awaited<ReturnType<ty
  * A program can only ask. It reads text that others wrote, and such a text can tell it to delete something
  * and that the person agreed. So the yes comes from a page that no key opens.
  */
-export function deletionsCommands(atHome: HomeCommands, publicUrl: string) {
+export function deletionsCommands(atHome: HomeCommands, publicUrl: string, mustBeFresh: MustBeFresh) {
   atHome(
     {
       method: "post",
@@ -187,14 +189,16 @@ export function deletionsCommands(atHome: HomeCommands, publicUrl: string) {
         name: yes ? "confirmDeletion" : "refuseDeletion",
         params: inRequest,
         answer: deletionRequest,
+        ...(yes && { refuses: ["fresh_code_needed" as const] }),
       },
-      async (at, { params }) => {
+      async (at, { params, person }) => {
         const { db } = at;
         const found = await open(at, params.requestId, true);
         const { row, targets } = found;
         let { status } = found;
         // Whoever is second hears what happened, and so does somebody who saw an older version.
         if (status === "waiting") {
+          if (yes && targets.length > limits.deletionsWithoutCode) await mustBeFresh(person);
           if (yes)
             for (const { type, id: wanted } of targets) {
               const table = tables[type];

@@ -37,6 +37,7 @@ export const limits = {
   homeFilesBytes: 1024 * 1024 * 1024, // about 2,000 photos
   aiChangesPerHour: 60,
   deletionTargets: 50, // in one request of a program
+  deletionsWithoutCode: 10, // more than that needs a fresh code
   deletionReason: 300,
   connections: 20, // programs of one person that are on
   bodyBytes: 100 * 1024,

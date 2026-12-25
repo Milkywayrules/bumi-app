@@ -127,7 +127,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   historyCommands(atHome);
   if (needs.bot) telegramWebhook(app, needs.bot, homes, needs, now);
   binCommands(atHome);
-  deletionsCommands(atHome, needs.publicUrl);
+  deletionsCommands(atHome, needs.publicUrl, mustBeFresh);
   shareCommands(homes);
   closingCommands(atHome, mustBeFresh);
   claimsCommands(atHome, mustBeFresh);

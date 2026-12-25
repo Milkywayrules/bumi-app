@@ -312,3 +312,27 @@ test("an option that cannot be kept stops the command", async () => {
   expect((await run("done", "sim")).code).toBe(0);
   expect(await run("done", "sim")).toMatchObject({ code: 2, stderr: expect.stringContaining("Isi dulu") });
 });
+
+test("the tool asks to delete, and prints where its person decides", async () => {
+  const { sari, homeId } = await newHome();
+  const { run, json, login } = newComputer();
+  await login(sari, homeId);
+  await json("add", "Listrik", "--date", day(3), "--every", "1m");
+  await json("log", "listrik", "--amount", "5000");
+  const waits = async (link: string) => {
+    const [, home, id] = /\/deletion\/([^/]+)\/(\S+)\n$/.exec(link)!;
+    expect(home).toBe(homeId);
+    return (await sari.send("GET", `/api/v1/homes/${homeId}/deletion-requests/${id}`)).body;
+  };
+  const whole = await run("request-delete", "listrik", "--reason", "pindah rumah");
+  expect(whole).toMatchObject({ code: 0, stderr: expect.stringContaining("Belum ada yang dihapus") });
+  expect(await waits(whole.stdout)).toMatchObject({ reason: "pindah rumah", items: [{ type: "things" }] });
+  const one = await run("request-delete", "listrik", "--schedule", "tagihan");
+  expect(await waits(one.stdout)).toMatchObject({ items: [{ type: "schedules" }] });
+  const [, code] = /5\.000 .*([\da-f]{6})\n/.exec((await run("thing", "listrik")).stdout)!;
+  const { url } = await json("request-delete", "listrik", "--entry", code!);
+  expect(await waits(`${url}\n`)).toMatchObject({ items: [{ type: "entries", entry: { amountIdr: 5000 } }] });
+  expect((await run("request-delete", "listrik", "--entry", "000000")).code).toBe(4);
+  expect((await run("request-delete", "listrik", "--entry", code!, "--schedule", "x")).code).toBe(2);
+  expect((await json("things")).items).toHaveLength(1);
+});

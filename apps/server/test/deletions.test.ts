@@ -236,3 +236,21 @@ test("everybody at home can decide, and nobody else", async () => {
   expect(both.map((one) => one.body.status)).toEqual([status, status]);
   expect(await names()).toEqual(status === "confirmed" ? [] : ["Listrik"]);
 });
+
+test("more than ten things need a fresh code", async () => {
+  const { sari, addThing, ask, decide, names } = await newHome();
+  const targets = [];
+  for (let nr = 0; nr < 11; nr++) targets.push(target("things", await addThing(`Tagihan ${nr}`)));
+  const { body } = await ask(targets);
+  await query(adminUrl, "update auth.session set created_at = now() - interval '1 hour', fresh_until = null");
+  const refused = await decide(body.id, "confirm");
+  expect(refused.body.code).toBe("fresh_code_needed");
+  expect(await names()).toHaveLength(12);
+  await query(adminUrl, "update auth.session set fresh_until = now() + interval '10 minutes'");
+  expect((await decide(body.id, "confirm")).body.status).toBe("confirmed");
+  expect(await names()).toEqual(["Listrik"]);
+  // Ten, or a no, need none.
+  const { body: few } = await ask([target("things", await addThing("Air"))]);
+  await query(adminUrl, "update auth.session set fresh_until = null");
+  expect((await decide(few.id, "confirm", sari)).body.status).toBe("confirmed");
+});

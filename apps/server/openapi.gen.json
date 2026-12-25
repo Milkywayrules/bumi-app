@@ -71984,7 +71984,7 @@
             }
           },
           "401": {
-            "description": "sign_in_needed",
+            "description": "sign_in_needed, fresh_code_needed",
             "content": {
               "application/problem+json": {
                 "schema": {

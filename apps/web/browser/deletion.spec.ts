@@ -115,15 +115,39 @@ test("somebody looks at what a program wants to delete, and says yes", async ({ 
 test("a request that is out of date deletes nothing, also on a page that was open already", async ({
   page,
 }) => {
-  const { ask } = await signedIn(page);
+  const { ask } = await signedIn(page, { locale: "en" });
   const { home, things } = await newHome(ask, january);
   const request = await letIn(page, ask, home.id);
   await page.goto(await request([{ type: "things", id: things[0]!.id }]));
-  await expect(title(page)).toHaveText("Hapus Air?");
-  await ask("PATCH", `/homes/${home.id}/things/${things[0]!.id}`, { version: 1, name: "Air PAM" });
-  await press(page, "Hapus");
-  await expect(title(page)).toHaveText("Catatannya sudah berubah");
+  await expect(title(page)).toHaveText("Delete Air?");
   await looksRight(page);
+  await ask("PATCH", `/homes/${home.id}/things/${things[0]!.id}`, { version: 1, name: "Air PAM" });
+  await press(page, "Delete");
+  await expect(title(page)).toHaveText("This has changed since");
+  await looksRight(page);
+});
+
+test("many things at once need another look, and a code after a while", async ({ page, mistakes }) => {
+  const { ask, email } = await signedIn(page);
+  const many = Array.from({ length: 11 }, (_, nr) => ({ name: `Tagihan ${nr + 1}`, day: "2027-02-01" }));
+  const { home, things } = await newHome(ask, many);
+  const request = await letIn(page, ask, home.id);
+  await page.goto(await request(things.map(({ id }) => ({ type: "things", id }))));
+  // As if they signed in long ago.
+  let isOld = true;
+  await page.route(/\/confirm$/, (route) => {
+    if (!isOld) return route.fallback();
+    isOld = false;
+    return route.fulfill({ status: 401, json: { code: "fresh_code_needed" } });
+  });
+  await press(page, "Hapus");
+  const dialog = page.getByRole("dialog", { name: "Hapus 11 catatan ini?" });
+  await dialog.getByRole("button", { name: "Hapus" }).click();
+  await dialog.getByLabel("Kode 6 angka").fill(await codeFor(email, 2));
+  await looksRight(page);
+  await dialog.getByRole("button", { name: "Hapus" }).click();
+  await expect(title(page)).toHaveText("Sudah dihapus");
+  mistakes.splice(0);
 });
 
 test("somebody signs in on the page, and another person finds nothing there", async ({
@@ -148,6 +172,7 @@ test("somebody signs in on the page, and another person finds nothing there", as
   };
   await signIn(newEmail(), 1);
   await expect(title(other)).toHaveText("Permintaan ini tidak ditemukan");
+  await looksRight(other);
   await other.context().clearCookies();
   await other.goto(address);
   await signIn(email, 2);

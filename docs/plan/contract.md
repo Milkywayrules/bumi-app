@@ -131,7 +131,7 @@ The answer holds the closed date, the next date and the entry, so that the page 
 
 ## Command line tool
 
-`login`, `logout`, `status`, `due`, `things`, `thing`, `templates`, `add`, `done`, `log`, `costs`, `history`. `request-delete` comes with the AI connection, in stage 4a.
+`login`, `logout`, `status`, `due`, `things`, `thing`, `templates`, `add`, `done`, `log`, `request-delete`, `costs`, `history`. `request-delete` prints the link to the page where a person decides.
 
 - `--json` prints exactly what the API returned. Without it, a table for people.
 - Results go to stdout, everything else to stderr. Exit codes: 0 fine, 1 failed, 2 wrong use, 3 sign in again, 4 not found, 5 changed by someone else.
