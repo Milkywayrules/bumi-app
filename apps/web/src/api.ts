@@ -8,6 +8,7 @@ import type {
   Entry,
   ErrorCode,
   File as Proof,
+  ClaimState,
   homeClosing,
   HomesOfPerson,
   Home,
@@ -129,6 +130,10 @@ export const api = {
   closeHome: (home: string, atOnce: boolean) =>
     send<Output<typeof homeClosing>>("POST", `/homes/${home}/close`, { atOnce }),
   reopenHome: (home: string) => send<void>("POST", `/homes/${home}/reopen`),
+  claim: (home: string) => ask<ClaimState>(`/homes/${home}/claim`),
+  claimHome: (home: string) => send<ClaimState>("POST", `/homes/${home}/claim`),
+  cancelClaim: (home: string) => send<ClaimState>("POST", `/homes/${home}/claim/cancel`),
+  takeHomeBack: (home: string) => send<ClaimState>("POST", `/homes/${home}/claim/take-back`),
   members: (home: string) => ask<List<Member>>(`/homes/${home}/members`),
   changeMember: (home: string, person: string, body: Input<typeof changeMember>) =>
     send<void>("PATCH", `/homes/${home}/members/${person}`, body),

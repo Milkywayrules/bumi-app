@@ -31,6 +31,10 @@ export const noticeCodes = [
   "you_are_owner",
   "home_is_closing",
   "home_stays_open",
+  "ownership_claimed",
+  "claim_ended",
+  "took_over",
+  "taken_back",
 ] as const;
 export const notice = z.object({
   id,

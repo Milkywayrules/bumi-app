@@ -1,4 +1,4 @@
-import type { Home, Member } from "@app/contract";
+import type { ClaimState, Home, Member } from "@app/contract";
 import { Button } from "@app/ui";
 import { useLoaderData, useRouteContext, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -6,6 +6,7 @@ import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { InviteDialog } from "../parts/invite-dialog.tsx";
+import { Ownership, Successor } from "../parts/ownership.tsx";
 import { SureDialog } from "../parts/sure-dialog.tsx";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
 import { Trouble, useSave } from "../work.tsx";
@@ -16,9 +17,18 @@ type Ending = "close" | "closeNow";
 /** Who lives in a home. Everybody sees the names, and an owner opens and closes the door. */
 export function People() {
   const { session } = useRouteContext({ from: "/inside" });
-  const { members, invitations } = useLoaderData({ from: "/inside/settings/people" });
+  const { members, invitations, claim } = useLoaderData({ from: "/inside/settings/people" });
   const home = session.home!; // The route sends away somebody without a home.
-  return <List key={home.id} home={home} myId={session.me.id} members={members} invitations={invitations} />;
+  return (
+    <List
+      key={home.id}
+      home={home}
+      myId={session.me.id}
+      members={members}
+      invitations={invitations}
+      claim={claim}
+    />
+  );
 }
 
 function List({
@@ -26,10 +36,12 @@ function List({
   myId,
   members,
   invitations,
+  claim,
 }: {
   home: Home;
   myId: string;
   members: Member[];
+  claim: ClaimState;
   invitations: { id: string; expiresAt: string }[];
 }) {
   const t = useTranslations("people");
@@ -70,10 +82,11 @@ function List({
                 >
                   {iOwn && !isMe && member.role === "member" && (
                     <>
-                      {button("makeOwner", member)}
+                      {!claim.taken && button("makeOwner", member)}
                       {button("remove", member)}
                     </>
                   )}
+                  {iOwn && claim.silentOwners.includes(member.personId) && button("remove", member)}
                   {iOwn && isMe && owners > 1 && button("stepDown", member)}
                   {isMe && atHome.length > 1 && button("leave", member)}
                 </Row>
@@ -83,7 +96,12 @@ function List({
           {home.role !== "owner" && !home.erasedOn && <p className="text-ink-quiet">{t("ownerInvites")}</p>}
         </section>
         {iOwn && <Invitations home={home} invitations={invitations} />}
-        {home.role === "owner" && <End home={home} isAlone={members.length === 1} />}
+        {!home.erasedOn && <Ownership home={home} myId={myId} claim={claim} />}
+        {iOwn && !claim.taken && atHome.some(({ role }) => role === "member") && (
+          <Successor home={home} members={atHome.filter(({ role }) => role === "member")} />
+        )}
+        {/* Until the owner from before cannot take it back any more, nobody can close it. */}
+        {home.role === "owner" && !claim.taken && <End home={home} isAlone={members.length === 1} />}
       </div>
       {asked && <Sure {...asked} name={nameOf(asked.member)} home={home} onClose={() => setAsked(null)} />}
     </Page>

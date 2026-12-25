@@ -87,7 +87,10 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
 }
 
 // Whoever does not hear of it loses everything, so it does not wait behind news that anybody can cause.
-const partOf: Partial<Record<string, "closing">> = { home_is_closing: "closing" };
+function partOf({ code, owns }: { code: string; owns: boolean }) {
+  if (code === "home_is_closing") return "closing";
+  return owns && (code === "ownership_claimed" || code === "took_over") ? "claim" : "news";
+}
 const mostTries = 5;
 const pauses = [1, 5, 15, 60]; // minutes
 
@@ -231,7 +234,7 @@ async function takeInside(
     const news = await newsOf(client, row.id);
     if (!news) return end("cancelled");
     if (!payload) {
-      if (!(await takeEmail(client, partOf[news.code] ?? "news", how.mailPerDay))) {
+      if (!(await takeEmail(client, partOf(news), how.mailPerDay))) {
         log("no emails left for news today");
         return putOff();
       }
