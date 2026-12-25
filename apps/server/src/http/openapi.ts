@@ -23,6 +23,7 @@ export function openapiText(): string {
     sendMail: async () => {},
     mailPerDay: 0,
     files: inMemory(),
+    bot: null,
     inBackground: () => {},
     mayJoin: () => false,
     secure: true,

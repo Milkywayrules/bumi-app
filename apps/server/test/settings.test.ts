@@ -67,6 +67,17 @@ test("a deployment needs a storage for proofs behind HTTPS, a local computer doe
   expect(readSettings("server", good).S3_ENDPOINT).toBe("https://storage.example.com");
 });
 
+test("Telegram works without a bot, and a token has to look like one", () => {
+  expect(readSettings("server", good).TELEGRAM_BOT_TOKEN).toBeUndefined();
+  const token = `12345:${"x".repeat(35)}`;
+  expect(readSettings("server", { ...good, TELEGRAM_BOT_TOKEN: token }).TELEGRAM_BOT_TOKEN).toBe(token);
+  const wrong = { ...good, TELEGRAM_BOT_TOKEN: "@our_bot", TELEGRAM_API_URL: "http://127.0.0.1:1" };
+  expect(() => readSettings("server", wrong)).toThrow(/: TELEGRAM_BOT_TOKEN$/);
+  expect(() => readSettings("server", { ...wrong, TELEGRAM_BOT_TOKEN: token })).toThrow(
+    /: TELEGRAM_API_URL$/,
+  );
+});
+
 test("a deployment needs email and a list of who may join, a local computer does not", () => {
   const { MAIL_FROM: _, RESEND_API_KEY: _key, SIGN_UP_EMAILS: _list, ...rest } = good;
   const { S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = good;

@@ -60,6 +60,8 @@ services:
       MAIL_PER_DAY: ${MAIL_PER_DAY:-100}
       # Empty only in a test. The server refuses to start without it anywhere else.
       RESEND_API_KEY: ${RESEND_API_KEY-}
+      # Without it nobody is offered Telegram.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN-}
       # The proofs. They have a bucket and a key of their own.
       S3_ENDPOINT: ${S3_ENDPOINT:?}
       S3_BUCKET: ${S3_BUCKET:?}
@@ -92,6 +94,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       MAIL_PER_DAY: ${MAIL_PER_DAY:-100}
       RESEND_API_KEY: ${RESEND_API_KEY-}
+      # Without it nobody is offered Telegram.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN-}
       # The proofs. They have a bucket and a key of their own.
       S3_ENDPOINT: ${S3_ENDPOINT:?}
       S3_BUCKET: ${S3_BUCKET:?}

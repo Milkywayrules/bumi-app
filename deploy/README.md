@@ -44,6 +44,7 @@ It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database alr
 | `SIGN_UP_EMAILS` | Who may make an account: addresses with commas between them. `*` lets everybody in |
 | `MAIL_FROM`, `RESEND_API_KEY` | The sender, such as `Name <hello@example.com>`, and the key of the email company. Both from the owner |
 | `MAIL_PER_DAY` | How many emails the plan of the email company allows, 100 when it is empty |
+| `TELEGRAM_BOT_TOKEN` | The token of a bot from @BotFather, one bot for each environment, from the owner. The server tells Telegram its address by itself. When it is empty, nobody is offered Telegram |
 | `SERVICE_PASSWORD_…`, `SERVICE_HEX_64_BACKUP`, `SERVICE_HEX_64_AUTH` | Coolify makes them up. If one stays empty, enter what `openssl rand -hex 32` prints |
 | `HEALTHCHECKS_PING_KEY`, `S3_…`, `BACKUP_S3_…` | From the owner. [The plan](../docs/plan/hosting.md#settings) has the list |
 | `WEB_MEMORY`, `WEB_CPUS`, and the same for `SERVER`, `WORKER` and `OPS` | The limits, such as `512m` and `0.5` |
@@ -89,7 +90,7 @@ Try this on staging first. Stored copies are named after their time, such as `ho
    psql --set ON_ERROR_STOP=1 --host <host> --username <administrator> --password --dbname <new name> --file /tmp/backup.sql
    ```
 
-   At the end it lists homes that have no owner now, because the new one was named after this copy. Where nobody lives there either, the worker closes the home within an hour and erases it after 30 days. That is right for a home that ended, but somebody can also have moved in after this copy, so keep the list in case they ask. Give each of the others the oldest member who still lives there as owner: `update app.membership set role = 'owner' where household_id = '…' and person_id = '…' and approved_at is not null and left_at is null;`
+   At the end it lists homes that have no owner now, because the new one was named after this copy. Where nobody lives there either, the worker closes the home within an hour and erases it after 30 days. That is right for a home that ended, but somebody can also have moved in after this copy, so keep the list in case they ask. `erase_after` means that the home was closing in this copy. Its last owner can have closed it and then deleted their account, or opened it again and left it to somebody else, so ask the people who live there before that day. Give each of the others the oldest member who still lives there as owner: `update app.membership set role = 'owner' where household_id = '…' and person_id = '…' and approved_at is not null and left_at is null;`
 
    Then remove both files, also when a step failed: `rm /tmp/backup /tmp/backup.sql`
 

@@ -35,7 +35,7 @@ flowchart LR
 | `AUTH_SECRET`, `TRUSTED_IP_HEADER`, `SIGN_UP_EMAILS` | server |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | server, worker |
 | `MAIL_FROM`, `MAIL_PER_DAY`, `RESEND_API_KEY` | server, worker |
-| `TELEGRAM_BOT_TOKEN` | server, worker |
+| `TELEGRAM_BOT_TOKEN`, one bot for each environment | server, worker |
 | `HEALTHCHECKS_PING_KEY`, one project for each environment | server, worker, ops |
 
 Each part stops at once with a clear message when a setting is missing or wrong, or when it gets one of another part. A part without a key for a channel hides that channel. The keys for browser push are made by the worker and stored in the database.

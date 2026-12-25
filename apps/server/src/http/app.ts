@@ -21,6 +21,8 @@ import { schedulesCommands } from "../commands/schedules.ts";
 import { shareCommands } from "../commands/share.ts";
 import { personOf, signInCommands, type SignInNeeds } from "../commands/sign-in.ts";
 import { thingsCommands } from "../commands/things.ts";
+import { type Bot, webhookPath } from "../telegram/bot.ts";
+import { telegramWebhook } from "../telegram/webhook.ts";
 import type { FileStorage } from "../files/storage.ts";
 import { errorKind, log } from "../log.ts";
 import { commands, type Env } from "./command.ts";
@@ -33,6 +35,8 @@ export type Needs = SignInNeeds & {
   now?: () => Date;
   version: string;
   files: FileStorage;
+  /** Null when this environment has none, and then nobody is offered Telegram. */
+  bot: Bot | null;
   /** Whether the database answers and has the tables that this version needs. */
   isReady: () => Promise<boolean>;
 };
@@ -81,7 +85,8 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
     const changes = c.req.method !== "GET" && c.req.method !== "HEAD";
     // A browser names the page that asks, and no other page can write our name there.
     // A mail program has no page. It sends a signed token and no cookie, so there is nothing to steal.
-    if (c.req.path === stopEmailsPath) return next();
+    // Telegram has neither, and says a secret that we gave it.
+    if (c.req.path === stopEmailsPath || c.req.path === webhookPath) return next();
     if (changes && c.req.header("Origin") !== publicUrl) return refuse(c, new Refusal("wrong_origin"));
     await next();
   });
@@ -96,7 +101,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   const now = needs.now ?? (() => new Date());
   meCommands(ours, web, now);
   accountCommands(ours, needs, mustBeFresh);
-  messagesCommands(ours, web);
+  messagesCommands(ours, needs);
   const homes = homeCommands(ours, web, needs.seal, now);
   const { atHome } = homes;
   homesCommands(ours, atHome, web);
@@ -108,6 +113,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   filesCommands(ours, homes, files);
   downloadsCommands(ours, homes, needs, mustBeFresh);
   historyCommands(atHome);
+  if (needs.bot) telegramWebhook(app, needs.bot, homes, needs, now);
   binCommands(atHome);
   shareCommands(homes);
   closingCommands(atHome, mustBeFresh);

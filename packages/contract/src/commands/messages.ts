@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { id, localDate, moment, shortText, templateId } from "../values.ts";
+import { telegramText } from "../agreements.ts";
+import { id, listOf, localDate, moment, shortText, templateId } from "../values.ts";
 import { thingKinds } from "./things.ts";
 
 /** The one message of a day, with everything that asked for attention on that day in all homes. */
@@ -58,6 +59,15 @@ export const channel = z.object({
   status: z.enum(["on", "off", "broken"]),
 });
 export type Channel = z.infer<typeof channel>;
+
+/** With the channels that this server has, so that nobody is offered one that cannot work. */
+export const channelList = listOf(channel).extend({ offers: z.array(z.enum(["telegram"])) });
+export type ChannelList = z.infer<typeof channelList>;
+
+/** Says that the person agrees to what that text says. */
+export const linkTelegram = z.strictObject({ agreed: z.literal(telegramText) });
+/** Opens the bot. It works for ten minutes and one time. */
+export const telegramLink = z.object({ address: z.url() });
 
 export const changeChannel = z.strictObject({ on: z.boolean() });
 

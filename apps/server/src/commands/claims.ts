@@ -22,13 +22,13 @@ export function claimsCommands(atHome: HomeCommands, mustBeFresh: MustBeFresh) {
       answer: claimState,
       refuses: ["not_allowed", "fresh_code_needed"],
     },
-    async (at) => {
-      const { db, person, home } = at;
+    async (at, asked) => {
+      const { db, home } = at;
       const before = await stateOf(at);
       // A lost answer is asked for again.
       if (before.waiting.some(({ isMine }) => isMine)) return before;
       if (!before.mayClaim) throw new Refusal("not_allowed");
-      await mustBeFresh(person);
+      await mustBeFresh(asked.person);
       await notForMe(db.execute(sql`select app.claim_ownership(${home.id})`));
       return stateOf(at);
     },
@@ -51,10 +51,10 @@ export function claimsCommands(atHome: HomeCommands, mustBeFresh: MustBeFresh) {
       answer: claimState,
       refuses: ["not_allowed", "fresh_code_needed"],
     },
-    async (at) => {
-      const { db, person, home } = at;
+    async (at, asked) => {
+      const { db, home } = at;
       if (home.role !== "owner") throw new Refusal("not_allowed");
-      await mustBeFresh(person);
+      await mustBeFresh(asked.person);
       await notForMe(db.execute(sql`select app.take_back(${home.id})`));
       return stateOf(at);
     },

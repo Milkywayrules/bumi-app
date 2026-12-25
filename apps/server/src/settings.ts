@@ -30,6 +30,16 @@ const mail = {
   RESEND_API_KEY: z.string().min(1).optional(),
 };
 
+// From @BotFather. Without it nobody is offered Telegram.
+const telegram = {
+  TELEGRAM_BOT_TOKEN: z
+    .string()
+    .regex(/^\d{5,20}:[\w-]{30,60}$/)
+    .optional(),
+  // A test has a stand-in.
+  TELEGRAM_API_URL: z.url({ protocol: /^https?$/ }).default("https://api.telegram.org"),
+};
+
 const bucketUrl = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, ""));
 const bucketName = z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/);
 // The proofs. A local computer without a storage keeps them in memory.
@@ -58,10 +68,12 @@ const parts = {
       .refine((list) => list[0] === "*" || list.every((address) => z.email().safeParse(address).success))
       .optional(),
     ...mail,
+    ...telegram,
     ...files,
   }),
   worker: everyPart.extend({
     ...mail,
+    ...telegram,
     ...files,
     DATABASE_ADMIN_URL: databaseUrl,
     DATABASE_WORKER_URL: databaseUrlOf("app_worker"),
@@ -107,6 +119,8 @@ export function readSettings<P extends Part>(part: P, env: NodeJS.ProcessEnv): S
     if (!result.data.HEALTHCHECKS_URL.startsWith("https:")) wrong.add("HEALTHCHECKS_URL");
     if (!result.data.HEALTHCHECKS_PING_KEY) wrong.add("HEALTHCHECKS_PING_KEY");
     if (part !== "ops") {
+      if (!(result.data as Settings<"worker">).TELEGRAM_API_URL.startsWith("https:"))
+        wrong.add("TELEGRAM_API_URL");
       for (const name of neededForMailAndFiles) if (!(name in result.data)) wrong.add(name);
     }
     if (part === "server" && !(result.data as Settings<"server">).SIGN_UP_EMAILS) wrong.add("SIGN_UP_EMAILS");

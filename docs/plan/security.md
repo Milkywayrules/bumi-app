@@ -98,7 +98,12 @@ sequenceDiagram
 
 ## Telegram
 
-The webhook compares its secret in constant time and stores each `update_id` once. The secret is derived from the token of the bot, so nobody has to store it. A link works for 10 minutes and one time. The bot first asks "connect to the account of S…?", and a Telegram account that is already linked is never taken over. A button carries only a random reference. We look up the person by the Telegram account and run the same command as the page, so somebody who left can press an old button without effect.
+The webhook compares its secret in constant time and stores each `update_id` once. The secret is derived from the token of the bot, so nobody has to store it. A link works for 10 minutes and one time. The bot first asks "connect to the account of S…?", and a Telegram account that is already linked is never taken over. A button says what was pressed, for which date and in which version, and never who may do it. We look up the person by the Telegram account and run the same command as the page, so somebody who left can press an old button without effect.
+
+- **Agreement:** the page says what Telegram gets to see before it makes a link, and notes the version of that text. Disconnecting takes the agreement back, on the page or with `/stop`.
+- **What leaves:** names of things and homes, and days. No amounts, and nothing by name from the private space, which also has no buttons.
+- **Private chats only.** 40 updates a minute for one Telegram account, and the rest is dropped.
+- **The token** stands in the address of each request, so an error never carries that address and redirects are refused.
 
 ## Browser push
 

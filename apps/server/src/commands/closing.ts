@@ -18,11 +18,14 @@ export function closingCommands(atHome: HomeCommands, mustBeFresh: MustBeFresh) 
       answer: homeClosing,
       refuses: ["not_allowed", "fresh_code_needed"],
     },
-    async (at, { body: { atOnce } }) => {
-      const { db, person, home } = at;
+    async (at, asked) => {
+      const {
+        body: { atOnce },
+      } = asked;
+      const { db, home } = at;
       mustOwn(at);
       if (home.isPrivate) throw new Refusal("not_allowed"); // it ends with the account
-      await mustBeFresh(person);
+      await mustBeFresh(asked.person);
       const { rows } = await notForMe(
         db.execute<{ gone: Date | string }>(sql`select app.close_household(${home.id}, ${atOnce}) as gone`),
       );

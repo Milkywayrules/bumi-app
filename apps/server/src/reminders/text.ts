@@ -19,25 +19,33 @@ export const harmless = (text: string) =>
     .replaceAll(/[%\uFE6A\uFF05](?=[0-9a-f\uFF10-\uFF19\uFF21-\uFF26\uFF41-\uFF46]{2})/giu, "% ")
     .replaceAll(/(?<=\S)[.\u3002\uFF0E\uFF61](?=[^\s\p{Nd}\p{P}])/gu, ". ");
 
+/** `when` says how a day is seen from today, and `nameOf` gives the day alone. */
+export async function wordsForDays(locale: Locale, today: Day) {
+  const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.day.when" });
+  const format = createFormatter({ locale });
+  const nameOf = (day: Day) =>
+    format.dateTime(new Date(`${day}T00:00:00Z`), {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+  const when = (day: Day | null) => {
+    if (day === null) return t("unknown");
+    if (day === today) return t("today");
+    if (day === addDays(today, 1)) return t("tomorrow");
+    return day < today ? t("late", { day: nameOf(day) }) : t("later", { day: nameOf(day) });
+  };
+  return { when, nameOf };
+}
+
 /** The email of a day. It has names and days, and no amount, because a locked phone may show it. */
 export async function textOf(
   due: Due[],
   { locale, today, url, stopUrl }: { locale: Locale; today: Day; url: string; stopUrl: string },
 ): Promise<{ subject: string; text: string }> {
   const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.day" });
-  const format = createFormatter({ locale });
-  const when = (day: Day | null) => {
-    if (day === null) return t("when.unknown");
-    if (day === today) return t("when.today");
-    if (day === addDays(today, 1)) return t("when.tomorrow");
-    const written = format.dateTime(new Date(`${day}T00:00:00Z`), {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-    });
-    return day < today ? t("when.late", { day: written }) : t("when.later", { day: written });
-  };
+  const { when } = await wordsForDays(locale, today);
   const shared = due.filter((one) => !one.personal);
   const hidden = due.length - shared.length;
   const manyHomes = new Set(shared.map(({ home }) => home)).size > 1;

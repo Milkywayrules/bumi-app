@@ -73,17 +73,19 @@ export function historyCommands(atHome: HomeCommands) {
       params: inChange,
       refuses: ["stale", "not_allowed"],
     },
-    async (at, { params }) => {
-      const [seen] = await tell(at, [params.changeId]);
-      if (!seen) throw new Refusal("not_found");
-      await hold(at, seen.parts);
-      // Again, because somebody could have changed the same while we waited.
-      const [now] = await tell(at, [params.changeId]);
-      if (!now) throw new Refusal("not_found");
-      if (!now.answer.canUndo) throw new Refusal(now.isOld ? "stale" : "not_allowed");
-      await takeBack(at, now.answer.kind, now.parts);
-    },
+    (at, { params }) => undo(at, params.changeId),
   );
+}
+
+export async function undo(at: AtHome, id: string): Promise<void> {
+  const [seen] = await tell(at, [id]);
+  if (!seen) throw new Refusal("not_found");
+  await hold(at, seen.parts);
+  // Again, because somebody could have changed the same while we waited.
+  const [now] = await tell(at, [id]);
+  if (!now) throw new Refusal("not_found");
+  if (!now.answer.canUndo) throw new Refusal(now.isOld ? "stale" : "not_allowed");
+  await takeBack(at, now.answer.kind, now.parts);
 }
 
 type Told = { answer: z.input<typeof change>; parts: Part[]; isOld: boolean };

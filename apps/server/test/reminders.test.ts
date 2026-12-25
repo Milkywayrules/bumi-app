@@ -40,6 +40,7 @@ async function newWorld(mailPerDay = 1000) {
   const sent: Mail[] = [];
   const how: Sending = {
     sendMail: async (mail) => void sent.push(mail),
+    bot: null,
     mailPerDay,
     publicUrl,
     tokenFor: await openSigner(worker),

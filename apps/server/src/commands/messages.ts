@@ -1,8 +1,10 @@
 import {
   changeChannel,
   channel,
+  channelList,
   type Day,
   id,
+  linkTelegram,
   listOf,
   message,
   notice,
@@ -10,6 +12,7 @@ import {
   page,
   pageQuery,
   stopEmails,
+  telegramLink,
 } from "@app/contract";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Pool } from "pg";
@@ -28,12 +31,22 @@ import {
 import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { inTurn } from "../http/turns.ts";
+import { errorKind, log } from "../log.ts";
+import { secondsToWait } from "../sign-in/limit.ts";
+import type { Seal } from "../sign-in/seal.ts";
+import type { Bot } from "../telegram/bot.ts";
+import { disconnect, newLink } from "../telegram/link.ts";
 import { openReader } from "../reminders/stop-link.ts";
 
 const one = z.strictObject({ id });
 export const stopEmailsPath = "/api/v1/mail/unsubscribe";
 
-export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof commands>, web: Pool) {
+type Needs = { web: Pool; seal: Seal; bot: Bot | null };
+
+export function messagesCommands(
+  { forAnyone, forPerson }: ReturnType<typeof commands>,
+  { web, seal, bot }: Needs,
+) {
   forPerson(
     {
       method: "get",
@@ -144,7 +157,7 @@ export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof com
   );
 
   forPerson(
-    { method: "get", path: "/api/v1/channels", name: "listChannels", answer: listOf(channel) },
+    { method: "get", path: "/api/v1/channels", name: "listChannels", answer: channelList },
     (person) =>
       asPerson(web, person.id, async (db) => ({
         items: await db
@@ -152,7 +165,41 @@ export function messagesCommands({ forAnyone, forPerson }: ReturnType<typeof com
           .from(channels)
           .where(eq(channels.personId, person.id))
           .orderBy(asc(channels.id)),
+        offers: bot ? ["telegram" as const] : [],
       })),
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/channels/telegram-link",
+      name: "linkTelegram",
+      body: linkTelegram,
+      answer: telegramLink,
+      refuses: ["not_found", "not_ready"],
+    },
+    async (person) => {
+      if (!bot) throw new Refusal("not_found");
+      const seconds = await secondsToWait(web, seal("telegram link", person.id), 20, 60 * 60);
+      if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+      const name = await bot.name().catch((error: unknown) => {
+        log("the bot has no name", errorKind(error));
+        throw new Refusal("not_ready");
+      });
+      const token = await asPerson(web, person.id, (db) => newLink(db, person.id));
+      return { address: `https://t.me/${name}?start=${token}` };
+    },
+  );
+
+  forPerson(
+    {
+      method: "post",
+      path: "/api/v1/channels/{id}/disconnect",
+      name: "disconnectChannel",
+      params: one,
+      refuses: ["not_found"],
+    },
+    (person, { params }) => asPerson(web, person.id, (db) => disconnect(db, person.id, params.id)),
   );
 
   forPerson(

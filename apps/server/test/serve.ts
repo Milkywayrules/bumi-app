@@ -7,7 +7,7 @@ import { openDownloads } from "../src/downloads/make.ts";
 import { planEverySchedule } from "../src/reminders/dates.ts";
 import { openSigner } from "../src/reminders/stop-link.ts";
 import { planSummaries, sendSummaries } from "../src/reminders/summaries.ts";
-import { buildApp } from "./app.ts";
+import { buildApp, standInBot } from "./app.ts";
 import { at, loginUrls, startPostgres } from "./postgres.ts";
 
 const [publicUrl, port] = [process.argv[2]!, Number(process.argv[3])];
@@ -16,11 +16,13 @@ const now = () => new Date("2027-01-13T03:00:00Z");
 
 const { adminUrl, password, stop } = await startPostgres();
 const urls = loginUrls(at(adminUrl, "template_app"), password);
-const { app, files, mails, close } = buildApp(urls, publicUrl, { now });
+const { bot, calls } = standInBot();
+const { app, files, mails, close } = buildApp(urls, publicUrl, { now, bot });
 const worker = openPool(urls.app_worker, "test worker");
 const admin = openPool(at(adminUrl, "template_app"), "test admin");
 const sending = {
   sendMail: async (mail: (typeof mails)[number]) => void mails.push(mail),
+  bot,
   mailPerDay: 1000,
   publicUrl,
   tokenFor: await openSigner(worker),
@@ -29,6 +31,7 @@ const sending = {
 
 const downloads = openDownloads(worker, files);
 const all = new Hono();
+let updates = 0;
 all.get("/test/mails", (c) => c.json(mails.filter(({ to }) => to === c.req.query("to"))));
 all.post("/test/worker", async (c) => {
   // The worker looks once a day for each person. Another test can have run it before this one had its bill.
@@ -40,6 +43,23 @@ all.post("/test/worker", async (c) => {
   await sendSummaries(worker, sending);
   await downloads.make();
   return c.body(null, 204);
+});
+/** Somebody types or presses in Telegram. The answer is all that the bot said to them. */
+all.post("/test/telegram", async (c) => {
+  const { chat, text, press, messageId } = await c.req.json();
+  const from = { id: chat, is_bot: false, first_name: "Sari HP", language_code: "id" };
+  const where = { message_id: messageId ?? 1, chat: { id: chat, type: "private" } };
+  if (text ?? press) {
+    const what = text
+      ? { message: { ...where, from, text } }
+      : { callback_query: { id: "press", from, message: where, data: press } };
+    await app.request("/telegram", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": bot.secret },
+      body: JSON.stringify({ update_id: ++updates, ...what }),
+    });
+  }
+  return c.json(calls.filter(({ body }) => body.chat_id === String(chat)));
 });
 /** So many days pass in one home, and nobody there opens the app. */
 all.post("/test/away", async (c) => {

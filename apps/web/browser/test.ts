@@ -98,6 +98,17 @@ export async function runWorker() {
   expect((await fetch(`${api}/test/worker`, { method: "POST" })).status).toBe(204);
 }
 
+type Said = { body: { text: string; reply_markup: { inline_keyboard: { callback_data: string }[][] } } };
+/** Somebody types or presses something in the stand-in for Telegram, and reads what the bot says. */
+export async function inTelegram(chat: number, what: { text?: string; press?: string } = {}) {
+  const answer = await fetch(`${api}/test/telegram`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat, ...what }),
+  });
+  return ((await answer.json()) as Said[]).at(-1)?.body;
+}
+
 /** Nobody of this home opens the app for so many days. */
 export async function awayFor(days: number, home: string) {
   const answer = await fetch(`${api}/test/away?home=${home}&days=${days}`, { method: "POST" });
