@@ -10,8 +10,10 @@ import { browserName } from "../parts/browser-name.ts";
 import { DeleteAccount } from "../parts/delete-account.tsx";
 import { Downloads } from "../parts/downloads.tsx";
 import { AddressForAi, Programs } from "../parts/programs.tsx";
+import { Push } from "../parts/push.tsx";
 import { Telegram } from "../parts/telegram.tsx";
 import { Waiting } from "../parts/waiting.tsx";
+import { forgetPush } from "../push.ts";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
 import { accountChanged, chooseHome } from "../session.ts";
 import { Trouble, useFieldError, useSave, useWork } from "../work.tsx";
@@ -280,6 +282,7 @@ function HowToRemind({ me }: { me: Me }) {
         />
       )}
       {!wrong("remindAt") && <Trouble problem={problem} />}
+      <Push channels={channels} />
       <Telegram />
     </>
   );
@@ -383,6 +386,8 @@ function SignOut({ many }: { many: boolean }) {
   const leave = (work: () => Promise<void>) =>
     void run(async () => {
       await work();
+      // The server has forgotten this browser already. What is left here can wait for the network.
+      void forgetPush().catch(() => undefined);
       accountChanged();
       await router.navigate({ to: "/" });
       await router.invalidate();

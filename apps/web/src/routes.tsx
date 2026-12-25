@@ -287,8 +287,8 @@ const reminders = createRoute({
   getParentRoute: () => inside,
   path: "/reminders",
   loader: async () => {
-    const [messages, notices] = await Promise.all([api.messages(), api.notices()]);
-    return { items: messages.items, notices: notices.items };
+    const [messages, notices, channels] = await Promise.all([api.messages(), api.notices(), api.channels()]);
+    return { items: messages.items, notices: notices.items, channels };
   },
   component: lazyRouteComponent(() => import("./pages/reminders.tsx"), "Reminders"),
 });

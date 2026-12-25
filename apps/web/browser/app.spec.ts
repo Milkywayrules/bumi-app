@@ -142,6 +142,19 @@ test.describe("with a browser in another language", () => {
   });
 });
 
+test.describe("when even the first language does not arrive", () => {
+  test.use({ locale: "id-ID" });
+
+  test("the page asks for it again", async ({ page, mistakes }) => {
+    let tries = 0;
+    await page.route("**/id-*.js", (route) => (++tries === 1 ? route.abort() : route.continue()));
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tagihan rumah, tercatat rapi");
+    expect(tries).toBe(2);
+    mistakes.splice(0); // the browser notes the failed download
+  });
+});
+
 test.describe("while the other language loads", () => {
   test.use({ locale: "id-ID" });
 

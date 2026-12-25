@@ -109,7 +109,12 @@ The webhook compares its secret in constant time and stores each `update_id` onc
 
 ## Browser push
 
-A push address comes from the browser, so it could point at our own network. We accept only HTTPS and the exact hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. We check when saving and again when sending, and never follow a redirect.
+A push address comes from the browser, so it could point at our own network. We accept only HTTPS, without a port or a name in it, and only the hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. Apple and Microsoft use many hosts, so there the ending counts. We check when saving and again when sending, and never follow a redirect.
+
+- **Only that browser can read a message.** It is locked with the key of the browser ([RFC 8291](https://www.rfc-editor.org/rfc/rfc8291)). The company in between sees that something was sent, when, its size, and our address. It has names and days, and never an amount, because a locked phone may show it.
+- **It ends with the session.** Signing out, also from another device, stops the messages there. The worker looks at the session again before each one. When the same person signs in again in that browser, it turns them on again.
+- **At most 10 browsers** for one person.
+- **The script in the background** only shows messages. It keeps no pages and no data, so a shared phone has nothing left after signing out.
 
 ## Logs
 

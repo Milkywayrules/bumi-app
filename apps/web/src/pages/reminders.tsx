@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { useDateName } from "../parts/date-name.ts";
 import { usePrivate } from "../parts/private.ts";
+import { PushOffer } from "../parts/push.tsx";
 import { homeZone, isLate, phoneZone, todayAt, todayIn, useWords } from "../say.ts";
 import { chooseHome } from "../session.ts";
 
@@ -16,7 +17,7 @@ export function Reminders() {
   const words = useWords();
   const nameOf = useDateName();
   const { session } = useRouteContext({ from: "/inside" });
-  const { items, notices } = useLoaderData({ from: "/inside/reminders" });
+  const { items, notices, channels } = useLoaderData({ from: "/inside/reminders" });
   const today = todayIn(session.places[0]);
   useEffect(() => {
     for (const { id, readAt } of [...items, ...notices])
@@ -32,6 +33,7 @@ export function Reminders() {
   return (
     <Page title={t("title")}>
       <p className="mt-3 text-ink-quiet">{t(items.length > 0 ? "text" : "none")}</p>
+      {items.length > 0 && <PushOffer channels={channels} />}
       {notices.length > 0 && <News notices={notices} />}
       <div className="mt-6 grid max-w-2xl gap-8">
         {items.map(({ id, day, readAt, dates }) => (

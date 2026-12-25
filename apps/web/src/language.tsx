@@ -43,17 +43,21 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (shown?.locale === wanted) return;
     let current = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       const messages = await loadMessages[wanted]().catch(() => null);
       if (!current) return;
-      // The download failed. Indonesian is always here, and the next click tries again.
-      if (!messages) return want(shown?.locale ?? "id");
+      // The download failed. The language before stays, and the next click tries again.
+      if (!messages && (shown || wanted !== "id")) return want(shown?.locale ?? "id");
+      // Without any language there is nothing to show yet, so it goes on trying.
+      if (!messages) return void (again = setTimeout(() => void load(), 2_000));
       document.documentElement.lang = wanted;
       show({ locale: wanted, messages });
     };
     void load();
     return () => {
       current = false;
+      clearTimeout(again);
     };
   }, [wanted, shown]);
 

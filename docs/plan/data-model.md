@@ -149,7 +149,7 @@ Who gets it: the person in charge. Two days before the date the backup too, if n
 | In the app | It is a row in the database | The source of truth. Works when all others fail |
 | Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Codes and reminders use 60% of `MAIL_PER_DAY` each at most, news 10%, and news that a home closes and what an owner hears of a claim another 10% each, so none can take all of it. What does not fit waits for the next day. The provider reports bounces, and they switch the channel to `broken` |
 | Telegram | It has no such key. What may have arrived is repeated once, and what surely never left is tried again like an email | Private chats only. `403` means `broken`, `429` means wait as long as it says |
-| Browser push | The same `Topic` replaces the message | `404` and `410` mean `broken`. Only known push services are called, see [security](security.md#browser-push) |
+| Browser push | The same `Topic` replaces the message | `404` and `410` mean `broken`. The worker takes a browser off the list when its session has ended. Only known push services are called, see [security](security.md#browser-push) |
 
 A message names the thing, what is due and the day. It shows no amount, address, plate or proof, because it can appear on a locked phone.
 

@@ -59,6 +59,10 @@ function Outside() {
 function Inside({ session: { me, home } }: { session: Session }) {
   const t = useTranslations("menu");
   const navigate = useNavigate();
+  useEffect(() => {
+    // Later is soon enough, and without a connection the next visit tries again.
+    void import("./push.ts").then(({ keepPush }) => keepPush(me.id)).catch(() => undefined);
+  }, [me.id]);
   return (
     <div className="md:flex">
       <MainMenu
