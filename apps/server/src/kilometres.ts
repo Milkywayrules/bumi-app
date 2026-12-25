@@ -1,5 +1,5 @@
 import { type Day, daysBetween, guessDay } from "@app/contract";
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "./db/as-person.ts";
 import { entries, occurrences, schedules, things } from "./db/tables.ts";
 
@@ -51,7 +51,14 @@ export async function guessDays(db: Db, householdId: string): Promise<void> {
       deletedAt: entries.deletedAt,
     })
     .from(entries)
-    .where(and(eq(entries.householdId, householdId), inArray(entries.kind, ["fuel", "service", "odometer"])))
+    .where(
+      and(
+        eq(entries.householdId, householdId),
+        inArray(entries.kind, ["fuel", "service", "odometer"]),
+        // Fuel that never had a reading says nothing. Once somebody changed it, it can have lost one.
+        or(isNotNull(entries.odometerKm), gt(entries.version, 1)),
+      ),
+    )
     .orderBy(asc(entries.happenedOn), asc(entries.odometerKm));
   const readings = new Map<string, Reading[]>();
   for (const { thingId, day, km, deletedAt } of rows) {

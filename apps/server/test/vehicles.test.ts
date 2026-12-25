@@ -177,8 +177,19 @@ test("a copy keeps its guess until it has a reading of its own", async () => {
   await ok("POST", `/things/${bike.id}/copy`, { clientId: uuid() });
   const mine = `/api/v1/homes/${own.id}`;
   await sari.send("POST", `${mine}/things`, { clientId: uuid(), kind: "other", name: "Lain" });
-  const { body } = await sari.send("GET", `${mine}/occurrences?from=2026-01-01&to=2028-12-31&status=open`);
-  expect(body.items).toMatchObject([{ guessOn: "2027-01-21" }]);
+  const dates = async () =>
+    (await sari.send("GET", `${mine}/occurrences?from=2026-01-01&to=2028-12-31&status=open`)).body.items;
+  const [copied] = await dates();
+  expect(copied).toMatchObject({ guessOn: "2027-01-21" });
+  // Fuel without kilometres is no reading.
+  const fuel = { kind: "fuel", happenedOn: "2027-01-10", amountIdr: 35_000 };
+  const { status } = await sari.send("POST", `${mine}/entries`, {
+    clientId: uuid(),
+    thingId: copied.thing.id,
+    content: fuel,
+  });
+  expect(status).toBe(201);
+  expect(await dates()).toMatchObject([{ guessOn: "2027-01-21" }]);
 });
 
 test("after skipping, only real readings count", async () => {
