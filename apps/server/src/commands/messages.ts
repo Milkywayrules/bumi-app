@@ -32,7 +32,7 @@ import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { inTurn } from "../http/turns.ts";
 import { errorKind, log } from "../log.ts";
-import { secondsToWait } from "../sign-in/limit.ts";
+import { day, mustBeFew } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 import type { Bot } from "../telegram/bot.ts";
@@ -184,8 +184,7 @@ export function messagesCommands(
       if (!bot) throw new Refusal("not_found");
       // Whoever connects reads and answers in the name of this person for as long as it lasts.
       await mustBeFresh(person);
-      const seconds = await secondsToWait(web, seal("telegram link", person.id), 10, 24 * 60 * 60);
-      if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+      await mustBeFew(web, seal("telegram link", person.id), 10, day);
       const name = await bot.name().catch((error: unknown) => {
         log("the bot has no name", errorKind(error));
         throw new Refusal("not_ready");

@@ -20,6 +20,12 @@ export const harmless = (text: string) =>
     .replaceAll(/[%\uFE6A\uFF05](?=[0-9a-f\uFF10-\uFF19\uFF21-\uFF26\uFF41-\uFF46]{2})/giu, "% ")
     .replaceAll(/(?<=\S)[.\u3002\uFF0E\uFF61](?=[^\s\p{Nd}\p{P}])/gu, ". ");
 
+/** For Telegram, which also turns @names into links, and /words into commands that one tap sends. */
+export const plain = (name: string) =>
+  harmless(name)
+    .replaceAll(/[@＠](?=\S)/gu, "$& ")
+    .replaceAll(/(?<![\p{L}\p{N}_])\/ ?|\/(?![\p{L}\p{N}_]) ?/gu, "/ ");
+
 /** `when` says how a day is seen from today, and `nameOf` gives the day alone. */
 export async function wordsForDays(locale: Locale, today: Day) {
   const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.day.when" });

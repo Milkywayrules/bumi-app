@@ -6,8 +6,9 @@ import {
   type ScheduleMode,
   templateOn,
 } from "@app/contract";
-import { and, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, not, or, sql } from "drizzle-orm";
 import type { Db } from "../db/as-person.ts";
+import { livesThere, theDay } from "../db/conditions.ts";
 import {
   deliveries,
   deliveryItems,
@@ -24,8 +25,7 @@ export const atHome = (personId: string) =>
   and(
     isNull(households.deletedAt),
     eq(memberships.personId, personId),
-    isNotNull(memberships.approvedAt),
-    isNull(memberships.leftAt),
+    livesThere,
     eq(memberships.muted, false),
   );
 
@@ -46,8 +46,6 @@ export type Due = {
 // Nobody reads more in one message, and the next one goes on with the rest.
 const mostAtOnce = 200;
 const mostDates = 5000;
-
-const theDay = sql<Day | null>`coalesce(${occurrences.movedTo}, least(${occurrences.dueOn}, ${occurrences.guessOn}))`;
 
 /** Whether the named person can still hear of it. Otherwise it would reach nobody. */
 const hears = (person: typeof occurrences.claimedBy | typeof schedules.assigneeId) =>

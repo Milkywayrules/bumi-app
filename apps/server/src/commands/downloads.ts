@@ -10,7 +10,7 @@ import { bytesOut, passOn } from "../http/bytes.ts";
 import type { commands, Person } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { takePlace } from "../http/turns.ts";
-import { secondsToWait } from "../sign-in/limit.ts";
+import { day, mustBeFew } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import { type Homes, inHome } from "./at-home.ts";
 import { coded } from "./files.ts";
@@ -88,13 +88,7 @@ export function downloadsCommands(
           ),
       );
       if (waiting[0]) return toDownload(waiting[0]);
-      const seconds = await secondsToWait(
-        web,
-        seal("downloads", person.id),
-        limits.downloadsPerDay,
-        24 * 60 * 60,
-      );
-      if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+      await mustBeFew(web, seal("downloads", person.id), limits.downloadsPerDay, day);
       return enter(person, homeId, false, async ({ db }) => {
         const [row] = await db
           .insert(downloads)

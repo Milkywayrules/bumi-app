@@ -2,18 +2,10 @@ import { copyHome, copyThing, home as homeAnswer, id, limits, placeOfThing, shar
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/as-person.ts";
 import { entries, events, files, households, occurrences, schedules, things } from "../db/tables.ts";
-import { Refusal } from "../http/refusal.ts";
+import { byTheRules, Refusal } from "../http/refusal.ts";
 import type { DateRow, ScheduleRow } from "../planning.ts";
-import {
-  type AtHome,
-  type Homes,
-  inHome,
-  mustFit,
-  sameVersion,
-  thingRow,
-  type ThingRow,
-  waitForHome,
-} from "./at-home.ts";
+import { type AtHome, type Homes, inHome, waitForHome } from "./at-home.ts";
+import { mustFit, sameVersion, thingRow, type ThingRow } from "./rows.ts";
 import { filesMustFit } from "./files.ts";
 import { isKept } from "./bin.ts";
 import { homesOf, mustFitOneMore, privateSpace } from "./homes.ts";
@@ -56,13 +48,7 @@ export function shareCommands({ atHome, open }: Homes) {
       }
       sameVersion(row, body.version);
       if (body.eraseBin) await eraseBinOf(at, row.id);
-      try {
-        await db.execute(sql`select app.share_thing(${row.id}, ${to.home.id})`);
-      } catch (error) {
-        const { constraint } = ((error as Error).cause ?? error) as { constraint?: string };
-        if (constraint === "bin_not_empty") throw new Refusal("bin_not_empty");
-        throw error;
-      }
+      await byTheRules(db.execute(sql`select app.share_thing(${row.id}, ${to.home.id})`));
       await mustFit(to, things, limits.things);
       await mustFit(to, schedules, limits.schedules);
       await mustFit(to, entries, limits.entries);

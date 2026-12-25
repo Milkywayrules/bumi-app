@@ -3,8 +3,8 @@ import { Refusal } from "../http/refusal.ts";
 import type { Seal } from "./seal.ts";
 
 const minute = 60;
-const hour = 60 * minute;
-const day = 24 * hour;
+export const hour = 60 * minute;
+export const day = 24 * hour;
 
 /**
  * Counts one more, and says how many seconds are left when that is too many. The database counts,
@@ -22,6 +22,12 @@ export async function secondsToWait(pool: Pool, key: string, most: number, windo
   return hits > most ? left : 0;
 }
 
+/** Counts one more, and refuses when that is too many. */
+export async function mustBeFew(pool: Pool, key: string, most: number, window: number): Promise<void> {
+  const seconds = await secondsToWait(pool, key, most, window);
+  if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
+}
+
 /**
  * Before a code leaves. Many phones share one network, so the first line is wide. It stands first, or
  * somebody who is refused could still fill the database with new addresses. The next two stop one
@@ -35,10 +41,7 @@ export async function limitCodes(pool: Pool, seal: Seal, email: string, network:
     [seal("code for address and network today", email, network), 10, day],
     [seal("code for address", email), 30, day],
   ];
-  for (const [key, most, window] of limits) {
-    const seconds = await secondsToWait(pool, key, most, window);
-    if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
-  }
+  for (const [key, most, window] of limits) await mustBeFew(pool, key, most, window);
 }
 
 /** One customer can get 65,536 IPv6 networks, a /48, so all of them count as one. */

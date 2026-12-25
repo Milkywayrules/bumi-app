@@ -2,7 +2,8 @@ import { binItem, id, limits, listOf, versionOnly } from "@app/contract";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { entries, files, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
-import { type HomeCommands, inHome, sameVersion } from "./at-home.ts";
+import { type HomeCommands, inHome } from "./at-home.ts";
+import { sameVersion } from "./rows.ts";
 
 const binDays = 30;
 const inBin = inHome.extend({ id });
