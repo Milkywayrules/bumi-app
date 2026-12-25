@@ -162,7 +162,7 @@ A broken channel shows a notice in the app, and the message goes to the next wor
 | A person leaves or is removed | Nothing | Access, AI connections and messages stop in the same transaction. A copy, frozen at that moment, waits as a download for 30 days, see below |
 | A household | 30 days, read-only, and everybody is told, also by email. An owner can open it again until then. At once only if nobody else was at home in the last 30 days | Nobody sees it from that moment. The worker erases everything, after all downloads are made |
 | The extra on a logo | Two days after its event | Cleared, so that it says nothing about somebody's belief for longer |
-| An account | Nothing | Everything stops at once, see below. An owner first passes the home on or closes it |
+| An account | Nothing | Everything stops at once, see below. An owner first passes the home on or closes it. A home where nobody else lives goes along |
 
 Rules for the worker that erases:
 
@@ -174,7 +174,7 @@ Rules for the worker that erases:
 
 **A download** is one ZIP with `index.html` for people, `data.json` for programs and the proofs. Everybody at home can ask for one, also while the home is closing, and of their private space too. The worker makes it within a minute or a few and sends it to the storage for proofs while it is made. It waits 30 days, a newer one of the same home takes its place, and opening it asks for a fresh code. What is in the bin is not in it, and neither is anybody who was never let in. A home holds 20,000 entries and 10,000 files at most, so that a copy and the memory of the worker stay small enough. Above 20 MB of text the copy fails and says so. What somebody erases later stays in the copies that others already have.
 
-**Erasing an account**, step by step: `erase_me()` leaves all homes, switches off connections and channels and sets the request. Then the worker writes the journal, erases the files and the household of the personal space, erases that person's rows in `export` (with their files), `channel`, `delivery`, `consent` and `telegram_link`, ends any membership that is left or that a command still running had just made, empties the name, sets `erased_at`, and deletes the user in the sign-in tables with sessions and keys. `person_setting` goes last, because it holds the mark that stops every open page and connection. Each step can run twice.
+**Erasing an account**, step by step: `erase_me()` ends the private space and every home where nobody else lives, leaves all other homes, switches off connections and channels, sets the request and writes the journal. The command then deletes the user in the sign-in tables with all sessions, so the address is free at once. When the backups know, the worker erases the files and the household of the personal space, and then that person's rows in `export` (with their files), `channel`, `delivery`, `consent` and `telegram_link`, ends any membership that is left or that a command still running had just made, empties the name and sets `erased_at`. `person_setting` goes last, because it holds the mark that stops every open page and connection. Each step can run twice.
 
 ## Tables of the sign-in library
 

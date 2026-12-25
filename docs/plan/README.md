@@ -104,14 +104,14 @@ Stages 0 and 1 have one builder on the core. Contract, tables and sign-in change
 | --- | --- | --- |
 | **0. Empty app** | Layout, `compose` for local work, images, `/api/health`, first migration, checks in CI, alarm for each part | A merge reaches staging by itself. A stopped worker raises an alarm. The schema checks run in CI |
 | **1. One bill** | Sign-in by code, household, contract for things, schedules, dates and entries, date engine, electricity template, worker, reminders in the app and by email, proof as a photo | A real electricity bill is reminded, paid and has its photo. The worker is killed in the middle of sending, and nobody gets two emails |
-| **2. Household** | Invite by link and QR code with approval by the owner, person in charge and backup, "Saya urus", partial payment, moving one date, "Hanya saya", history and undo, leaving with a download, closing a home, ownership claims, Telegram with buttons, a WhatsApp card without amounts, all bill templates | Two people share a home, one hands a bill to the other, one leaves, and the rules hold. A backup is restored in a test |
+| **2. Household** | Invite by link and QR code with approval by the owner, person in charge and backup, "Saya urus", partial payment, moving one date, "Hanya saya", history and undo, leaving with a download, closing a home, ownership claims, deleting an account, Telegram with buttons, a WhatsApp card without amounts, all bill templates | Two people share a home, one hands a bill to the other, one leaves, and the rules hold. A backup is restored in a test |
 | **3a. Vehicles** | Odometer, fuel, kilometres or months, tax windows per province as dated data, public page for vehicle tax | All vehicle cases in the test list pass |
 | **3b. Appliances** | Templates, warranty, estimated run-out for token and gas | All appliance cases pass |
 | **3c. OAuth and CLI** | Authorization server, choosing a household, connections page, CLI | The CLI can do nothing that its person cannot. Switching a connection off works on the next call |
 | **4a. MCP** | About 14 tools, deletion requests | Two AI apps connect. A hostile note inside a bill changes nothing without a person |
 | **4b. Push** | Service worker, permission after the first reminder, test button | Works on a real Android phone and on an iPhone Home Screen |
 | **4c. Tour** | Four steps, example home | Keyboard only, and with reduced motion |
-| **4d. Going separate ways** | A copy of the shared home into a new one, deleting an account from the page | Two people split, and neither can erase what the other has |
+| **4d. Going separate ways** | A copy of the shared home into a new one | Two people split, and neither can erase what the other has |
 | **5. Real homes** | The [gate before outside families](security.md#gate-before-outside-families), then fixes | About ten homes for eight weeks |
 | **6. Public** | [Gate before public sign-up](security.md#gate-before-public-sign-up), production | The owner approves the launch |
 

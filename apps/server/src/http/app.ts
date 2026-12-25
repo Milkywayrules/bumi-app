@@ -5,6 +5,7 @@ import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { binCommands } from "../commands/bin.ts";
 import { historyCommands } from "../commands/history.ts";
+import { accountCommands } from "../commands/account.ts";
 import { homeCommands } from "../commands/at-home.ts";
 import { claimsCommands } from "../commands/claims.ts";
 import { closingCommands } from "../commands/closing.ts";
@@ -94,6 +95,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   const mustBeFresh = signInCommands(ours, needs);
   const now = needs.now ?? (() => new Date());
   meCommands(ours, web, now);
+  accountCommands(ours, needs, mustBeFresh);
   messagesCommands(ours, web);
   const homes = homeCommands(ours, web, needs.seal, now);
   const { atHome } = homes;

@@ -15,7 +15,8 @@ const filesOf = {
 type Type = keyof typeof filesOf;
 const types = Object.keys(filesOf) as Type[];
 /** What the journal says about a row of `t`. */
-const line = (type: Type | "household") => sql`jsonb_build_object('type', ${type}::text, 'id', t.id)`;
+const line = (type: Type | "household" | "account") =>
+  sql`jsonb_build_object('type', ${type}::text, 'id', t.id)`;
 const tableOf = (type: Type) => sql`app.${sql.identifier(type)}`;
 
 /** Thrown away 30 days ago, or erased by an owner, which is `-infinity`. */
@@ -38,7 +39,8 @@ export async function eraseHomes(pool: Pool, storage: FileStorage, stopped?: Abo
     select t.id from app.household t join app.journal j on j.kind = 'erase' and j.object = ${line("household")}
     where t.erase_after <= now() and j.copied_at is not null
       and not exists (select from app.file f where f.household_id = t.id and f.status = 'waiting')
-      and not exists (select from app.export e where e.household_id = t.id and e.status = 'waiting' and e.expires_at > now())
+      and not exists (select from app.export e join app.person_setting s on s.person_id = e.person_id
+        where e.household_id = t.id and e.status = 'waiting' and e.expires_at > now() and s.erase_requested_at is null)
     limit 1000
   `);
   for (const { id } of rows) {
@@ -50,6 +52,61 @@ export async function eraseHomes(pool: Pool, storage: FileStorage, stopped?: Abo
       log("a closed home stays", errorKind(error));
     }
   }
+}
+
+/**
+ * Erases the accounts that somebody ended, once the backups know. Each step can run twice. The private space goes
+ * with `eraseHomes`, so an account waits for that.
+ */
+export async function eraseAccounts(pool: Pool, storage: FileStorage, stopped?: AbortSignal): Promise<void> {
+  const db = drizzle(pool);
+  // The command does this at once. It can have broken there, and after a restore the user is back.
+  await db.execute(sql`
+    delete from auth."user" u using app.person_setting s where s.person_id = u.id and s.erase_requested_at is not null
+  `);
+  await db.execute(sql`
+    insert into app.journal (kind, object)
+    select 'erase', ${line("account")} from (select person_id as id from app.person_setting where erase_requested_at is not null) t
+    where not exists (select from app.journal j where j.kind = 'erase' and j.object = ${line("account")})
+  `);
+  const { rows } = await db.execute<{ id: string }>(sql`
+    select t.id from (select person_id as id from app.person_setting where erase_requested_at is not null) t
+    join app.journal j on j.kind = 'erase' and j.object = ${line("account")}
+    where j.copied_at is not null and not exists (select from app.household h where h.personal_of = t.id)
+    limit 1000
+  `);
+  for (const { id } of rows) {
+    if (stopped?.aborted) return;
+    try {
+      await eraseAccount(db, storage, id);
+    } catch (error) {
+      log("an ended account stays", errorKind(error));
+    }
+  }
+}
+
+async function eraseAccount(db: NodePgDatabase, storage: FileStorage, id: string): Promise<void> {
+  const { rows } = await db.execute<{ id: string; key: string | null }>(
+    sql`select id, storage_key as key from app.export where person_id = ${id}`,
+  );
+  for (const copy of rows) {
+    if (copy.key) await storage.remove(copy.key);
+    await db.execute(sql`delete from app.export where id = ${copy.id}`);
+  }
+  await db.transaction(async (tx) => {
+    // A command that was still running can have made one.
+    await tx.execute(
+      sql`update app.membership set left_at = now() where person_id = ${id} and left_at is null`,
+    );
+    await tx.execute(sql`delete from app.telegram_link where person_id = ${id}`);
+    await tx.execute(sql`delete from app.channel where person_id = ${id}`);
+    await tx.execute(sql`delete from app.delivery where person_id = ${id}`);
+    await tx.execute(sql`delete from app.consent where person_id = ${id}`);
+    // The row stays without a name, because old payments of others point to it.
+    await tx.execute(sql`update app.person set name = null, erased_at = now() where id = ${id}`);
+    // Last, because its mark stops everything that is still open.
+    await tx.execute(sql`delete from app.person_setting where person_id = ${id}`);
+  });
 }
 
 /**

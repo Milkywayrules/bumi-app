@@ -9,6 +9,7 @@ import type {
   ErrorCode,
   File as Proof,
   ClaimState,
+  GoingAway,
   homeClosing,
   HomesOfPerson,
   Home,
@@ -104,6 +105,8 @@ const placed =
 export const api = {
   askCode: (email: string, locale: string) => send<void>("POST", "/sign-in/code", { email, locale }),
   signIn: (body: Input<typeof signIn>) => send<void>("POST", "/sign-in", body),
+  goingAway: () => ask<GoingAway>("/me/delete"),
+  deleteMe: () => send<void>("POST", "/me/delete"),
   signOut: () => send<void>("POST", "/sign-out"),
   devices: () => ask<List<Device>>("/devices"),
   signOutDevice: (id: string) => send<void>("POST", `/devices/${id}/off`),

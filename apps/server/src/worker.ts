@@ -2,7 +2,7 @@ import { signOfLife } from "./alarm.ts";
 import { migrate } from "./db/migrate.ts";
 import { openPool } from "./db/pool.ts";
 import { openDownloads } from "./downloads/make.ts";
-import { emptyBins, eraseHomes } from "./erase.ts";
+import { emptyBins, eraseAccounts, eraseHomes } from "./erase.ts";
 import { openFiles } from "./files/storage.ts";
 import { forgetUploads } from "./files/uploads.ts";
 import { log } from "./log.ts";
@@ -80,7 +80,9 @@ await start("worker", async () => {
       await pool.query("select app.finish_claims()");
       await pool.query("select app.remind_of_claims()");
     }),
+    // Each hour one step further: the private space first, and then the account.
     repeat("closed homes", hour, (stopped) => eraseHomes(pool, files, stopped)),
+    repeat("ended accounts", hour, (stopped) => eraseAccounts(pool, files, stopped)),
     repeat("bin", hour, (stopped) => emptyBins(pool, files, stopped)),
     repeat("uploads", hour, (stopped) => forgetUploads(pool, files, stopped)),
   ];

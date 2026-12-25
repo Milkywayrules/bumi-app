@@ -7,6 +7,7 @@ import { api } from "../api.ts";
 import { useLanguage } from "../language.tsx";
 import { Heading, Page } from "../page.tsx";
 import { browserName } from "../parts/browser-name.ts";
+import { DeleteAccount } from "../parts/delete-account.tsx";
 import { Downloads } from "../parts/downloads.tsx";
 import { Waiting } from "../parts/waiting.tsx";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
@@ -84,6 +85,9 @@ export function Settings() {
         </Part>
         <Part title={t("devices")}>
           <Devices />
+        </Part>
+        <Part title={t("account")}>
+          <DeleteAccount />
         </Part>
       </div>
     </Page>

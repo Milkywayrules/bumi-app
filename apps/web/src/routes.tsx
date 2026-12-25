@@ -60,6 +60,8 @@ const home = createRoute({
 const signIn = createRoute({
   getParentRoute: () => root,
   path: "/sign-in",
+  // The account of whoever comes from there is gone.
+  validateSearch: ({ ended }: { ended?: unknown }) => (ended === true ? { ended } : {}),
   beforeLoad: ({ context }) => {
     if (context.session) throw redirect({ to: "/", replace: true });
   },
@@ -208,12 +210,13 @@ const settings = createRoute({
   getParentRoute: () => inside,
   path: "/settings",
   loader: async () => {
-    const [channels, devices, downloads] = await Promise.all([
+    const [channels, devices, downloads, { homes: ends }] = await Promise.all([
       api.channels(),
       api.devices(),
       api.downloads(),
+      api.goingAway(),
     ]);
-    return { channels: channels.items, devices: devices.items, downloads: downloads.items };
+    return { channels: channels.items, devices: devices.items, downloads: downloads.items, ends };
   },
   component: lazyRouteComponent(() => import("./pages/settings.tsx"), "Settings"),
 });
