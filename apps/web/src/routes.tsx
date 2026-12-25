@@ -223,10 +223,10 @@ const people = createRoute({
   loader: async ({ context: { session: known } }) => {
     if (!known.home) throw redirect({ to: "/settings", replace: true });
     const { id, role } = known.home;
-    const [members, invitations] = await whileAtHome(known, () =>
-      Promise.all([api.members(id), role === "owner" ? api.invitations(id) : { items: [] }]),
+    const [members, invitations, claim] = await whileAtHome(known, () =>
+      Promise.all([api.members(id), role === "owner" ? api.invitations(id) : { items: [] }, api.claim(id)]),
     );
-    return { members: members.items, invitations: invitations.items };
+    return { members: members.items, invitations: invitations.items, claim };
   },
   component: lazyRouteComponent(() => import("./pages/people.tsx"), "People"),
 });

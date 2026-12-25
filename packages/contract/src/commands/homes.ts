@@ -13,6 +13,7 @@ export const home = z.object({
   role: z.enum(roles),
   /** They get no reminders from this home. */
   muted: z.boolean(),
+  successorId: id.nullable(),
   version,
   /** The home is closing: until this moment it can be read and not changed. */
   erasedOn: moment.nullable(),
@@ -30,11 +31,25 @@ export const changeHome = z.strictObject({
   version,
   name: shortText.optional(),
   timeZone: homeTimeZone.optional(),
+  /** Who may take over sooner when no owner is around any more. */
+  successorId: id.nullable().optional(),
 });
 
 /** `atOnce` counts only when nobody else was at home in the last 30 days. The answer says what happens. */
 export const closeHome = z.strictObject({ atOnce: z.boolean() });
 export const homeClosing = z.object({ erasedOn: moment });
+
+/** When no owner was here for 60 days, somebody who has lived there for 90 can ask to become one. */
+export const claimState = z.object({
+  mayClaim: z.boolean(),
+  /** Any owner who opens the app before `on` ends these. */
+  waiting: z.array(z.object({ name: shortText.nullable(), isMine: z.boolean(), on: moment })),
+  /** Somebody took over. Until `until`, an owner from before can take the home back. */
+  taken: z.object({ name: shortText.nullable(), isMine: z.boolean(), until: moment }).nullable(),
+  /** Whom the person who asks can remove, because they took over long ago and heard nothing since. */
+  silentOwners: z.array(id),
+});
+export type ClaimState = z.infer<typeof claimState>;
 
 /** Also people who left, because their name stands on old payments. */
 export const member = z.object({

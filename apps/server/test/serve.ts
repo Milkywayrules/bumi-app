@@ -41,6 +41,23 @@ all.post("/test/worker", async (c) => {
   await downloads.make();
   return c.body(null, 204);
 });
+/** So many days pass in one home, and nobody there opens the app. */
+all.post("/test/away", async (c) => {
+  const days = [c.req.query("home"), Number(c.req.query("days"))];
+  await admin.query(
+    `with moved as (update app.membership set joined_at = joined_at - make_interval(days => $2),
+       owner_since = owner_since - make_interval(days => $2) where household_id = $1 returning person_id)
+     update app.person_setting set last_active_at = last_active_at - make_interval(days => $2)
+     where person_id in (select person_id from moved)`,
+    days,
+  );
+  await admin.query(
+    "update app.ownership_claim set ready_at = ready_at - make_interval(days => $2) where household_id = $1",
+    days,
+  );
+  await worker.query("select app.finish_claims()");
+  return c.body(null, 204);
+});
 all.all("*", (c) => app.fetch(c.req.raw, c.env));
 
 const server = serve({ fetch: all.fetch, port, hostname: "127.0.0.1" });

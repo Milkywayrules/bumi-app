@@ -2,10 +2,10 @@ import type { Pool, PoolClient } from "pg";
 
 /**
  * How much of the emails of a day each kind may use. All news and either codes or reminders together leave a
- * fifth. Codes need it, because a person who cannot sign in sees no reminder in the app either. Reminders need
+ * tenth. Codes need it, because a person who cannot sign in sees no reminder in the app either. Reminders need
  * it, because a stranger can ask for codes, ask to come into a home, or close homes of their own.
  */
-const parts = { code: 0.6, reminder: 0.6, news: 0.1, closing: 0.1 };
+const parts = { code: 0.6, reminder: 0.6, news: 0.1, closing: 0.1, claim: 0.1 };
 
 /** Takes one of the emails of today, unless this kind or the whole day has used its part. */
 export async function takeEmail(

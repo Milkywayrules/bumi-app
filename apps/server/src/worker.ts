@@ -76,6 +76,10 @@ await start("worker", async () => {
     repeat("downloads", 30_000, downloads.make),
     repeat("old downloads", hour, downloads.clear),
     repeat("tidy", hour, () => tidy(pool)),
+    repeat("claims", hour, async () => {
+      await pool.query("select app.finish_claims()");
+      await pool.query("select app.remind_of_claims()");
+    }),
     repeat("closed homes", hour, (stopped) => eraseHomes(pool, files, stopped)),
     repeat("bin", hour, (stopped) => emptyBins(pool, files, stopped)),
     repeat("uploads", hour, (stopped) => forgetUploads(pool, files, stopped)),

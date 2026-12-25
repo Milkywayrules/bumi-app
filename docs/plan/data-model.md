@@ -50,8 +50,8 @@ So the wall between households also protects private things. Totals, history, do
 
 - An invitation works once and lasts 7 days. The person then waits, sees nothing, and an owner approves by name.
 - An owner cannot remove or demote another owner, only step back. A home always has an owner. One exception: somebody who took over more than 30 days ago can remove an owner who has been silent for 60 days.
-- **An owner who is gone.** After 60 days without any activity, somebody who has been a member for 90 days can claim ownership. The named successor waits 14 days, others 30. Every member is told at once, and the owner again each week on every channel. Any activity of the owner on the page, in Telegram or with the CLI ends the claim, and the same person cannot try again for 90 days.
-- A finished claim adds an owner and removes nobody. For 30 days the old owner can take the home back. Until then nobody can remove them, name another owner, empty the bin or close the home.
+- **An owner who is gone.** After 60 days without any activity, somebody who has been a member for 90 days can claim ownership. The named successor waits 14 days, others 30. Every member is told at once, and the owner again each week on every channel. Any activity of the owner on the page, in Telegram or with the CLI ends the claim, and the same person cannot try again for 90 days. That also counts for whoever stops their own claim, or was second to somebody else.
+- A finished claim adds an owner and removes nobody. For 30 days the old owner can take the home back. Until then nobody can remove them, name another owner, empty the bin, close the home, change the successor or claim it again.
 
 ## Dates
 
@@ -146,7 +146,7 @@ Who gets it: the person in charge. Two days before the date the backup too, if n
 | Channel | Repeating is safe because | Details |
 | --- | --- | --- |
 | In the app | It is a row in the database | The source of truth. Works when all others fail |
-| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Codes and reminders use 60% of `MAIL_PER_DAY` each at most, news 10%, and news that a home closes another 10%, so none can take all of it. What does not fit waits for the next day. The provider reports bounces, and they switch the channel to `broken` |
+| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Codes and reminders use 60% of `MAIL_PER_DAY` each at most, news 10%, and news that a home closes and what an owner hears of a claim another 10% each, so none can take all of it. What does not fit waits for the next day. The provider reports bounces, and they switch the channel to `broken` |
 | Telegram | It has no such key, so we repeat once at most | Private chats only. `403` means `broken`, `429` means wait as long as it says |
 | Browser push | The same `Topic` replaces the message | `404` and `410` mean `broken`. Only known push services are called, see [security](security.md#browser-push) |
 

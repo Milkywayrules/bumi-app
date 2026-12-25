@@ -137,6 +137,42 @@ export const id = {
       done: "Kamu sudah keluar dari {home}.",
     },
   },
+  ownership: {
+    title: "Pemiliknya sudah lama tidak aktif",
+    text: "Sudah 60 hari tidak ada pemilik rumah ini yang membuka aplikasi. Kamu bisa minta jadi pemilik, supaya ada yang mengurus penghuninya.",
+    waiting:
+      "{name} minta jadi pemilik rumah ini. Kalau sampai {day} tidak ada pemilik yang membuka aplikasi, permintaannya berlaku.",
+    waitingMine:
+      "Kamu minta jadi pemilik rumah ini. Kalau sampai {day} tidak ada pemilik yang membuka aplikasi, permintaanmu berlaku.",
+    cancel: {
+      action: "Batalkan permintaan",
+      title: "Batalkan permintaanmu?",
+      text: "Setelah ini kamu baru bisa minta lagi 90 hari kemudian.",
+      done: "Permintaanmu dibatalkan.",
+    },
+    claim: {
+      action: "Minta jadi pemilik",
+      title: "Minta jadi pemilik {home}?",
+      text: "Semua penghuni langsung diberi tahu. Kalau dalam {days} hari tidak ada pemilik yang membuka aplikasi, kamu jadi pemilik. Pemilik yang sekarang tetap tergabung.",
+      done: "Permintaanmu sudah disampaikan ke semua penghuni.",
+    },
+    takenTitle: "Ganti pemilik",
+    taken: "{name} mengambil alih rumah ini, karena pemiliknya lama tidak ada.",
+    takenMine:
+      "Kamu mengambil alih rumah ini. Pemilik sebelumnya masih bisa mengambilnya kembali sampai {day}. Selama itu rumah ini belum bisa ditutup atau punya pemilik baru lagi.",
+    takenFromMe:
+      "{name} mengambil alih rumah ini waktu kamu lama tidak membuka aplikasi. Kamu masih pemilik juga, dan bisa mengambilnya kembali sampai {day}.",
+    takeBack: {
+      action: "Ambil kembali",
+      title: "Ambil kembali {home}?",
+      text: "{name} jadi anggota lagi dan tetap tergabung.",
+      done: "{home} kembali padamu.",
+    },
+    successor: "Kalau kamu lama tidak ada",
+    successorText:
+      "Kalau 60 hari tidak ada pemilik yang membuka aplikasi, penghuni lain bisa minta jadi pemilik dan menunggu 30 hari. Orang yang kamu pilih di sini cukup menunggu 14 hari.",
+    nobody: "Tidak ada",
+  },
   closing: {
     banner: "Rumah ini ditutup. Isinya masih bisa dibaca sampai {day}, lalu dihapus.",
     copy: "Ambil salinan",
@@ -272,6 +308,11 @@ export const id = {
       you_are_owner: "Kamu sekarang juga pemilik {home}.",
       home_is_closing: "{home} ditutup. Isinya masih bisa dibaca sampai {day}.",
       home_stays_open: "{home} tidak jadi ditutup.",
+      ownership_claimed:
+        "{person} minta jadi pemilik {home}. Kalau tidak ada pemilik yang membuka aplikasi, ini berlaku {day}.",
+      claim_ended: "Pemilik {home} sudah aktif lagi, jadi permintaanmu berhenti.",
+      took_over: "{person} mengambil alih {home}. Kamu bisa mengambilnya kembali sampai {day}.",
+      taken_back: "{person} mengambil kembali {home}. Kamu sekarang anggota.",
     },
     somebody: "Seseorang",
     thatHome: "salah satu rumah",
@@ -718,15 +759,31 @@ export const id = {
       },
       new_owner: {
         subject: "Rumahmu punya pemilik baru",
-        text: "{person} sekarang juga pemilik {home}. Pemilik bisa mengatur siapa yang tinggal di sana, dan bisa menutup rumahnya.",
+        text: "{person} sekarang juga pemilik {home}. Pemilik bisa mengatur siapa yang tinggal di sana.",
       },
       you_are_owner: {
         subject: "Kamu sekarang pemilik rumah",
-        text: "Kamu sekarang juga pemilik {home}. Kamu bisa mengatur siapa yang tinggal di sana, dan bisa menutup rumahnya.",
+        text: "Kamu sekarang juga pemilik {home}. Kamu bisa mengatur siapa yang tinggal di sana.",
       },
       home_is_closing: {
         subject: "Sebuah rumah akan ditutup",
         text: "{home} ditutup oleh pemiliknya. Kamu masih bisa membaca isinya dan mengunduh salinannya sampai {day}. Setelah itu semuanya dihapus.",
+      },
+      ownership_claimed: {
+        subject: "Ada yang minta jadi pemilik rumah",
+        text: "{person} minta jadi pemilik {home}, karena sudah 60 hari tidak ada pemilik yang membuka aplikasi. Kalau kamu pemiliknya, cukup buka aplikasinya sebelum {day}, dan permintaan ini berhenti.",
+      },
+      claim_ended: {
+        subject: "Permintaanmu berhenti",
+        text: "Pemilik {home} sudah aktif lagi, jadi permintaanmu untuk jadi pemilik berhenti.",
+      },
+      took_over: {
+        subject: "Ada yang mengambil alih rumahmu",
+        text: "{person} sekarang juga pemilik {home}, karena kamu lama tidak membuka aplikasi. Kalau kamu tidak setuju, ambil kembali rumahnya sebelum {day}.",
+      },
+      taken_back: {
+        subject: "Kamu bukan pemilik lagi",
+        text: "{person} mengambil kembali {home}. Kamu tetap tergabung sebagai anggota.",
       },
       somebody: "Seseorang",
       open: "Lihat di {name}: {url}",

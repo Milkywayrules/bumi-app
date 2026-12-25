@@ -132,6 +132,42 @@ export const en = {
       done: "You left {home}.",
     },
   },
+  ownership: {
+    title: "No owner around",
+    text: "No owner of this home has opened the app for 60 days. You can ask to become one, so that somebody can look after who lives here.",
+    waiting:
+      "{name} asks to become an owner of this home. If no owner opens the app by {day}, it goes through.",
+    waitingMine:
+      "You asked to become an owner of this home. If no owner opens the app by {day}, it goes through.",
+    cancel: {
+      action: "Withdraw the request",
+      title: "Withdraw your request?",
+      text: "You can only ask again after 90 days.",
+      done: "Your request is withdrawn.",
+    },
+    claim: {
+      action: "Ask to become an owner",
+      title: "Ask to become an owner of {home}?",
+      text: "Everybody here hears about it right away. If no owner opens the app within {days} days, you become one. The owner from before stays part of the home.",
+      done: "Everybody here now knows about your request.",
+    },
+    takenTitle: "Change of owner",
+    taken: "{name} took over this home, because its owner was away for a long time.",
+    takenMine:
+      "You took over this home. Until {day} the owner from before can still take it back, and nobody can close the home or add another owner.",
+    takenFromMe:
+      "{name} took over this home while you were away for a long time. You are still an owner too, and you can take it back until {day}.",
+    takeBack: {
+      action: "Take it back",
+      title: "Take {home} back?",
+      text: "{name} becomes a member again and stays part of the home.",
+      done: "{home} is yours again.",
+    },
+    successor: "If you are away for long",
+    successorText:
+      "When no owner opens the app for 60 days, others here can ask to become one, and wait 30 days. Whoever you choose here waits only 14.",
+    nobody: "Nobody",
+  },
   closing: {
     banner: "This home is closing. You can read everything until {day}, and then it is deleted.",
     copy: "Get a copy",
@@ -267,6 +303,11 @@ export const en = {
       you_are_owner: "You are now an owner of {home} too.",
       home_is_closing: "{home} is closing. You can still read everything until {day}.",
       home_stays_open: "{home} stays open after all.",
+      ownership_claimed:
+        "{person} asks to become an owner of {home}. If no owner opens the app, it counts from {day}.",
+      claim_ended: "An owner of {home} is back, so your request has ended.",
+      took_over: "{person} took over {home}. You can take it back until {day}.",
+      taken_back: "{person} took {home} back. You are a member now.",
     },
     somebody: "Somebody",
     thatHome: "a home",
@@ -716,15 +757,31 @@ export const en = {
       },
       new_owner: {
         subject: "Your home has a new owner",
-        text: "{person} is now an owner of {home} too. Owners decide who lives there, and they can close the home.",
+        text: "{person} is now an owner of {home} too. Owners decide who lives there.",
       },
       you_are_owner: {
         subject: "You are now an owner",
-        text: "You are now an owner of {home} too. You can decide who lives there, and you can close the home.",
+        text: "You are now an owner of {home} too. You can decide who lives there.",
       },
       home_is_closing: {
         subject: "A home is closing",
         text: "The owner is closing {home}. You can still read everything and download a copy until {day}. After that it is all deleted.",
+      },
+      ownership_claimed: {
+        subject: "Somebody asks to become an owner",
+        text: "{person} asks to become an owner of {home}, because no owner has opened the app for 60 days. If you are the owner, just open the app before {day}, and the request ends.",
+      },
+      claim_ended: {
+        subject: "Your request has ended",
+        text: "An owner of {home} is back, so your request to become one has ended.",
+      },
+      took_over: {
+        subject: "Somebody took over your home",
+        text: "{person} is now an owner of {home} too, because you did not open the app for a long time. If that is not all right, take the home back before {day}.",
+      },
+      taken_back: {
+        subject: "You are not an owner any more",
+        text: "{person} took {home} back. You are still a member.",
       },
       somebody: "Somebody",
       open: "See it in {name}: {url}",

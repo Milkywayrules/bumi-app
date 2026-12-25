@@ -9,6 +9,8 @@ type News = {
   home: string;
   person: string | null;
   on: Date | null;
+  /** Whether the reader is an owner of that home. */
+  owns: boolean;
 };
 
 /**
@@ -18,7 +20,8 @@ type News = {
 export async function newsOf(db: PoolClient, id: string): Promise<News | undefined> {
   // `mine` is the reader at that home, and `theirs` is whom the news is about.
   const { rows } = await db.query<News>(
-    `select n.notice ->> 'code' as code, case when mine.left_at is null then h.name else old.name end as home, p.name as person, h.erase_after as "on"
+    `select n.notice ->> 'code' as code, case when mine.left_at is null then h.name else old.name end as home, p.name as person, case when h.erase_after is null then (n.notice ->> 'on')::timestamptz else h.erase_after end as "on",
+       mine.role = 'owner' as owns
      from app.delivery n
        join app.household h on h.id = (n.notice ->> 'home')::uuid
        join app.membership mine on mine.household_id = h.id and mine.person_id = n.person_id
@@ -33,6 +36,13 @@ export async function newsOf(db: PoolClient, id: string): Promise<News | undefin
        when 'welcome_home' then lives
        when 'no_longer_in_home' then mine.left_at is not null and old.name is not null
        when 'new_owner' then lives and theirs.role = 'owner' and theirs.left_at is null
+       when 'ownership_claimed' then lives and exists (select from app.ownership_claim c
+         where c.household_id = h.id and c.claimant_id = theirs.person_id and c.status = 'waiting')
+       when 'claim_ended' then lives and mine.role = 'member' and not exists (select from app.ownership_claim c
+         where c.household_id = h.id and c.claimant_id = mine.person_id and c.status = 'waiting')
+       when 'took_over' then lives and mine.role = 'owner' and exists (select from app.ownership_claim c
+         where c.household_id = h.id and c.claimant_id = theirs.person_id and c.status = 'done' and c.decided_at > now() - interval '30 days')
+       when 'taken_back' then lives and mine.role = 'member'
        when 'home_is_closing' then mine.approved_at is not null and mine.left_at is null and h.erase_after > now()
        when 'you_are_owner' then lives and mine.role = 'owner'
        else false end`,

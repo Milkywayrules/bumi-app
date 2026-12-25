@@ -1,4 +1,5 @@
 import type { Locale } from "@app/contract";
+import type { Browser } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test as base } from "@playwright/test";
 
@@ -63,6 +64,18 @@ export async function openPhone(page: Page) {
   await page.context().setExtraHTTPHeaders({ "X-Real-IP": `10.${network}` });
 }
 
+/** A second person, on a phone of their own. */
+export async function anotherPhone(browser: Browser) {
+  const { baseURL } = test.info().project.use;
+  const context = await browser.newContext({
+    baseURL: baseURL!,
+    locale: "id-ID",
+    timezoneId: "Asia/Jakarta",
+    viewport: { width: 390, height: 844 },
+  });
+  return context.newPage();
+}
+
 let people = 0;
 export const newEmail = () => `sari-${process.pid}-${Date.now()}-${people++}@example.com`;
 
@@ -83,6 +96,12 @@ export async function codeFor(email: string, nth = 1): Promise<string> {
 /** What the worker does every half minute. */
 export async function runWorker() {
   expect((await fetch(`${api}/test/worker`, { method: "POST" })).status).toBe(204);
+}
+
+/** Nobody of this home opens the app for so many days. */
+export async function awayFor(days: number, home: string) {
+  const answer = await fetch(`${api}/test/away?home=${home}&days=${days}`, { method: "POST" });
+  expect(answer.status).toBe(204);
 }
 
 /** Signs in without the page, because only one test is about that. */

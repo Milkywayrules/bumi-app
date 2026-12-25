@@ -74,7 +74,7 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
       if (role !== "owner") throw new Refusal("not_allowed");
       const [row] = await db.select().from(households).where(eq(households.id, homeId)).for("update");
       const changes = changesOf(sameVersion(row, version), values);
-      if (changes) await db.update(households).set(changes).where(eq(households.id, homeId));
+      if (changes) await lives(db.update(households).set(changes).where(eq(households.id, homeId)));
       return (await homesOf(db, person.id, homeId))[0]!;
     },
   );
@@ -110,6 +110,18 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
       };
     },
   );
+}
+
+async function lives(work: PromiseLike<unknown>): Promise<void> {
+  try {
+    await work;
+  } catch (error) {
+    const { code, constraint } = ((error as Error).cause ?? error) as { code?: string; constraint?: string };
+    if (code === "42501") throw new Refusal("not_allowed");
+    if (constraint === "successor_lives_here")
+      throw new Refusal("invalid", { fields: [{ path: "successorId", code: "not_an_option" }] });
+    throw error;
+  }
 }
 
 /** The place for "Hanya saya", a home of one. It is made when somebody first needs it, in the zone where they are. */
@@ -148,6 +160,7 @@ async function homesOf(db: Db, personId: string, homeId?: string): Promise<z.inp
       timeZone: households.timeZone,
       role: memberships.role,
       muted: memberships.muted,
+      successorId: households.successorId,
       version: households.version,
       eraseAfter: households.eraseAfter,
     })

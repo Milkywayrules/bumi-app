@@ -1,5 +1,5 @@
-import type { Browser } from "@playwright/test";
 import {
+  anotherPhone,
   codeFor,
   expect,
   january,
@@ -23,17 +23,6 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const message = (page: Page, text: string) =>
   expect(page.locator("[data-message]").filter({ hasText: text })).toBeVisible();
 
-/** A second person, on a phone of their own. */
-async function anotherPhone(browser: Browser) {
-  const { baseURL } = test.info().project.use;
-  const context = await browser.newContext({
-    baseURL: baseURL!,
-    locale: "id-ID",
-    timezoneId: "Asia/Jakarta",
-    viewport: { width: 390, height: 844 },
-  });
-  return context.newPage();
-}
 async function sariWithHome(page: Page) {
   const { ask, email } = await signedIn(page);
   await ask("PATCH", "/me", { name: "Sari" });
