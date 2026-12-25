@@ -373,8 +373,8 @@ async function dueDates(
 // A sum that JavaScript cannot hold stops at the largest one, so that the page still opens.
 const sumOf = (amounts: SQL) =>
   sql<number>`least(coalesce(sum(${amounts}), 0), ${Number.MAX_SAFE_INTEGER}::bigint)`.mapWith(Number);
-const knownSum = sumOf(sql`${entries.amountIdr}`);
-const unknownCount = sql<number>`count(*) filter (where ${entries.amountIdr} is null)`.mapWith(Number);
+export const knownSum = sumOf(sql`${entries.amountIdr}`);
+export const unknownCount = sql<number>`count(*) filter (where ${entries.amountIdr} is null)`.mapWith(Number);
 
 /** What the open dates of one calendar month still ask for: the bill, else the usual amount. */
 async function openIn({ db, home }: AtHome, month: string) {
@@ -405,9 +405,11 @@ async function openIn({ db, home }: AtHome, month: string) {
 const inMonth = (day: SQL | typeof entries.happenedOn, month: string): SQL =>
   sql`${day} >= ${`${month}-01`}::date and ${day} < ${`${month}-01`}::date + interval '1 month'`;
 
+/** A reading or a note costs nothing, so it has no unknown amount either. */
+export const isCost = sql`${entries.kind} in ('payment', 'fuel', 'service')`;
+
 /** What was paid in one calendar month, such as 2027-01. */
 async function paidIn({ db, home }: AtHome, month: string) {
-  const costs = sql`${entries.kind} in ('payment', 'fuel', 'service')`;
   const [row] = await db
     .select({ known: knownSum, unknown: unknownCount })
     .from(entries)
@@ -417,7 +419,7 @@ async function paidIn({ db, home }: AtHome, month: string) {
         eq(entries.householdId, home.id),
         isNull(entries.deletedAt),
         isNull(things.deletedAt),
-        costs,
+        isCost,
         inMonth(entries.happenedOn, month),
       ),
     );

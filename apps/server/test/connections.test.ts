@@ -351,6 +351,7 @@ test("these are all the commands that a program can call", async () => {
       `post ${inHome}/occurrences/{dateId}/done`,
       `post ${inHome}/occurrences/{dateId}/skip`,
       `get ${inHome}/entries`,
+      `get ${inHome}/costs`,
       `post ${inHome}/entries`,
       `patch ${inHome}/entries/{entryId}`,
     ].toSorted(),

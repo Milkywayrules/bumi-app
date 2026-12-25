@@ -110,6 +110,7 @@ export const settled = z.object({
   next: dueDate.nullable(),
   entry: entry.nullable(),
 });
+export type Settled = z.infer<typeof settled>;
 
 /** Changes this one date. The rule and all other dates stay. */
 export const changeDate = z.strictObject({

@@ -10,6 +10,7 @@ import { homeCommands } from "../commands/at-home.ts";
 import { connectionsCommands, oauthPaths, programOf } from "../commands/connections.ts";
 import { claimsCommands } from "../commands/claims.ts";
 import { closingCommands } from "../commands/closing.ts";
+import { costsCommands } from "../commands/costs.ts";
 import { datesCommands } from "../commands/dates.ts";
 import { entriesCommands } from "../commands/entries.ts";
 import { downloadsCommands } from "../commands/downloads.ts";
@@ -119,6 +120,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   schedulesCommands(atHome);
   datesCommands(atHome);
   entriesCommands(atHome);
+  costsCommands(atHome);
   filesCommands(ours, homes, files);
   downloadsCommands(ours, homes, needs, mustBeFresh);
   historyCommands(atHome);

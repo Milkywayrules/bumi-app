@@ -8,6 +8,8 @@
   },
   "dependencies": {
     "@app/contract": "workspace:*",
-    "commander": "catalog:"
+    "@app/messages": "workspace:*",
+    "commander": "catalog:",
+    "use-intl": "catalog:"
   }
 }

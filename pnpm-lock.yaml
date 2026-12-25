@@ -406,9 +406,15 @@ importers:
       '@app/contract':
         specifier: workspace:*
         version: link:../contract
+      '@app/messages':
+        specifier: workspace:*
+        version: link:../messages
       commander:
         specifier: 'catalog:'
         version: 15.1.0
+      use-intl:
+        specifier: 'catalog:'
+        version: 4.16.2(@types/react@19.3.4)(react@19.3.1)
 
   packages/contract:
     dependencies:
