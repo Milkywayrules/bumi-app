@@ -136,7 +136,8 @@ The answer holds the closed date, the next date and the entry, so that the page 
 - `--json` prints exactly what the API returned. Without it, a table for people.
 - Results go to stdout, everything else to stderr. Exit codes: 0 fine, 1 failed, 2 wrong use, 3 sign in again, 4 not found, 5 changed by someone else.
 - It never asks a question when no person is at the keyboard, and it has no switch that skips a confirmation.
-- Sign-in opens the browser and returns to a local address. Without a browser it prints the link, and the person pastes the final address back.
-- A thing is named by its name, a part of it, or the code at the end of its line. When two fit, the tool writes nothing and lists both.
-- Names lose the letters that move the cursor or turn the writing around. In `--json` those letters are escaped.
+- Sign-in opens the browser and returns to a local address. The browser starts with an address that works once, because other users of the computer can see it. Without a browser it prints the link, and the person pastes the final address back.
+- A thing is named by its name, a part of it, or the code at the end of its line. When two fit, the tool writes nothing and lists both. `done` says which day it closed. When the same bill was closed in the last 14 days and the next one is still ahead, it asks for the code of that date.
+- Names lose the letters that nobody sees, such as those that move the cursor. In `--json` they are escaped.
+- An option that the schedule or entry cannot hold ends with 2, and is never left out quietly.
 - The key is stored in a file that only the user can read. It opens one home, and it can be switched off on the settings page.

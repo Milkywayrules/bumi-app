@@ -3,15 +3,21 @@ export const out = (text: string) => void process.stdout.write(`${text}\n`);
 /** Everything that only a person needs. */
 export const say = (text: string) => void process.stderr.write(`${text}\n`);
 
-/** Somebody at home typed it, and in a terminal such letters could hide lines or move the cursor. */
-export const clean = (text: string) => text.replaceAll(/\s+/g, " ").replaceAll(/[\p{Cc}\p{Cf}]/gu, "");
+/** Letters that nobody sees. They can move the cursor, or hold a sentence that only an AI reads. */
+const unseen = /[\p{Cc}\p{Cf}\u2028\u2029]|(?!\ufe0f)\p{Variation_Selector}/gu; // \ufe0f only makes an emoji colourful
+/** For a line in a terminal. Somebody at home typed it, so it can hold anything. */
+export const clean = (text: string) => text.replaceAll(/\s+/g, " ").replaceAll(unseen, "");
 
-/** The answer as it came. JSON writes most of the letters that a terminal obeys in a safe way, and this the rest. */
+/** The answer as it came. What nobody can see is written as its number, and JSON reads it back the same. */
 export const outJson = (answer: unknown) =>
   out(
-    JSON.stringify(answer, null, 2).replaceAll(
-      /[\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
-      (letter) => `\\u${letter.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    JSON.stringify(answer, null, 2).replaceAll(unseen, (letter) =>
+      letter === "\n"
+        ? letter // only between the lines, because inside a text JSON has already written it differently
+        : letter
+            .split("")
+            .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
+            .join(""),
     ),
   );
 

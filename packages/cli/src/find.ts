@@ -46,24 +46,52 @@ const ofThing = (thing: Pick<Thing, "id" | "name">): Named => ({
 export const oneThing = <Item extends Pick<Thing, "id" | "name">>(items: Item[], which: string): Item =>
   onlyOne(match(items, which, ofThing), which, ofThing);
 
-const ofDate = (date: DueDate): Named => ({
-  ids: [date.id, date.thing.id],
-  name: date.thing.name,
-  row: [date.day ?? "", date.thing.name, date.schedule.title, codeOf(date)],
-});
-/** Such as "ganti oli avanza", for a thing with several dates. */
-const withTitle = (date: DueDate): Named => ({
-  ...ofDate(date),
-  name: `${date.schedule.title} ${date.thing.name}`,
-});
+type Row = { thing: Pick<Thing, "id" | "name">; date: DueDate | null };
+const rowOf = ({ thing, date }: Row) =>
+  date
+    ? [date.day ?? "-", thing.name, date.schedule.title, codeOf(date)]
+    : ["-", thing.name, t("nothingOpen"), codeOf(thing)];
 
-/** With several open dates of the same bill it is the oldest, as people pay them. */
-export function oneDate(dates: DueDate[], which: string): DueDate {
+/**
+ * The open date that somebody means. With several of the same bill it is the oldest, as people pay them. A
+ * thing without an open date counts too, so that its name never leads to another one.
+ */
+export function oneDate(
+  dates: DueDate[],
+  things: Thing[],
+  which: string,
+): { date: DueDate; byCode: boolean } {
+  const wanted = which.trim().toLowerCase();
   const sorted = dates.toSorted((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999"));
-  const byName = match(sorted, which, ofDate);
-  const found = byName.length > 0 ? byName : match(sorted, which, withTitle);
-  const first = found.filter(
-    (date, i) => found.findIndex((one) => one.schedule.id === date.schedule.id) === i,
+  const isCode = ({ id }: { id: string }) =>
+    id === wanted || (/^[\da-f]{6}$/.test(wanted) && id.endsWith(wanted));
+  const thisDate = sorted.filter(isCode);
+  if (thisDate.length === 1) return { date: thisDate[0]!, byCode: true };
+
+  const oldest = sorted.filter(
+    (date, i) => sorted.findIndex((one) => one.schedule.id === date.schedule.id) === i,
   );
-  return onlyOne(first, which, ofDate);
+  const rows: Row[] = things.flatMap((thing): Row[] => {
+    const own = oldest.filter((date) => date.thing.id === thing.id);
+    return own.length > 0 ? own.map((date) => ({ thing, date })) : [{ thing, date: null }];
+  });
+  const nameOf = ({ thing }: Row) => thing.name.toLowerCase();
+  const isHere = new Set(things.filter(({ archivedAt }) => !archivedAt).map(({ id }) => id));
+  const ways = [
+    rows.filter(({ thing, date }) => isCode(thing) || (date && isCode(date.schedule))),
+    rows.filter((row) => isHere.has(row.thing.id) && nameOf(row) === wanted),
+    rows.filter((row) => nameOf(row) === wanted),
+    // Such as "cuci avanza" or "avanza cuci". The names and what has to be done count alike.
+    rows.filter((row) => {
+      const title = row.date?.schedule.title.toLowerCase() ?? "";
+      const said = [`${title} ${nameOf(row)}`, `${nameOf(row)} ${title}`];
+      return wanted !== "" && isHere.has(row.thing.id) && said.some((one) => one.includes(wanted));
+    }),
+  ];
+  const found = ways.find((some) => some.length > 0) ?? [];
+  if (found.length === 0) throw new Stop("notFound", t("noMatch", { which }));
+  if (found.length > 1) throw new Several(which, found.map(rowOf));
+  const [{ thing, date }] = found as [Row];
+  if (!date) throw new Stop("notFound", `${thing.name}: ${t("nothingOpen")}`);
+  return { date, byCode: false };
 }

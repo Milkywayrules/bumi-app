@@ -17,16 +17,18 @@ const notConnected = () => new Stop("signInAgain", t("notLoggedIn", { command: b
 const call = (address: string, more: RequestInit) =>
   fetch(address, { ...more, redirect: "error", signal: AbortSignal.timeout(30_000) });
 
-/** Asks for keys with a code or with the key to renew. Null when the server refuses. */
+/** Asks for keys with a code or with the key to renew. Null only when the server says that these are no good. */
 export async function askForKeys(server: string, form: Record<string, string>) {
   const answer = await call(`${server}/api/auth/oauth2/token`, {
     method: "POST",
     body: new URLSearchParams({ client_id: "cli", ...form }),
   }).catch(() => null);
-  if (!answer || answer.status >= 500 || answer.status === 429) throw new Stop("failed", t("offline"));
-  if (!answer.ok) return null;
-  const { access_token: key, refresh_token: renewKey } = (await answer.json()) as Record<string, string>;
-  return key && renewKey ? { key, renewKey } : null;
+  // Never the text itself in an error, because the keys stand in it.
+  const said = (await answer?.json().catch(() => null)) as Record<string, string> | null | undefined;
+  if (answer && !answer.ok && said?.["error"] === "invalid_grant") return null;
+  const { access_token: key, refresh_token: renewKey } = said ?? {};
+  if (!answer?.ok || !key || !renewKey) throw new Stop("failed", t("offline"));
+  return { key, renewKey };
 }
 
 /** The server, with the keys of this computer. */
@@ -63,7 +65,8 @@ export class Api {
       throw notConnected();
     }
     this.#kept = { ...this.#kept, ...keys };
-    keep(this.#kept);
+    // Meanwhile somebody can have connected again, or not at all any more.
+    if (kept()?.connectionId === this.#kept.connectionId) keep(this.#kept);
   }
 
   /** `repeat` is for what the server does only once, however often it hears it. */
@@ -141,6 +144,12 @@ const options: Record<string, string> = {
   everyKm: "--every-km",
   litreMilli: "--litres",
   kwhMilli: "--kwh",
+  everyN: "--every",
+  everyUnit: "--every",
+  note: "--note",
+  title: "--title",
+  from: "--from",
+  to: "--until",
 };
 
 function refusal(said: Problem | null): Stop {

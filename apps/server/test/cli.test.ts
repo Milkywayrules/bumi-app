@@ -128,11 +128,12 @@ test("somebody connects a computer, pays a bill from it, and disconnects it", as
   expect(due.stdout).toMatch(/Sudah lewat:\n {2}\S+ {2}Listrik .* telat 3 hari .*350\.000/);
   expect(due.stderr).toBe("");
 
+  expect((await run("done", "listrik", "--part")).stderr).toContain("--amount");
   const paid = await run("done", "listrik", "--amount", "348500", "--note", "lewat bank");
   expect(paid).toMatchObject({
     code: 0,
     stdout: "",
-    stderr: expect.stringMatching(/^Listrik beres\. Berikutnya /),
+    stderr: expect.stringMatching(/^Listrik tanggal \S+, .*\d{4} beres\. Berikutnya /),
   });
   await json("log", "kompor", "--kind", "service", "--amount", "75000");
   expect(await json("costs", "--by", "thing")).toEqual({
@@ -180,7 +181,7 @@ test("each kind of mistake has its own code, and says what to do", async () => {
   const many = await run("done", "air");
   expect(many).toMatchObject({ code: 2, stdout: "" });
   const [, code] = /Air kontrakan .*([\da-f]{6})/.exec(many.stderr)!;
-  expect((await run("done", code!)).stderr).toContain("Air kontrakan beres.");
+  expect((await run("done", code!)).stderr).toMatch(/^Air kontrakan tanggal .* beres\./);
   expect((await run("done", "tidak ada")).code).toBe(4);
   expect((await run("done", "air rumah", "--amount", "350.000")).code).toBe(2);
   expect((await run("add", "Oli", "--kind", "vehicle", "--date", day(1))).stderr).toContain("--title");
@@ -212,7 +213,7 @@ test("a vehicle gets its rules one by one, and asks for the kilometres", async (
   expect(asks.code).toBe(2);
   expect(asks.stderr).toContain("--km: ");
   expect((await run("done", "ganti oli", "--km", "49000")).stderr).toMatch(
-    /^Avanza, Ganti oli beres\. Berikutnya /,
+    /^Avanza, Ganti oli tanggal .* beres\. Berikutnya /,
   );
   await json("log", "avanza", "--kind", "fuel", "--litres", "32.5", "--amount", "325000", "--full");
 });
@@ -221,7 +222,7 @@ test("a name cannot play tricks with the terminal", async () => {
   const { sari, homeId } = await newHome();
   const { run, json, login } = newComputer();
   await login(sari, homeId, false);
-  const name = "Air\u001b[2J\u009b1A\u202eku";
+  const name = "Air\u001b[2J\u009b1A\u202eku\u{e0049}\u200b\ufe01";
   const { status } = await sari.send("POST", `/api/v1/homes/${homeId}/things`, {
     clientId: crypto.randomUUID(),
     kind: "utility",
@@ -229,9 +230,70 @@ test("a name cannot play tricks with the terminal", async () => {
   });
   expect(status).toBe(200);
   // oxlint-disable-next-line no-control-regex -- these are what the test is about
-  const tricks = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202e]/;
+  const tricks = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b\u202e\u{e0049}]|\ufe01/u;
   expect((await run("things")).stdout).not.toMatch(tricks);
   expect((await run("things", "--json")).stdout).not.toMatch(tricks);
   expect((await json("things")).items[0].name).toBe(name);
   expect((await run("log", "air", "--amount", "1")).stderr).toContain("cuma boleh melihat");
+});
+
+test("done never closes something else than what was named, or the next bill by surprise", async () => {
+  const { sari, homeId } = await newHome();
+  const { run, json, login } = newComputer();
+  await login(sari, homeId);
+  await json("add", "Listrik", "--date", day(-1));
+  await json("add", "Listrik kontrakan", "--date", day(3), "--every", "1m");
+  await json("add", "Avanza", "--kind", "vehicle");
+  await json("add", "Cuci", "--to", "avanza", "--date", day(1));
+  await json("add", "Mesin cuci", "--kind", "appliance", "--title", "Servis", "--date", day(20));
+  const open = async () => {
+    const { late, soon } = await json("due");
+    return [...late, ...soon].map((date) => `${date.thing.name}, ${date.schedule.title}`);
+  };
+  expect((await run("done", "listrik", "--amount", "100000")).code).toBe(0);
+  const left = await open();
+  expect(left).toEqual(["Avanza, Cuci", "Listrik kontrakan, Tagihan", "Mesin cuci, Servis"]);
+  // Its own bill is paid already, so the name does not lead to the other one.
+  expect((await run("done", "listrik", "--amount", "100000")).code).toBe(4);
+  const both = await run("done", "cuci");
+  expect(both).toMatchObject({ code: 2, stdout: "" });
+  expect(both.stderr).toMatch(/Avanza {2}Cuci[\s\S]*Mesin cuci {2}Servis/);
+  expect(await open()).toEqual(left);
+
+  expect((await run("done", "kontrakan")).code).toBe(0);
+  const again = await run("done", "kontrakan");
+  expect(again).toMatchObject({ code: 2, stderr: expect.stringContaining("baru saja ditandai beres") });
+  const [code] = /[\da-f]{6}$/.exec(again.stderr.trim())!;
+  expect((await run("done", code)).code).toBe(0);
+  // The code of the schedule, as "thing" shows it, means its oldest open date.
+  const [, schedule] = /Cuci .*([\da-f]{6})/.exec((await run("thing", "avanza")).stdout)!;
+  expect((await run("done", schedule!)).stderr).toMatch(/^Avanza, Cuci tanggal /);
+});
+
+test("an option that cannot be kept stops the command", async () => {
+  const { sari, homeId } = await newHome();
+  const { run, json, login } = newComputer();
+  await login(sari, homeId);
+  await json("add", "Avanza", "--kind", "vehicle");
+  const kilometres = ["--every", "6m", "--every-km", "10000", "--at-km", "40000"];
+  const oil = await json("add", "Oli", "--to", "avanza", "--date", day(-30), ...kilometres);
+  expect(oil.rule).toMatchObject({ mode: "from_completion", everyN: 6, everyKm: 10_000, anchorKm: 40_000 });
+  const before = await json("thing", "avanza");
+  for (const wrong of [
+    ["add", "Busi", "--to", "avanza", "--date", day(1), "--mode", "once", "--every", "1y"],
+    ["add", "Busi", "--to", "avanza", "--date", day(1), "--mode", "fixed", "--every-km", "5000"],
+    ["add", "Busi", "--to", "avanza", "--date", day(1), "--title", "Ganti busi"],
+    ["add", "Beat", "--kind", "vehicle", "--at-km", "40000", "--title", "Servis"],
+    ["log", "avanza"],
+    ["log", "avanza", "--amount", "5", "--on", day(2)],
+  ])
+    expect(await run(...wrong), wrong.join(" ")).toMatchObject({ code: 2, stdout: "" });
+  expect(await json("thing", "avanza")).toEqual(before);
+  expect((await json("things")).items).toHaveLength(1);
+  expect((await json("log", "avanza", "--note", "ban diganti")).content.kind).toBe("note");
+  const guess = await run("add", "Rem", "--to", "avanza", "--template", "car-oil", "--date", day(-9));
+  expect(guess).toMatchObject({ code: 0, stderr: expect.stringContaining("--at-km") });
+  await json("add", "SIM", "--template", "driving-licence", "--date", day(4));
+  expect((await run("done", "sim")).code).toBe(0);
+  expect(await run("done", "sim")).toMatchObject({ code: 2, stderr: expect.stringContaining("Isi dulu") });
 });

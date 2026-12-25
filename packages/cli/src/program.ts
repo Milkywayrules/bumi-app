@@ -162,7 +162,7 @@ function build(): Command {
     .action(finish);
 
   readable("log", "which")
-    .addOption(oneOf("--kind <kind>", t("options.entryKind"), entryKinds).default("payment"))
+    .addOption(oneOf("--kind <kind>", t("options.entryKind"), entryKinds))
     .option("--on <day>", t("options.on"), day)
     .option("--amount <rupiah>", t("options.amount"), whole)
     .option("--km <km>", t("options.km"), whole)
@@ -251,7 +251,7 @@ async function logout(): Promise<void> {
   say(t("loggedOut"));
 }
 
-function outDue({ today, late, needsDate, soon, next, month }: Overview): void {
+function outDue({ today, late, needsDate, soon, next, month, complete }: Overview): void {
   const parts: [string, DueDate[]][] = [
     [t("late"), late],
     [t("needsDay"), needsDate],
@@ -274,6 +274,7 @@ function outDue({ today, late, needsDate, soon, next, month }: Overview): void {
       "  ",
     );
   }
+  if (!complete) say(t("cut"));
   out(`\n${t("month", { paid: money(month.paidIdr), open: money(month.openIdr) })}`);
   if (month.unknown > 0) out(t("unknown", { count: month.unknown }));
 }
@@ -353,14 +354,23 @@ type NewThing = Json & {
 async function addSomething(name: string, asked: NewThing): Promise<void> {
   const api = Api.open();
   const { json, to, amount } = asked;
+  const unused = to === undefined ? undefined : (["kind", "title"] as const).find((key) => asked[key]);
+  if (unused) throw new Stop("wrongUse", t("notWithTo", { option: `--${unused}` }));
   const today = todayAt((await api.home()).timeZone);
   const template = asked.template === undefined ? undefined : templateOn(asked.template, today);
   if (asked.template !== undefined && !template)
     throw new Stop("wrongUse", t("noMatch", { which: asked.template }));
   const kind = asked.kind ?? template?.kind ?? "utility";
-  const isPlain = [asked.mode, asked.date, asked.every, asked.everyKm, amount, template].every(
-    (one) => one === undefined,
-  );
+  const isPlain = [
+    asked.mode,
+    asked.date,
+    asked.every,
+    asked.everyKm,
+    asked.atKm,
+    asked.title,
+    amount,
+    template,
+  ].every((one) => one === undefined);
   const title = to === undefined ? (asked.title ?? titleFor(kind)) : name;
   const schedule = isPlain
     ? null
@@ -401,7 +411,20 @@ const titleFor = (kind: Thing["kind"]) =>
   kind === "vehicle" || kind === "appliance" ? null : words("add.billTitle.once");
 
 function ruleOf(asked: NewThing, template: ReturnType<typeof templateOn>) {
-  const mode = asked.mode ?? template?.mode ?? (asked.every ? "fixed" : "once");
+  const countsKm = asked.everyKm !== undefined || asked.atKm !== undefined;
+  const mode =
+    asked.mode ??
+    template?.mode ??
+    // Kilometres count from the last time, and nothing else can.
+    (countsKm ? "from_completion" : asked.every ? "fixed" : "once");
+  // What would be left out quietly makes another schedule than the one that was typed.
+  if (mode === "once" && asked.every)
+    throw new Stop("wrongUse", t("notForMode", { option: "--every", mode }));
+  if (mode !== "from_completion" && countsKm)
+    throw new Stop(
+      "wrongUse",
+      t("notForMode", { option: asked.everyKm === undefined ? "--at-km" : "--every-km", mode }),
+    );
   if (asked.date === undefined) throw new Stop("wrongUse", t("needsDate"));
   if (mode === "once") return { mode, anchorDate: asked.date };
   const time = asked.every ?? {
@@ -411,6 +434,7 @@ function ruleOf(asked: NewThing, template: ReturnType<typeof templateOn>) {
   if (mode !== "from_completion") return { mode, anchorDate: asked.date, ...time };
   // Without the last kilometres nobody can count them, so then only the time counts.
   const everyKm = asked.everyKm ?? (asked.atKm === undefined ? null : (template?.everyKm ?? null));
+  if (template?.everyKm && everyKm === null) say(t("onlyTime"));
   return { mode, anchorDate: asked.date, ...time, everyKm, anchorKm: asked.atKm ?? null };
 }
 
@@ -423,14 +447,36 @@ type Finished = Json & {
   newDate?: Day;
 };
 async function finish(which: string, { json, on, amount, part, note, km, newDate }: Finished): Promise<void> {
+  if (amount === undefined && (part || note !== undefined))
+    throw new Stop("wrongUse", t("needsAmount", { option: part ? "--part" : "--note" }));
   const api = Api.open();
   const today = todayAt((await api.home()).timeZone);
   // A bill can be years late, and one of next year can be paid today.
   const [from, to] = [addDays(today, -20 * 366), addDays(today, 20 * 366)];
   const overview = await api.inHome<Overview>("GET", "/overview");
   const open = await api.all<DueDate>("/occurrences", { from, to, status: "open" });
-  const date = oneDate([...open, ...overview.needsDate.filter(({ day: one }) => one === null)], which);
-  const isPaid = amount !== undefined || part || note !== undefined;
+  const dates = [...open, ...overview.needsDate.filter(({ day: one }) => one === null)];
+  const { date, byCode } = oneDate(dates, await api.all<Thing>("/things"), which);
+  // Closing it would only hide that its day is still missing.
+  if (date.day === null) throw new Stop("wrongUse", t("noDayYet", { thing: clean(date.thing.name) }));
+  if (!byCode && date.day > today) {
+    // Somebody at home was faster, or the same command runs again. Then this would pay the next one.
+    const before = await api.all<DueDate>("/occurrences", {
+      from,
+      to,
+      status: "done",
+      thingId: date.thing.id,
+    });
+    const justNow = before.find(
+      ({ schedule: { id }, settledOn }) =>
+        id === date.schedule.id && settledOn !== null && settledOn >= addDays(today, -14),
+    );
+    if (justNow)
+      throw new Stop(
+        "wrongUse",
+        t("justDone", { thing: clean(date.thing.name), day: longDay(date.day), code: codeOf(date) }),
+      );
+  }
   const done = await api.inHome<Settled>(
     "POST",
     `/occurrences/${date.id}/done`,
@@ -438,8 +484,8 @@ async function finish(which: string, { json, on, amount, part, note, km, newDate
       clientId: randomUUID(),
       version: date.version,
       settledOn: on ?? today,
-      ...(isPaid && {
-        payment: { amountIdr: amount ?? null, paidBy: null, note: note ?? null, partial: part ?? false },
+      ...(amount !== undefined && {
+        payment: { amountIdr: amount, paidBy: null, note: note ?? null, partial: part ?? false },
       }),
       ...(km !== undefined && { odometerKm: km }),
       ...(newDate !== undefined && { newDueOn: newDate }),
@@ -449,14 +495,15 @@ async function finish(which: string, { json, on, amount, part, note, km, newDate
   if (json) return outJson(done);
   const { thing: about, schedule } = done.date;
   // A vehicle or an appliance has several things to do, so its name alone does not say which one.
-  const thing = clean(titleFor(about.kind) === null ? `${about.name}, ${schedule.title}` : about.name);
+  const name = clean(titleFor(about.kind) === null ? `${about.name}, ${schedule.title}` : about.name);
+  const thing = t("ofDay", { thing: name, day: longDay(date.day) });
   if (done.date.status === "open") return say(t("donePart", { thing }));
   if (!done.next) return say(t("done", { thing }));
   say(done.next.day ? t("doneNext", { thing, day: longDay(done.next.day) }) : t("doneAsks", { thing }));
 }
 
 type Logged = Json & {
-  kind: (typeof entryKinds)[number];
+  kind?: (typeof entryKinds)[number];
   on?: Day;
   amount?: number;
   km?: number;
@@ -465,7 +512,7 @@ type Logged = Json & {
   kwh?: number;
   note?: string;
 };
-async function logSomething(which: string, { json, kind, on, note, ...more }: Logged): Promise<void> {
+async function logSomething(which: string, { json, on, note, ...more }: Logged): Promise<void> {
   const names = {
     amount: "amountIdr",
     km: "odometerKm",
@@ -473,6 +520,9 @@ async function logSomething(which: string, { json, kind, on, note, ...more }: Lo
     full: "fullTank",
     kwh: "kwhMilli",
   } as const;
+  const { kind: typed, ...values } = more;
+  const given = Object.entries(values) as [keyof typeof names, unknown][];
+  const kind = typed ?? (given.length === 0 && note !== undefined ? "note" : "payment");
   const fits: Record<typeof kind, readonly (keyof typeof names)[]> = {
     payment: ["amount", "kwh"],
     fuel: ["amount", "litres", "full", "km"],
@@ -480,14 +530,17 @@ async function logSomething(which: string, { json, kind, on, note, ...more }: Lo
     odometer: ["km"],
     note: [],
   };
-  const given = Object.entries(more) as [keyof typeof names, unknown][];
   const wrong = given.find(([key]) => !fits[kind].includes(key));
   if (wrong) throw new Stop("wrongUse", t("notForLog", { option: `--${wrong[0]}`, kind }));
+  if (kind === "payment" && given.length === 0)
+    throw new Stop("wrongUse", t("needsAmount", { option: "log" }));
   const api = Api.open();
+  const today = todayAt((await api.home()).timeZone);
+  if (on !== undefined && on > today) throw new Stop("wrongUse", t("notInFuture"));
   const thing = oneThing(await api.all<Thing>("/things"), which);
   const content = {
     kind,
-    happenedOn: on ?? todayAt((await api.home()).timeZone),
+    happenedOn: on ?? today,
     ...(note !== undefined && { note }),
     ...Object.fromEntries(given.map(([key, value]) => [names[key], value])),
   };

@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { brand } from "@app/contract";
@@ -8,7 +9,7 @@ export type Kept = { server: string; connectionId: string; key: string; renewKey
 
 const folder = join(
   process.env["XDG_CONFIG_HOME"] ||
-    (process.platform === "win32" && process.env["APPDATA"]) ||
+    (process.platform === "win32" && process.env["LOCALAPPDATA"]) ||
     join(homedir(), ".config"),
   brand.command,
 );
@@ -30,9 +31,24 @@ export function kept(): Kept | null {
 /** Only this user can read the file. Another command that reads it now sees the old one or the new one, never half. */
 export function keep(what: Kept): void {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const next = `${file}.${process.pid}`;
-  writeFileSync(next, `${JSON.stringify(what, null, 2)}\n`, { mode: 0o600 });
-  renameSync(next, file);
+  chmodSync(folder, 0o700); // it can have been there already
+  const next = `${file}.${randomUUID()}`;
+  try {
+    // Never into something that somebody else put there.
+    writeFileSync(next, `${JSON.stringify(what, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+    renameSync(next, file);
+  } finally {
+    rmSync(next, { force: true });
+  }
 }
 
-export const forget = () => rmSync(file, { force: true });
+/** Also what a command left behind that was stopped while it wrote. */
+export function forget(): void {
+  rmSync(file, { force: true });
+  try {
+    for (const name of readdirSync(folder))
+      if (name.startsWith("connection.json.")) rmSync(join(folder, name), { force: true });
+  } catch {
+    // Without a folder there is nothing to forget.
+  }
+}

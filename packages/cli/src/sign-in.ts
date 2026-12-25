@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { createInterface } from "node:readline";
 import { Api, askForKeys } from "./api.ts";
 import { say } from "./print.ts";
-import { Stop } from "./stop.ts";
+import { exitCodes, Stop } from "./stop.ts";
 import { keep, kept } from "./store.ts";
 import { t } from "./words.ts";
 
@@ -24,7 +24,10 @@ function openBrowser(address: string): void {
     process.platform === "darwin"
       ? ["open"]
       : process.platform === "win32"
-        ? ["rundll32", "url.dll,FileProtocolHandler"]
+        ? [
+            `${process.env["SystemRoot"] ?? "C:\\Windows"}\\System32\\rundll32.exe`,
+            "url.dll,FileProtocolHandler",
+          ]
         : ["xdg-open"];
   const browser = spawn(program!, [...before, address], { stdio: "ignore", detached: true });
   browser.on("error", () => {}); // the link stands in the terminal as well
@@ -34,7 +37,7 @@ function openBrowser(address: string): void {
 /** The code that lets this computer in, or null when the person said no. */
 type Said = { code: string | null };
 
-/** What the browser brings back. Anybody on this computer can call this address, but only we know the state. */
+/** What the browser brings back. Anybody on this computer can call this address, but nobody else knows the state. */
 function read(address: string, returnTo: string, state: string): Said | null {
   if (!URL.canParse(address, returnTo)) return null;
   const { origin, pathname, searchParams } = new URL(address, returnTo);
@@ -65,12 +68,29 @@ async function askPerson(server: string, withBrowser: boolean) {
     resource: `${server}/api`,
   })}`;
 
+  // Everybody on this computer can read with which address a program was started. So the browser gets one that
+  // leads to the link only once. If somebody else was faster, the browser of the person comes second.
+  const first = `/${randomBytes(16).toString("base64url")}`;
+  let isOpened = false;
+
   const isPerson = process.stdin.isTTY === true;
   const typed = isPerson ? createInterface({ input: process.stdin }) : null;
   let timer: NodeJS.Timeout | undefined;
   try {
     const said = await new Promise<Said>((done, wrong) => {
       waiting.on("request", (request, answer) => {
+        if (request.url === first && !isOpened) {
+          isOpened = true;
+          answer
+            .writeHead(302, {
+              Location: address,
+              "Cache-Control": "no-store",
+              "Referrer-Policy": "no-referrer",
+            })
+            .end();
+          return;
+        }
+        if (request.url === first) wrong(new Stop("failed", t("openedTwice")));
         const found = read(request.url ?? "", returnTo, state!);
         answer.writeHead(found ? 200 : 404, {
           "Content-Type": "text/plain; charset=utf-8",
@@ -90,13 +110,14 @@ async function askPerson(server: string, withBrowser: boolean) {
       timer = setTimeout(() => wrong(new Stop("failed", t("tooLate"))), 10 * 60_000);
       say(`${t("opening")}\n\n${address}\n`);
       if (isPerson) say(t("paste"));
-      if (withBrowser) openBrowser(address);
+      if (withBrowser) openBrowser(new URL(first, returnTo).href);
     });
     return { ...said, verifier: verifier!, returnTo };
   } finally {
     clearTimeout(timer);
     typed?.close();
     waiting.close();
+    waiting.closeAllConnections(); // browsers keep some open that they never use
   }
 }
 
@@ -114,7 +135,10 @@ export async function signIn(server: string, withBrowser: boolean) {
   const me = await new Api({ server, connectionId: "", ...keys }).me();
   // Nobody could end the one before from here later. It comes first, because it can write its own new keys.
   if (before)
-    await new Api(before).ask("POST", `/connections/${before.connectionId}/off`).catch(() => undefined);
+    await new Api(before).ask("POST", `/connections/${before.connectionId}/off`).catch((error: unknown) => {
+      if (!(error instanceof Stop)) throw error;
+      if (error.code !== exitCodes.signInAgain) say(t("oldStays"));
+    });
   keep({ server, connectionId: me.id, ...keys });
   return me;
 }
