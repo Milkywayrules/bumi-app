@@ -60,10 +60,12 @@ export const codeOf = async (...asked: Parameters<typeof ask>): Promise<string |
 
 export const idOf = async (who: Who): Promise<string> => (await ok(who, "GET", "/me")).id;
 
+let browsers = 0;
 /** Keeps cookies as a browser does. */
 export class Browser {
   cookies = new Map<string, string>();
-  network = `10.0.0.${Math.floor(Math.random() * 250)}`;
+  /** One of its own, because a test may use up the limit of its network. */
+  network = `10.0.${browsers >> 8}.${browsers++ & 255}`;
   #app: ReturnType<typeof createApp>;
   #mails: Mail[];
   constructor(app: ReturnType<typeof createApp>, mails: Mail[]) {
