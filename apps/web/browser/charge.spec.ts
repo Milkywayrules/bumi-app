@@ -25,7 +25,8 @@ const newestMail = async ({ email }: { email: string }) => (await mailsTo(email)
 /** Sari and Bagas live together, each with their own phone. */
 async function together(page: Page, browser: Browser) {
   const sari = await signedIn(page);
-  await sari.ask("PATCH", "/me", { name: "Sari" });
+  // Another test can wake the worker at any moment, so nothing leaves for Sari before she is ready.
+  await sari.ask("PATCH", "/me", { name: "Sari", remindAt: "20:00" });
   const { home, things } = await newHome(sari.ask, january);
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL!,
@@ -57,6 +58,7 @@ test("one person hands a bill to the other, and only they are reminded", async (
   await looksRight(page);
 
   // Everybody hears of the late water bill, and only Bagas of the electricity.
+  await sari.ask("PATCH", "/me", { remindAt: "07:00" });
   await runWorker();
   await expect.poll(() => newestMail(bagas)).toContain("Listrik");
   expect(await newestMail(sari)).toContain("Air");
