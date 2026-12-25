@@ -334,7 +334,7 @@ test("codes and reminders each keep a part of the emails of a day", async () => 
   await bill(browser, await home(browser), "Listrik");
   await planSummaries(worker, new Date(world.clock));
   // One code left already.
-  for (let i = 1; i < 7; i++) expect(await takeEmail(web, "code", 10)).toBe(true);
+  for (let i = 1; i < 6; i++) expect(await takeEmail(web, "code", 10)).toBe(true);
   expect(await takeEmail(web, "code", 10)).toBe(false);
   await sendSummaries(worker, how);
   expect(sent).toHaveLength(1);

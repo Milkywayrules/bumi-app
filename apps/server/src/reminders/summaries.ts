@@ -1,5 +1,5 @@
 import type { Day, Locale } from "@app/contract";
-import { and, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool, PoolClient } from "pg";
 import type { Db } from "../db/as-person.ts";
@@ -87,7 +87,7 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
 }
 
 // Whoever does not hear of it loses everything, so it does not wait behind news that anybody can cause.
-const partOf: Partial<Record<string, "reminder">> = { home_is_closing: "reminder" };
+const partOf: Partial<Record<string, "closing">> = { home_is_closing: "closing" };
 const mostTries = 5;
 const pauses = [1, 5, 15, 60]; // minutes
 
@@ -156,7 +156,7 @@ async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skip
     await drizzle(client)
       .update(deliveries)
       .set({ status: "retry", sendAt: inMinutes(5) })
-      .where(eq(deliveries.id, found));
+      .where(and(eq(deliveries.id, found), ne(deliveries.status, "sent")));
     return "skipped";
   } finally {
     client.release(broken);
@@ -198,7 +198,7 @@ async function takeInside(
   const putOff = async () => {
     await db
       .update(deliveries)
-      .set({ sendAt: inMinutes(60) })
+      .set({ sendAt: inMinutes(60), ...(row.attempts === 0 && { status: "waiting" }) })
       .where(eq(deliveries.id, row.id));
     return "skipped" as const;
   };

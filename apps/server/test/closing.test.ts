@@ -116,6 +116,9 @@ test("a closed home can be read for 30 days, everybody hears of it, and it can o
   await sendSummaries(worker, how);
   await sendSummaries(worker, how);
   expect(sent.map(({ subject }) => subject)).toEqual(["Sebuah rumah akan ditutup"]);
+  // However many homes somebody closes, reminders and other news keep theirs.
+  const { rows } = await admin.query("select key from app.rate_limit where key like 'mail %' order by key");
+  expect(rows).toEqual([{ key: "mail closing" }, { key: "mail code" }]);
 });
 
 test("after 30 days everything is erased, but first the copies that somebody asked for", async () => {
