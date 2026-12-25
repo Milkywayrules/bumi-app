@@ -47,6 +47,7 @@ expect pass "a review with a note" "docs: add a page" "$code, two small ones fix
 expect fail "an email address in the title" "docs: add budi@""gmail.com" "$code"
 expect fail "a title that only git may use" "fixup! Whatever" "$code"
 expect fail "a title that looks like a comment" "# Whatever." "$code"
+LC_ALL=C.UTF-8 expect fail "an emoji in the title" "docs: add a page 🚀" "$code"
 expect fail "a bad title" "Add a page" "$code"
 expect fail "an empty title" "" "$code"
 
@@ -135,7 +136,7 @@ git checkout -qb odd main
 echo x >"$(printf 'apps/server/src/z\377.ts')"
 git add -A
 git commit -qm "feat: add an odd name"
-expect fail "a risky file whose name is not text" "feat: add an odd name" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"
+LC_ALL=C.UTF-8 expect fail "a risky file whose name is not text" "feat: add an odd name" "Reviewed: code, $(git rev-parse --short=7 HEAD), no blocking findings"
 
 git checkout -qb broken main
 printf '^a(\n' >>scripts/risky.txt

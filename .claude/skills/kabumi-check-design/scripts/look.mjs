@@ -71,7 +71,7 @@ function measure() {
     for (let p = el; p && p !== document.body; p = p.parentElement) {
       const s = getComputedStyle(p), b = box(p);
       // Something with an absolute position leaves every box up to the next one with a position.
-      const past = floats && s.position === "static";
+      const past = floats && s.position === "static" && s.transform === "none";
       if (!past) floats = s.position === "absolute";
       if (past || /^(inline|contents)$/.test(s.display)) continue;
       if (s.overflowX !== "visible") { left = Math.max(left, b.left); right = Math.min(right, b.right); }

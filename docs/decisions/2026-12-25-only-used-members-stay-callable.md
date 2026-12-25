@@ -13,7 +13,7 @@ After the first four stages every thread was asked what it had used. Vira and Sa
 
 - **Kenzo's role went to Raka.** The command line tool, the MCP server and the Telegram bot were built by the same thread as the server, on the same commands.
 - **Growth keeps its roles,** because their rules on consent and on real users are needed as soon as something goes out.
-- **No labels, milestones or weekly meeting.** They were written down and not used. The board reads pull requests, and the plan holds the stages. A retrospective comes after each stage.
+- **No label `doing`, no milestones and no weekly retrospective.** They were written down and not used. The board reads the pull requests and the text of issues, and the plan holds the stages. A retrospective comes after each stage.
 
 What the first decision says about owning a part from code to tests, separate reviewers, tone, growth, flow and issues still holds, and so does what it rejected.
 

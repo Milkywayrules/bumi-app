@@ -12,7 +12,7 @@
 ^docs/(workflow|skills|versioning)\.md$
 (^|/)(AGENTS|CLAUDE|CONTRIBUTING|SECURITY)\.md$
 (^|/)\.mcp\.json$
-(^|/)\.(gitleaks[^/]*|gitattributes)$
+(^|/)\.(gitleaks[^/]*|gitattributes|gitmodules)$
 (^|/)(vite(st)?\.config\.[^/]*|tsconfig[^/]*\.json|\.ox(lint|fmt)rc\.jsonc?|ox(lint|fmt)\.config\.[^/]*)$
 
 # dependencies and deployment
