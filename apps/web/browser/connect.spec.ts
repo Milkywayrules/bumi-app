@@ -248,7 +248,7 @@ test("somebody lets an AI app in, and sees where it comes from", async ({ page, 
   await expect(title(page)).toHaveText("Program ini boleh masuk?");
   await expect(page.getByText("Aplikasi AI dari asisten.example minta izin")).toBeVisible();
   await expect(page.getByText("menyebut dirinya “Asisten Rumah”")).toBeVisible();
-  await expect(page.getByText("Plat nomor dan foto bukti tidak ikut")).toBeVisible();
+  await expect(page.getByText("Alamat lengkapnya: asisten.example/app.json")).toBeVisible();
   await looksRight(page);
   await pick(page, "Hanya saya");
   await expect(page.getByText("jadi bisa dibaca aplikasi ini")).toBeVisible();

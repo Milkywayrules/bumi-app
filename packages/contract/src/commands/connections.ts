@@ -13,7 +13,7 @@ export const connection = z.object({
   kind: z.enum(programKinds),
   /** What the program calls itself. Nobody checked it. Empty for our own tool. */
   name: z.string(),
-  /** Where an AI app comes from, such as claude.ai. Nobody else can say that. Null for our own tool. */
+  /** The host that describes an AI app, such as claude.ai. Null for our own tool. */
   from: z.string().nullable(),
   canWrite: z.boolean(),
   since: moment,
@@ -32,6 +32,8 @@ export const askingApp = z.object({
   /** What it calls itself. Nobody checked it. */
   name: z.string(),
   from: z.string(),
+  /** The whole address of its description, without https. Nobody else can use it, but many can share a host. */
+  address: z.string(),
   /** Where the answer goes. */
   to: z.string(),
   /** It waits on a computer, where any program can take the name of another one. */

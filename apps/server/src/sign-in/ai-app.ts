@@ -30,20 +30,26 @@ const mayReturnTo = (address: string) => {
 
 /** The name of an AI app is an address, which nobody else can use. */
 export const isAiApp = (clientId: string) => clientId.startsWith("https://");
-/** Where it comes from, such as claude.ai, or null for our own tool. */
+/** Where its description stands, such as claude.ai, or null for our own tool. Many people can share a host. */
 export const hostOf = (clientId: string) => (isAiApp(clientId) ? new URL(clientId).host : null);
 
 /**
  * Knows an AI app by the description at its address, and reads it again after an hour. There is no secret in
  * it, so everybody can ask with this name. The answer still goes only to an address from the description.
  */
-export async function learnAiApp(auth: Pool, get: FetchDescription, clientId: string): Promise<boolean> {
+export async function learnAiApp(
+  auth: Pool,
+  get: FetchDescription,
+  clientId: string,
+  mayFetch: () => Promise<void>,
+): Promise<boolean> {
   if (clientId.length > 500 || validateClientIdUrl(clientId) !== null || new URL(clientId).port) return false;
   const { rowCount } = await auth.query(
     "select from auth.oauth_client where client_id = $1 and updated_at > now() - interval '1 hour'",
     [clientId],
   );
   if (rowCount) return true;
+  await mayFetch();
   const found = await read(get, clientId).catch((error: unknown) => {
     log("the description of an AI app did not come", errorKind(error));
     return null;
@@ -85,14 +91,14 @@ async function read(get: FetchDescription, clientId: string) {
   return { name: cleanName(client_name ?? ""), returnTo };
 }
 
-/** Without anything that hides, turns the line around or starts a new one. */
+/** Without anything that hides, turns the line around, starts a new one or ends our quotation marks. */
 const cleanName = (name: string) =>
   name
     .toWellFormed()
-    .replaceAll(/[\p{C}\p{Zl}\p{Zp}]+/gu, " ")
+    .replaceAll(/[\p{C}\p{Zl}\p{Zp}\p{Pi}\p{Pf}„‟"]+/gu, " ")
     .replaceAll(/\s+/g, " ")
     .trim()
-    .slice(0, 80)
+    .slice(0, 40)
     .toWellFormed();
 
 export const fromPublicAddress: FetchDescription = async (url, init) =>

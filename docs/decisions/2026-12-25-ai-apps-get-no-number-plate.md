@@ -3,7 +3,7 @@
 - Status: accepted
 - Decided by: raka
 
-An AI app that somebody connects can read what the home keeps. The number plate of a vehicle stays out: no tool shows it, and no tool can write it. The page where somebody lets the app in says so.
+An AI app that somebody connects can read what the home keeps. The number plate of a vehicle stays out: no tool shows it, and no tool can write it. The page where somebody lets the app in says so. A plate that somebody typed into a name or a note goes along, and the page says that too.
 
 ## Why
 

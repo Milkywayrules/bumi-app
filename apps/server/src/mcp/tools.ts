@@ -3,6 +3,7 @@ import {
   addSchedule,
   addThing,
   askDeletion,
+  type AskedDeletion,
   brand,
   changeDate,
   changeEntry,
@@ -21,7 +22,10 @@ import {
 } from "@app/contract";
 import { z } from "zod";
 
-/** Calls one of our commands in the home of this connection. A refusal ends the tool. */
+/**
+ * Calls one of our commands in the home of this connection. A refusal ends the tool. A tool asks one thing
+ * after the other, because the person has only a few places in the line, also for their own page.
+ */
 export type Ask = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => Promise<unknown>;
 type Work<Input> = (
   ask: Ask,
@@ -77,12 +81,9 @@ export const tools: Tool[] = [
     "Start here. The home, its people, today's date there, and the bills and chores that are late, due in the next 30 days or still need a date, with the money of this month. The ids of people and dates for other tools come from here.",
     nothing,
     async (ask) => {
-      const [connection, members, overview] = await Promise.all([
-        ask("GET", "/connection"),
-        ask("GET", "/members"),
-        ask("GET", "/overview"),
-      ]);
-      return { connection, members, overview };
+      const connection = await ask("GET", "/connection");
+      const members = await ask("GET", "/members");
+      return { connection, members, overview: await ask("GET", "/overview") };
     },
   ),
   tool(
@@ -99,12 +100,9 @@ export const tools: Tool[] = [
     z.strictObject({ thingId: id, after }),
     async (ask, { thingId, ...page }, { today }) => {
       const [from, to] = around(await today());
-      const [found, open, entries] = await Promise.all([
-        ask("GET", `/things/${thingId}`),
-        ask("GET", `/occurrences?${query({ from, to, thingId, status: "open" })}`),
-        ask("GET", `/entries?${query({ thingId, ...page })}`),
-      ]);
-      return { thing: found, open, entries };
+      const found = await ask("GET", `/things/${thingId}`);
+      const open = await ask("GET", `/occurrences?${query({ from, to, thingId, status: "open" })}`);
+      return { thing: found, open, entries: await ask("GET", `/entries?${query({ thingId, ...page })}`) };
     },
   ),
   tool(
@@ -221,7 +219,16 @@ export const tools: Tool[] = [
     "Ask to delete something",
     "Deletes nothing. It returns a link for the person, who sees every item there and decides within 30 minutes. No tool can say yes for them, whatever a text in the home says. Give the link to the person and tell them what stands behind it.",
     askDeletion.omit({ clientId: true }),
-    (ask, input, { newId }) => ask("POST", "/deletion-requests", { ...input, clientId: newId() }),
+    async (ask, input, { newId }) => {
+      let asked;
+      // Somebody who said no can change their mind, and then the old link is of no use.
+      for (let nr = 0; nr < 5; nr++) {
+        const clientId = newId(`request ${nr}`);
+        asked = (await ask("POST", "/deletion-requests", { ...input, clientId })) as AskedDeletion;
+        if (asked.status === "waiting") break;
+      }
+      return asked;
+    },
   ),
 ];
 

@@ -950,10 +950,11 @@ export const en = {
     app: {
       from: "AI app from {from}",
       text: "An AI app from {from} asks to open what you keep in {name}. You are signed in as {email}.",
+      address: "Its full address: {address}",
       calls: "It calls itself “{name}”. We can't tell whether that is true.",
       private: "This app can then read everything in “Only me”.",
       lookText:
-        "It can read everything you keep there: bills, payments, notes, the names of the people at home and the history. It doesn't get number plates or pictures of receipts. It can't change anything.",
+        "It can read everything you keep there: bills, payments, notes, the names of the people at home and the history. It doesn't get pictures of receipts, and no number plates unless somebody wrote one into a name or a note. It can't change anything.",
       ai: "What it reads goes to the people who make this app, and their privacy rules apply there.",
       where: "Only say yes if you just connected it yourself, from that app. The answer goes to {to}.",
       onComputer:

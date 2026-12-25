@@ -953,10 +953,11 @@ export const id = {
     app: {
       from: "Aplikasi AI dari {from}",
       text: "Aplikasi AI dari {from} minta izin membuka catatanmu di {name}. Kamu masuk sebagai {email}.",
+      address: "Alamat lengkapnya: {address}",
       calls: "Aplikasi ini menyebut dirinya “{name}”. Nama itu belum tentu benar.",
       private: "Semua isi “Hanya saya” jadi bisa dibaca aplikasi ini.",
       lookText:
-        "Bisa membaca semua yang dicatat di sana: tagihan, pembayaran, keterangan, nama orang di rumah, dan riwayatnya. Plat nomor dan foto bukti tidak ikut. Tidak bisa mengubah apa pun.",
+        "Bisa membaca semua yang dicatat di sana: tagihan, pembayaran, keterangan, nama orang di rumah, dan riwayatnya. Foto bukti tidak ikut. Plat nomor juga tidak, kecuali ditulis di nama atau keterangan. Tidak bisa mengubah apa pun.",
       ai: "Yang dibaca aplikasi ini sampai ke pembuatnya, dan di sana berlaku aturan privasi mereka.",
       where:
         "Izinkan cuma kalau kamu sendiri yang baru menyambungkannya dari aplikasi itu. Jawabannya dikirim ke {to}.",

@@ -26,7 +26,7 @@ import { inTurn } from "../http/turns.ts";
 import { errorKind, log } from "../log.ts";
 import { takeEmail } from "../mail-of-today.ts";
 import { type FetchDescription, hostOf, isAiApp, isOnComputer, learnAiApp } from "../sign-in/ai-app.ts";
-import { apiOf, mcpOf, type storedKey, withConnection } from "../sign-in/library.ts";
+import { apiOf, mcpOf, scopes, type storedKey, withConnection } from "../sign-in/library.ts";
 import { networkOf, secondsToWait } from "../sign-in/limit.ts";
 import { plain } from "../telegram/dates.ts";
 import type { Homes } from "./at-home.ts";
@@ -121,16 +121,22 @@ export function connectionsCommands(
     const clientId = url.searchParams.get("client_id") ?? "";
     if (isAiApp(clientId)) {
       // It makes us ask somebody else's computer, so nobody can do it often.
-      await limit(c, "AI apps that ask", 60);
-      if (!(await learnAiApp(auth, getDescription, clientId)))
+      const mayFetch = () => limit(c, "AI apps that ask", 60);
+      if (!(await learnAiApp(auth, getDescription, clientId, mayFetch)))
         return c.redirect(`${publicUrl}/connect?error=invalid_client`);
       // Some do not say what they want, or forget to ask for a key that lasts. The person decides anyway.
-      const wants = url.searchParams.get("scope")?.split(" ").filter(Boolean) ?? ["write"];
-      url.searchParams.set("scope", [...new Set(["read", ...wants, "offline_access"])].join(" "));
+      const wants = url.searchParams.get("scope")?.split(" ") ?? ["write"];
+      const mayWrite = wants.includes("write");
+      url.searchParams.set("scope", scopes.filter((one) => one !== "write" || mayWrite).join(" "));
     }
-    return library.handler(
+    const led = await library.handler(
       new Request(new URL(oauthPaths.authorize + url.search, publicUrl), { headers: c.req.raw.headers }),
     );
+    // Everybody can describe an app. So a link to us never leads on to one before a person has answered.
+    const next = led.headers.get("Location");
+    if (isAiApp(clientId) && next && new URL(next, publicUrl).origin !== new URL(publicUrl).origin)
+      return c.redirect(`${publicUrl}/connect?error=invalid_request`);
+    return led;
   });
   app.post(oauthPaths.token, async (c) => {
     await limit(c, "keys for programs");
@@ -317,7 +323,7 @@ export function connectionsCommands(
     },
     async (_, { body: { request } }) => {
       const asked = new URLSearchParams(request);
-      const { from, name, returnTo } = await whichProgram(asked);
+      const { clientId, from, name, returnTo } = await whichProgram(asked);
       const [address = "", more] = asked.getAll("redirect_uri");
       if (from === null || more !== undefined || !URL.canParse(address)) throw new Refusal("gone");
       const to = new URL(address);
@@ -329,7 +335,7 @@ export function connectionsCommands(
         return known.href === to.href;
       });
       if (!isTheirs) throw new Refusal("gone");
-      return { name, from, to: to.host, onComputer };
+      return { name, from, address: clientId.slice("https://".length), to: to.host, onComputer };
     },
   );
 

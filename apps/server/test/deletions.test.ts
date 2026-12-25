@@ -66,6 +66,7 @@ test("a program asks, and only the person puts it into the bin", async () => {
   expect(status).toBe(200);
   expect(body).toEqual({
     id: body.id,
+    status: "waiting",
     url: `${publicUrl}/deletion/${home.id}/${body.id}`,
     expiresAt: expect.any(String),
   });

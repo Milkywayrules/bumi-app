@@ -218,8 +218,10 @@ export function deletionsCommands(atHome: HomeCommands, publicUrl: string, mustB
       }
       // The id belongs to somebody else's request.
       if (!row) throw new Refusal("not_found");
+      const isOver = row.status === "waiting" && row.expiresAt <= new Date();
       return {
         id: row.id,
+        status: isOver ? ("expired" as const) : row.status,
         url: `${publicUrl}/deletion/${home.id}/${row.id}`,
         expiresAt: row.expiresAt.toISOString(),
       };

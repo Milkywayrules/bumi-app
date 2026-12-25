@@ -250,6 +250,12 @@ test("every tool does what its command does", async () => {
   expect(link.url).toBe(`${publicUrl}/deletion/${home.id}/${link.id}`);
   const { body: shown } = await sari.send("GET", `${path}/deletion-requests/${link.id}`);
   expect(shown).toMatchObject({ status: "waiting", program: { kind: "mcp", from: "claude.ai" } });
+  expect((await use("request_deletion", asks)).found.id).toBe(link.id);
+  // Somebody who said no can change their mind.
+  await sari.send("POST", `${path}/deletion-requests/${link.id}/refuse`);
+  const { found: again } = await use("request_deletion", asks);
+  expect(again.status).toBe("waiting");
+  expect(again.id).not.toBe(link.id);
   expect((await use("list_things")).found.items).toHaveLength(3);
 });
 
@@ -335,6 +341,30 @@ test("no number plate goes to an AI app, and none comes from it", async () => {
   });
 });
 
+test("an app that asks for much at once does not take every place in the line", async () => {
+  const { sari, home, addThing } = await newHome();
+  const { id: thingId } = await addThing();
+  const { use } = await connect(sari, home.id, false);
+  const answers = await Promise.all(Array.from({ length: 20 }, () => use("get_thing", { thingId })));
+  expect(answers.filter(({ isError }) => isError)).toEqual([]);
+});
+
+test("a link to us never leads on to an app before somebody has answered", async () => {
+  const { sari } = await newHome();
+  for (const more of [
+    { response_type: "token" },
+    { code_challenge_method: "plain" },
+    { resource: "https://evil.example/mcp" },
+  ]) {
+    const { pathname, search } = authorize(more);
+    const answer = await sari.send("GET", pathname + search);
+    expect(new URL(answer.headers.get("Location")!, publicUrl).origin).toBe(publicUrl);
+  }
+  // What we do not know is left out, and the person decides about the rest.
+  const request = new URLSearchParams(await ask(sari, authorize({ scope: "openid read bogus" })));
+  expect(request.get("scope")).toBe("read offline_access");
+});
+
 test("an AI app sees one home, and stops at the same limits as every program", async () => {
   const { sari, home, addThing } = await newHome();
   const thing = await addThing();
@@ -376,7 +406,7 @@ test("the page hears who asks and where the answer goes", async () => {
   const { sari, home } = await newHome();
   const code = "https://code.example/oauth/client-metadata";
   describe(code, {
-    client_name: "Kode\u202e\n  Baik ",
+    client_name: "Kode\u202e\n  Baik”. Sudah dicek. “ ",
     redirect_uris: [
       "http://localhost/callback",
       "http://127.0.0.1/callback",
@@ -388,14 +418,16 @@ test("the page hears who asks and where the answer goes", async () => {
   expect((await look(await ask(sari, authorize()))).body).toEqual({
     name: "Claude",
     from: "claude.ai",
+    address: claude.slice(8),
     to: "claude.ai",
     onComputer: false,
   });
   const local = authorize({ client_id: code, redirect_uri: "http://localhost:53211/callback" });
   const request = await ask(sari, local);
   expect((await look(request)).body).toEqual({
-    name: "Kode Baik",
+    name: "Kode Baik . Sudah dicek.",
     from: "code.example",
+    address: code.slice(8),
     to: "localhost:53211",
     onComputer: true,
   });

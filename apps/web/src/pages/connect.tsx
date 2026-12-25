@@ -113,6 +113,7 @@ function Ask({
               ? t("app.text", { from: app.from, name: brand.name, email: me.email })
               : t("text", { name: brand.name, email: me.email })}
           </p>
+          {app && <p>{t("app.address", { address: app.address })}</p>}
           {app?.name && <p>{t("app.calls", { name: app.name })}</p>}
         </div>
         <section className="grid gap-3">

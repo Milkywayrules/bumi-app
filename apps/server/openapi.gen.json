@@ -19121,6 +19121,9 @@
                     "from": {
                       "type": "string"
                     },
+                    "address": {
+                      "type": "string"
+                    },
                     "to": {
                       "type": "string"
                     },
@@ -19131,6 +19134,7 @@
                   "required": [
                     "name",
                     "from",
+                    "address",
                     "to",
                     "onComputer"
                   ]
@@ -70729,6 +70733,16 @@
                       "type": "string",
                       "format": "uuid"
                     },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "confirmed",
+                        "refused",
+                        "outdated",
+                        "expired"
+                      ]
+                    },
                     "url": {
                       "type": "string"
                     },
@@ -70739,6 +70753,7 @@
                   },
                   "required": [
                     "id",
+                    "status",
                     "url",
                     "expiresAt"
                   ]
