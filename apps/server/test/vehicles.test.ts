@@ -1,11 +1,9 @@
 import { Client } from "pg";
 import { expect, test } from "vitest";
-import { newApp } from "./client.ts";
+import { newApp, uuid } from "./client.ts";
 
 let clock = "2027-01-10T03:00:00Z";
-const { newBrowser, adminUrl } = await newApp({ now: () => new Date(clock) });
-const uuid = () => crypto.randomUUID();
-let people = 0;
+const { adminUrl, newPerson } = await newApp({ now: () => new Date(clock) });
 
 const oil = {
   mode: "from_completion",
@@ -19,7 +17,7 @@ const oil = {
 /** Somebody with a motorbike that wants new oil every 2,000 km or 3 months, whichever comes first. */
 async function newBike() {
   clock = "2027-01-10T03:00:00Z";
-  const sari = await newBrowser().signIn(`motor${++people}@example.com`);
+  const sari = await newPerson();
   const { body: home } = await sari.send("POST", "/api/v1/homes", {
     name: "Rumah Sari",
     timeZone: "Asia/Jakarta",

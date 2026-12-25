@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Page } from "../page.tsx";
 import { SureDialog } from "../parts/sure-dialog.tsx";
+import { ToStart } from "../parts/to-start.tsx";
 import { useWords } from "../say.ts";
 import { chooseHome, type Session } from "../session.ts";
 import { Trouble, useWork } from "../work.tsx";
@@ -27,17 +28,6 @@ export function Deletion() {
       </Page>
     );
   return <Ask key={requestId} session={session} homeId={homeId} asked={found} />;
-}
-
-function ToStart() {
-  const t = useTranslations("connect");
-  return (
-    <div className="mt-6">
-      <ButtonLink look="quiet" link={<Link to="/" />}>
-        {t("toStart")}
-      </ButtonLink>
-    </div>
-  );
 }
 
 function useNameOf() {

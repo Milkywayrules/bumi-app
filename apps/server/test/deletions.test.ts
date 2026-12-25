@@ -1,17 +1,14 @@
 import { afterAll, expect, test } from "vitest";
-import { type Browser, newApp, publicUrl } from "./client.ts";
+import { type Browser, newApp, publicUrl, uuid } from "./client.ts";
 import { programsOf } from "./program.ts";
 import { query } from "./postgres.ts";
 import { openPool } from "../src/db/pool.ts";
 import { tidy } from "../src/tidy.ts";
 
-const { app, newBrowser, adminUrl, urls } = await newApp({ now: () => new Date("2027-01-10T03:00:00Z") });
+const { app, adminUrl, urls, newPerson } = await newApp({ now: () => new Date("2027-01-10T03:00:00Z") });
 const worker = openPool(urls.app_worker, "test worker");
 afterAll(() => worker.end());
 const { connect } = programsOf(app);
-const uuid = () => crypto.randomUUID();
-let people = 0;
-const newPerson = () => newBrowser().signIn(`penghapus${++people}@example.com`);
 
 /** A home with one bill that was paid once, and a program that may change it. */
 async function newHome() {

@@ -1,6 +1,7 @@
 import { type ChangeKind, undo } from "@app/contract";
-import { and, eq, getTableColumns, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, notInArray, or } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
+import { livesThere } from "../db/conditions.ts";
 import { entries, files, memberships, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
 import { planDates } from "../planning.ts";
@@ -214,14 +215,7 @@ async function stillHere({ db, home }: AtHome, personId: string | null): Promise
   const [found] = await db
     .select({ id: memberships.personId })
     .from(memberships)
-    .where(
-      and(
-        eq(memberships.householdId, home.id),
-        eq(memberships.personId, personId),
-        isNotNull(memberships.approvedAt),
-        isNull(memberships.leftAt),
-      ),
-    );
+    .where(and(eq(memberships.householdId, home.id), eq(memberships.personId, personId), livesThere));
   return found?.id ?? null;
 }
 

@@ -1,6 +1,6 @@
 import { addFile, announcedFile, file, fileList, fileQuery, id, limits, type fileTypes } from "@app/contract";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { entries, files } from "../db/tables.ts";
+import { files } from "../db/tables.ts";
 import { clean } from "../files/clean.ts";
 import { type FileRow, toFile } from "../files/row.ts";
 import type { FileStorage } from "../files/storage.ts";
@@ -9,7 +9,8 @@ import { bytesOut, passOn, readBytes } from "../http/bytes.ts";
 import type { commands } from "../http/command.ts";
 import { Refusal } from "../http/refusal.ts";
 import { inTurn, takePlace } from "../http/turns.ts";
-import { type AtHome, type Homes, inHome, notInBin, thingRow } from "./at-home.ts";
+import { type AtHome, type Homes, inHome } from "./at-home.ts";
+import { entryRow, thingRow } from "./rows.ts";
 
 const inFile = inHome.extend({ fileId: id });
 const contentPath = "/api/v1/homes/{homeId}/files/{fileId}/content";
@@ -91,7 +92,7 @@ export function filesCommands(
     async (at, { body: { of, name, mediaType, bytes } }) => {
       const { db, home, person } = at;
       if (of.type === "thing") await thingRow(at, of.id);
-      else await entryThere(at, of.id);
+      else await entryRow(at, of.id);
       const its = of.type === "thing" ? { thingId: of.id } : { entryId: of.id };
       const [added] = await db
         .insert(files)
@@ -194,21 +195,6 @@ export function filesCommands(
   );
 }
 
-async function entryThere({ db, home }: AtHome, entryId: string): Promise<void> {
-  const [row] = await db
-    .select({ id: entries.id })
-    .from(entries)
-    .where(
-      and(
-        eq(entries.id, entryId),
-        eq(entries.householdId, home.id),
-        isNull(entries.deletedAt),
-        notInBin(db, entries.thingId),
-      ),
-    );
-  if (!row) throw new Refusal("not_found");
-}
-
 /** A file that is not in the bin, and nothing above it either. */
 async function fileRow(at: AtHome, fileId: string): Promise<FileRow> {
   const [row] = await at.db
@@ -217,7 +203,7 @@ async function fileRow(at: AtHome, fileId: string): Promise<FileRow> {
     .where(and(eq(files.id, fileId), eq(files.householdId, at.home.id), isNull(files.deletedAt)));
   if (!row) throw new Refusal("not_found");
   if (row.thingId) await thingRow(at, row.thingId);
-  if (row.entryId) await entryThere(at, row.entryId);
+  if (row.entryId) await entryRow(at, row.entryId);
   return row;
 }
 

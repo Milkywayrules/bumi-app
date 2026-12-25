@@ -3,8 +3,7 @@ import { allMessages } from "@app/messages/server";
 import type { PoolClient } from "pg";
 import { createFormatter, createTranslator } from "use-intl/core";
 import type { ChatMessage } from "../telegram/bot.ts";
-import { plain } from "../telegram/dates.ts";
-import { harmless } from "./text.ts";
+import { harmless, plain } from "./text.ts";
 
 type News = {
   code: Exclude<(typeof noticeCodes)[number], "home_stays_open">;

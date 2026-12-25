@@ -1,33 +1,16 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { homesOfPerson, limits, notice } from "@app/contract";
-import { newApp } from "./client.ts";
+import { codeOf, newApp, ok, type Someone, uuid } from "./client.ts";
 import { query } from "./postgres.ts";
 
 const lines: string[] = [];
 vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
 afterEach(() => void (lines.length = 0));
 
-const { newBrowser, adminUrl, seal } = await newApp();
-
-let people = 0;
-async function newPerson(name: string) {
-  const email = `${name.toLowerCase()}${++people}@example.com`;
-  const browser = await newBrowser().signIn(email);
-  await browser.send("PATCH", "/api/v1/me", { name });
-  const { id } = (await browser.send("GET", "/api/v1/me")).body;
-  return { browser, email, id: id as string };
-}
-type Someone = Awaited<ReturnType<typeof newPerson>>;
+const { newBrowser, signUp, adminUrl, seal } = await newApp();
 
 const send = (who: Someone, method: string, path: string, body?: unknown) =>
   who.browser.send(method, `/api/v1${path}`, body);
-/** Sends what has to work, and gives back the answer. */
-const ok = async (who: Someone, method: string, path: string, body?: unknown) => {
-  const answer = await send(who, method, path, body);
-  if (answer.status >= 300) throw new Error(`${method} ${path}: ${JSON.stringify(answer.body)}`);
-  return answer.body;
-};
-const codeOf = async (...asked: Parameters<typeof send>) => (await send(...asked)).body?.code;
 const news = async (who: Someone) => {
   const { items } = await ok(who, "GET", "/notices");
   return items.map((item: unknown) => notice.parse(item));
@@ -36,13 +19,13 @@ const ask = (who: Someone, token: string) => ok(who, "POST", "/invitations/accep
 
 /** Sari has a home, and an invitation to it. */
 async function newHome() {
-  const sari = await newPerson("Sari");
+  const sari = await signUp("Sari");
   const home = await ok(sari, "POST", "/homes", { name: "Rumah Sari", timeZone: "Asia/Jakarta" });
   const path = `/homes/${home.id}`;
   const invite = async (who = sari) => ok(who, "POST", `${path}/invitations`);
   /** Somebody who came in through an invitation. */
   const join = async (name: string) => {
-    const someone = await newPerson(name);
+    const someone = await signUp(name);
     await ask(someone, (await invite()).token);
     await ok(sari, "POST", `${path}/members/${someone.id}/approve`);
     return someone;
@@ -59,7 +42,7 @@ const longAgo = (who: Someone) =>
 
 test("an invited person sees the name, asks to come in, and lives there after an owner says yes", async () => {
   const { sari, home, path, invite } = await newHome();
-  const bagas = await newPerson("Bagas");
+  const bagas = await signUp("Bagas");
   const { token } = await invite();
   const known = { id: home.id, name: "Rumah Sari" };
   expect(await ok(bagas, "POST", "/invitations/look", { token })).toEqual({ home: known, state: "invited" });
@@ -88,13 +71,14 @@ test("an invited person sees the name, asks to come in, and lives there after an
   expect(await codeOf(sari, "POST", `${path}/members/${bagas.id}/approve`)).toBe("not_found");
 });
 
+const gone = async (who: Someone, token: string) => {
+  expect(await codeOf(who, "POST", "/invitations/look", { token })).toBe("gone");
+  expect(await codeOf(who, "POST", "/invitations/accept", { token })).toBe("gone");
+};
+
 test("an invitation works once, for 7 days, and not after it is withdrawn", async () => {
   const { sari, path, invite } = await newHome();
-  const [bagas, citra] = [await newPerson("Bagas"), await newPerson("Citra")];
-  const gone = async (who: Someone, token: string) => {
-    expect(await codeOf(who, "POST", "/invitations/look", { token })).toBe("gone");
-    expect(await codeOf(who, "POST", "/invitations/accept", { token })).toBe("gone");
-  };
+  const [bagas, citra] = [await signUp("Bagas"), await signUp("Citra")];
   const used = await invite();
   // The link of their own home, and pressing it twice, does not use it up.
   expect((await ask(sari, used.token)).state).toBe("at_home");
@@ -126,7 +110,7 @@ test("an invitation works once, for 7 days, and not after it is withdrawn", asyn
 
 test("a second person who takes the same link at the same moment does not come in", async () => {
   const { sari, path, invite } = await newHome();
-  const [bagas, citra] = [await newPerson("Bagas"), await newPerson("Citra")];
+  const [bagas, citra] = [await signUp("Bagas"), await signUp("Citra")];
   const { token } = await invite();
   const answers = await Promise.all(
     [bagas, citra].map((who) => send(who, "POST", "/invitations/accept", { token })),
@@ -138,7 +122,7 @@ test("a second person who takes the same link at the same moment does not come i
 test("the secret of an invitation is shown once, and no line in the log holds it", async () => {
   const { sari, path, invite } = await newHome();
   const { token } = await invite();
-  await ask(await newPerson("Bagas"), token);
+  await ask(await signUp("Bagas"), token);
   expect(JSON.stringify(await ok(sari, "GET", `${path}/invitations`))).not.toContain(token);
   expect(lines.join("")).not.toContain(token);
   // Nor does the database: the check fails when a row holds the secret itself.
@@ -158,7 +142,7 @@ test("only an owner invites, and a home has no more than ten open invitations", 
   expect(await codeOf(bagas, "POST", `${path}/invitations`)).toBe("not_allowed");
   expect(await codeOf(bagas, "GET", `${path}/invitations`)).toBe("not_allowed");
   expect(await codeOf(bagas, "POST", `${path}/invitations/${id}/revoke`)).toBe("not_allowed");
-  const citra = await newPerson("Citra");
+  const citra = await signUp("Citra");
   await ask(citra, (await invite()).token);
   expect(await codeOf(bagas, "POST", `${path}/members/${citra.id}/approve`)).toBe("not_allowed");
   for (let i = 1; i < limits.invitations; i++) await invite();
@@ -168,7 +152,7 @@ test("only an owner invites, and a home has no more than ten open invitations", 
 
 test("somebody who waits can change their mind, and an owner can say no", async () => {
   const { sari, path, invite } = await newHome();
-  const bagas = await newPerson("Bagas");
+  const bagas = await signUp("Bagas");
   const { token } = await invite();
   await ask(bagas, token);
   await ok(bagas, "POST", `${path}/members/${bagas.id}/leave`);
@@ -185,12 +169,12 @@ test("who leaves loses the home at once, and what was theirs to do is free again
   const { sari, path, join } = await newHome();
   const [bagas, citra] = [await join("Bagas"), await join("Citra")];
   const { id: thing } = await ok(sari, "POST", `${path}/things`, {
-    clientId: crypto.randomUUID(),
+    clientId: uuid(),
     kind: "utility",
     name: "Listrik",
     schedules: [
       {
-        clientId: crypto.randomUUID(),
+        clientId: uuid(),
         title: "Tagihan",
         rule: { mode: "fixed", anchorDate: "2027-01-20", everyN: 1, everyUnit: "month" },
         assigneeId: bagas.id,
@@ -276,7 +260,7 @@ test("everybody turns off the reminders of a home for themself only", async () =
 });
 
 test("nobody is invited into a personal space, and nobody leaves their own", async () => {
-  const sari = await newPerson("Sari");
+  const sari = await signUp("Sari");
   await query(
     adminUrl,
     `begin; select set_config('app.person_id', '${sari.id}', true); select app.personal_space(); commit`,
@@ -294,7 +278,7 @@ test("the owner sees that somebody lived here before, whatever their name is now
   await ok(sari, "POST", `${path}/members/${bagas.id}/leave`);
   await ok(bagas, "PATCH", "/me", { name: "Citra" });
   await ask(bagas, (await invite()).token);
-  const eko = await newPerson("Eko");
+  const eko = await signUp("Eko");
   await ask(eko, (await invite()).token);
   const { items } = await ok(sari, "GET", `${path}/members`);
   expect(items.filter(({ state }: { state: string }) => state === "waiting")).toMatchObject([
@@ -305,7 +289,7 @@ test("the owner sees that somebody lived here before, whatever their name is now
 
 test("a home that somebody joins comes after the one they had", async () => {
   const { sari, home, path, invite } = await newHome();
-  const bagas = await newPerson("Bagas");
+  const bagas = await signUp("Bagas");
   const own = await ok(bagas, "POST", "/homes", { name: "Kos Bagas", timeZone: "Asia/Jakarta" });
   await ask(bagas, (await invite()).token);
   await ok(sari, "POST", `${path}/members/${bagas.id}/approve`);
@@ -315,13 +299,13 @@ test("a home that somebody joins comes after the one they had", async () => {
 
 test("nobody joins more homes than they could have, or goes on after too many changes", async () => {
   const { path, invite, join } = await newHome();
-  const bagas = await newPerson("Bagas");
+  const bagas = await signUp("Bagas");
   for (let i = 0; i < limits.homes; i++)
     await ok(bagas, "POST", "/homes", { name: `Rumah ${i}`, timeZone: "Asia/Jakarta" });
   const { token } = await invite();
   expect(await codeOf(bagas, "POST", "/invitations/accept", { token })).toBe("full");
   // A home where they still wait counts too, or the yes would make it one too many.
-  const eko = await newPerson("Eko");
+  const eko = await signUp("Eko");
   await ask(eko, (await invite()).token);
   const own = { name: "Rumah", timeZone: "Asia/Jakarta" };
   for (let i = 1; i < limits.homes; i++) await ok(eko, "POST", "/homes", own);
@@ -337,7 +321,7 @@ test("nobody joins more homes than they could have, or goes on after too many ch
 
 test("letting somebody in while they change their mind never breaks", async () => {
   const { sari, path, invite } = await newHome();
-  const bagas = await newPerson("Bagas");
+  const bagas = await signUp("Bagas");
   for (let i = 0; i < 25; i++) {
     await ask(bagas, (await invite()).token);
     const answers = await Promise.all([

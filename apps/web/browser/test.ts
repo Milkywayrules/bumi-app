@@ -11,6 +11,16 @@ export const test = base.extend<{ noMistakes: void; mistakes: string[] }>({
   mistakes: async ({}, use) => use([]),
   noMistakes: [
     async ({ page, mistakes }, use) => {
+      // What the browser notes about a refused request holds neither what was sent nor the reason. Everybody can
+      // read it in CI, so these tests only ever run against made-up people.
+      const refused: Promise<string>[] = [];
+      page.on("response", (answer) => {
+        if (answer.status() < 400 || !answer.url().includes("/api/v1/")) return;
+        const request = answer.request();
+        const asked = `${request.method()} ${answer.url()} sent ${request.postData() ?? "nothing"}`;
+        const said = answer.text().catch(() => "nothing that can still be read");
+        refused.push(said.then((text) => `${asked} and got ${text}`));
+      });
       page.on("pageerror", (error) => mistakes.push(error.message));
       page.on("console", (message) => {
         if (message.type() !== "error") return;
@@ -25,7 +35,8 @@ export const test = base.extend<{ noMistakes: void; mistakes: string[] }>({
         ),
       );
       await use();
-      expect(mistakes).toEqual([]);
+      const story = mistakes.length > 0 ? await Promise.all(refused) : [];
+      expect(mistakes, ["mistakes in the page", ...story].join("\n")).toEqual([]);
     },
     { auto: true },
   ],

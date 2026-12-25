@@ -2,9 +2,8 @@ import { claimState } from "@app/contract";
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { ownershipClaims, people } from "../db/tables.ts";
-import { Refusal } from "../http/refusal.ts";
+import { byTheRules, Refusal } from "../http/refusal.ts";
 import { type AtHome, type HomeCommands, inHome } from "./at-home.ts";
-import { notForMe } from "./people.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 
 const month = 30 * 24 * 60 * 60_000;
@@ -29,7 +28,7 @@ export function claimsCommands(atHome: HomeCommands, mustBeFresh: MustBeFresh) {
       if (before.waiting.some(({ isMine }) => isMine)) return before;
       if (!before.mayClaim) throw new Refusal("not_allowed");
       await mustBeFresh(asked.person);
-      await notForMe(db.execute(sql`select app.claim_ownership(${home.id})`));
+      await byTheRules(db.execute(sql`select app.claim_ownership(${home.id})`));
       return stateOf(at);
     },
   );
@@ -55,7 +54,7 @@ export function claimsCommands(atHome: HomeCommands, mustBeFresh: MustBeFresh) {
       const { db, home } = at;
       if (home.role !== "owner") throw new Refusal("not_allowed");
       await mustBeFresh(asked.person);
-      await notForMe(db.execute(sql`select app.take_back(${home.id})`));
+      await byTheRules(db.execute(sql`select app.take_back(${home.id})`));
       return stateOf(at);
     },
   );

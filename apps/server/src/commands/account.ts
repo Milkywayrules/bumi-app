@@ -1,9 +1,9 @@
+import { byTheRules } from "../http/refusal.ts";
 import { goingAway } from "@app/contract";
 import { sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { asPerson } from "../db/as-person.ts";
 import type { commands } from "../http/command.ts";
-import { notForMe } from "./people.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 
 /** The end of an account. It has no 30 days, so the page first shows what goes with it. */
@@ -32,7 +32,7 @@ export function accountCommands(
     },
     async (person) => {
       await mustBeFresh(person);
-      await asPerson(web, person.id, (db) => notForMe(db.execute(sql`select app.erase_me()`)));
+      await asPerson(web, person.id, (db) => byTheRules(db.execute(sql`select app.erase_me()`)));
       // Every device is out with it, and the address is free for a new account. When this breaks, a second
       // try does it, or the worker.
       await auth.query('delete from auth."user" where id = $1', [person.id]);

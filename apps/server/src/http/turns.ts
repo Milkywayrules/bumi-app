@@ -2,13 +2,13 @@ import { Refusal } from "./refusal.ts";
 
 type Line = { running: number; next: (() => void)[] };
 const lines = new Map<string, Line>();
-export type Room = { atOnce: number; waiting: number };
+type Room = { atOnce: number; waiting: number };
 
 /**
  * Waits for a place in a line and gives back how to leave it. Whoever takes a place has to leave it, also
  * when something goes wrong. Leaving twice does no harm.
  */
-export async function takeTurn(who: string, { atOnce, waiting }: Room): Promise<() => void> {
+async function takeTurn(who: string, { atOnce, waiting }: Room): Promise<() => void> {
   const line = lines.get(who) ?? { running: 0, next: [] };
   lines.set(who, line);
   if (line.running < atOnce) line.running++;

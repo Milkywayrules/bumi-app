@@ -372,7 +372,7 @@ test("only our own page may change something, and only with JSON", async () => {
   expect((await browser.send("PATCH", "/api/v1/me", huge)).body.code).toBe("too_large");
 });
 
-test("these are all the addresses, and none of the sign-in library is open", async () => {
+test("these are all the addresses, and of the sign-in library only the two for programs are open", async () => {
   const { paths } = JSON.parse(readFileSync(openapiFile, "utf8")) as { paths: Record<string, object> };
   const all = Object.entries(paths).flatMap(([path, methods]) =>
     Object.keys(methods).map((m) => `${m} ${path}`),

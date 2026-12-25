@@ -16,21 +16,11 @@ import type { Db } from "../db/as-person.ts";
 import { entries, occurrences, schedules } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
 import { addDates, datesOf, planDates, type DateRow, type ScheduleRow } from "../planning.ts";
-import {
-  type AtHome,
-  changesOf,
-  type HomeCommands,
-  inHome,
-  mentioned,
-  mustFit,
-  mustLiveHere,
-  notInBin,
-  sameVersion,
-  thingRow,
-} from "./at-home.ts";
+import { type AtHome, type HomeCommands, inHome } from "./at-home.ts";
+import { changesOf, mentioned, mustFit, mustLiveHere, notInBin, sameVersion, thingRow } from "./rows.ts";
 
 const inThing = inHome.extend({ thingId: id });
-export const inSchedule = inHome.extend({ scheduleId: id });
+const inSchedule = inHome.extend({ scheduleId: id });
 
 export function schedulesCommands(atHome: HomeCommands) {
   atHome(

@@ -1,15 +1,13 @@
 import { type TemplateId, templateOn } from "@app/contract";
 import { expect, test } from "vitest";
-import { newApp } from "./client.ts";
+import { newApp, uuid } from "./client.ts";
 
 let clock = "2027-06-01T03:00:00Z";
-const { newBrowser } = await newApp({ now: () => new Date(clock) });
-const uuid = () => crypto.randomUUID();
-let people = 0;
+const { newPerson } = await newApp({ now: () => new Date(clock) });
 
 /** A home, and a way to add something with the rule of a template. */
 async function newHome() {
-  const sari = await newBrowser().signIn(`alat${++people}@example.com`);
+  const sari = await newPerson();
   const { body: home } = await sari.send("POST", "/api/v1/homes", {
     name: "Rumah Sari",
     timeZone: "Asia/Jakarta",

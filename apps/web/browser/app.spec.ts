@@ -142,6 +142,26 @@ test.describe("with a browser in another language", () => {
   });
 });
 
+test.describe("when even the first language does not arrive", () => {
+  test.use({ locale: "id-ID" });
+
+  test.setTimeout(45_000);
+  for (const [failures, how] of [
+    [1, "asks for it again"],
+    [2, "starts again after the second time"],
+  ] as const)
+    test(`the page ${how}`, async ({ page, mistakes }) => {
+      let tries = 0;
+      await page.route("**/id-*.js", (route) => (++tries <= failures ? route.abort() : route.continue()));
+      await page.goto("/");
+      const title = page.getByRole("heading", { level: 1 });
+      await expect(title).toHaveText("Tagihan rumah, tercatat rapi", { timeout: 20_000 });
+      expect(tries).toBe(failures + 1);
+      const missed = expect.stringContaining("Failed to load resource");
+      expect(mistakes.splice(0)).toEqual(Array(failures).fill(missed));
+    });
+});
+
 test.describe("while the other language loads", () => {
   test.use({ locale: "id-ID" });
 
