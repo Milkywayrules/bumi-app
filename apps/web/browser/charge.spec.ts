@@ -69,6 +69,29 @@ test("one person hands a bill to the other, and only they are reminded", async (
   await phone.context().close();
 });
 
+test("two people see the next date on a small phone, under a title of two lines", async ({
+  page,
+  browser,
+}) => {
+  const { sari, phone, home, things } = await together(page, browser);
+  await sari.ask("PATCH", `/homes/${home.id}/things/${things[0]!.id}`, { version: 1, name: "Air rumah ibu" });
+  await phone.setViewportSize({ width: 360, height: 740 });
+  await phone.goto("/");
+  await expect(title(phone)).toHaveText("Air rumah ibu telat 3 hari");
+  await expect(button(phone, "Saya urus")).toBeVisible();
+  const dates = phone.getByRole("list", { name: "Tanggal berikutnya" });
+  const top = (await dates.getByText("20", { exact: true }).first().boundingBox())!.y;
+  const menu = (await phone.getByRole("navigation").boundingBox())!.y;
+  expect(menu - top, "enough of the number to read it").toBeGreaterThan(60);
+  await looksRight(phone);
+
+  // The whole scene leads to the bill.
+  const picture = (await phone.getByRole("main").locator("img").first().boundingBox())!;
+  await phone.mouse.click(picture.x + picture.width / 2, picture.y + picture.height / 2);
+  await expect(title(phone)).toHaveText("Air rumah ibu");
+  await phone.context().close();
+});
+
 test("whoever says that they do it stands on the first page of everybody", async ({ page, browser }) => {
   const { phone } = await together(page, browser);
   await phone.goto("/");
