@@ -30,6 +30,7 @@ import { forgetCode, newBrowser, newCode, useCode } from "../sign-in/codes.ts";
 import type { Library } from "../sign-in/library.ts";
 import { limitCodes, networkOf } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
+import { endLinks } from "../telegram/link.ts";
 
 export type SignInNeeds = {
   /** The login app_auth. */
@@ -231,6 +232,8 @@ export function signInCommands(
   );
 
   forPerson({ method: "post", path: "/api/v1/devices/all-off", name: "signOutAll" }, async (person) => {
+    // Also a link to Telegram that somebody made on one of them. What is connected stays.
+    await asPerson(web, person.id, (db) => endLinks(db));
     await auth.query("delete from auth.session where user_id = $1", [person.id]);
   });
 

@@ -1,7 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { brand, changeId, type ErrorCode, id, type Locale } from "@app/contract";
 import { loadMessages } from "@app/messages";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { createTranslator } from "use-intl/core";
 import { z } from "zod";
@@ -191,7 +191,9 @@ export function telegramWebhook(
       const dateId = onDate.safeParse(parts).data?.[1];
       // The second press of a quick thumb must not take the way back from the first one.
       const back =
-        dateId && error.code === "already_closed" ? await lastChange(known.personId, dateId) : null;
+        dateId && ["already_closed", "stale"].includes(error.code)
+          ? await lastChange(known.personId, dateId)
+          : null;
       await draw(known, pressed, { undo: back }, dateId);
     }
   }
@@ -224,7 +226,9 @@ export function telegramWebhook(
     const { rows } = await auth.query<{ email: string }>('select email from auth."user" where id = $1', [
       personId,
     ]);
-    if (!rows[0] || !(await takeEmail(web, "news", mailPerDay))) return;
+    if (!rows[0]) return;
+    // As a code, because it is about who gets into the account.
+    if (!(await takeEmail(web, "code", mailPerDay))) return log("no emails left to say who connected");
     const messages = await loadMessages[locale]();
     const t = createTranslator({ locale, messages, namespace: "mail.telegram" });
     const values = { name: brand.name, person: plain(label), url: `${publicUrl}/settings` };
@@ -283,13 +287,19 @@ export function telegramWebhook(
     return { shown: { undo: change }, said, dateId };
   }
 
-  /** The last thing that happened to a date, when this person did it. */
+  /** The last thing that happened to a date, when this person did it a moment ago. */
   async function lastChange(personId: string, dateId: string): Promise<string | null> {
     const [last] = await asPerson(web, personId, (db) =>
       db
         .select({ id: events.changeId, by: events.personId })
         .from(events)
-        .where(and(eq(events.objectId, dateId), eq(events.objectType, "occurrence")))
+        .where(
+          and(
+            eq(events.objectId, dateId),
+            eq(events.objectType, "occurrence"),
+            gt(events.at, sql`now() - interval '1 minute'`),
+          ),
+        )
         .orderBy(desc(events.id))
         .limit(1),
     );

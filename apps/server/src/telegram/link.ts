@@ -16,6 +16,11 @@ export async function newLink(db: Db, personId: string): Promise<string> {
   return token;
 }
 
+/** Ends the links that nobody has used yet. */
+export async function endLinks(db: Db): Promise<void> {
+  await db.execute(sql`select app.disconnect_telegram(null)`);
+}
+
 /** Ending the messages also takes the agreement back. */
 export async function disconnect(db: Db, channelId: string): Promise<void> {
   const { rows } = await db.execute<{ ended: boolean }>(

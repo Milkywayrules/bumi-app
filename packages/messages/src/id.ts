@@ -643,7 +643,7 @@ export const id = {
     telegramIsOff: "Telegram sudah diputuskan.",
     telegramAsk: "Sambungkan Telegram?",
     telegramAskText:
-      'Pesannya berisi nama barang dan tagihannya, nama rumah, nama orang di rumah, dan tanggalnya, tanpa nominal. Kabar soal siapa yang masuk atau jadi pemilik juga dikirim. Telegram menyimpannya di server mereka, di luar Indonesia. Isi "Hanya saya" tidak pernah disebut. Kamu bisa memutuskannya kapan saja.',
+      'Pesannya berisi nama barang dan tagihannya, nama rumah, nama orang di rumah, dan tanggalnya, tanpa nominal. Kabar soal rumah dan siapa yang tinggal di sana juga dikirim. Telegram menyimpannya di server mereka, di luar Indonesia. Isi "Hanya saya" tidak pernah disebut. Kamu bisa memutuskannya kapan saja.',
     telegramAgree: "Setuju, lanjutkan",
     telegramOpenTitle: "Buka di Telegram",
     telegramOpenText:

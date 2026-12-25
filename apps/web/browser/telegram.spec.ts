@@ -27,7 +27,7 @@ test("somebody connects Telegram, reads the reminders there, and ends it again",
   await looksRight(page);
 
   await runWorker();
-  expect((await inTelegram(chat))?.text).toMatch(/perlu kamu urus\n\n• Listrik: Tagihan bulanan/);
+  expect((await inTelegram(chat))?.text).toMatch(/perlu kamu urus\n\n1\. Listrik: Tagihan bulanan/);
   await page.getByRole("button", { name: "Putuskan" }).click();
   await expect(page.getByText("Telegram sudah diputuskan.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sambungkan", exact: true })).toBeVisible();

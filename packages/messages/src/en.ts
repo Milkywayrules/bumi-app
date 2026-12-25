@@ -641,7 +641,7 @@ export const en = {
     telegramIsOff: "Telegram is disconnected.",
     telegramAsk: "Connect Telegram?",
     telegramAskText:
-      "Messages name the thing and its bill, the home, people who live there and the date, never an amount. News about who joins or becomes an owner is sent too. Telegram keeps them on its servers outside Indonesia. What only you can see is never named. You can disconnect at any time.",
+      "Messages name the thing and its bill, the home, people who live there and the date, never an amount. News about the home and who lives there is sent too. Telegram keeps them on its servers outside Indonesia. What only you can see is never named. You can disconnect at any time.",
     telegramAgree: "I agree, go on",
     telegramOpenTitle: "Open it in Telegram",
     telegramOpenText:

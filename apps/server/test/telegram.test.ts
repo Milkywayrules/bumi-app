@@ -184,6 +184,12 @@ test("a link connects one Telegram account after a question, and works only once
   const again = await sari.send("POST", "/api/v1/channels/telegram-link", { agreed: telegramText });
   expect(again.body).toMatchObject({ code: "fresh_code_needed" });
 
+  // Signing out everywhere ends a link that still waits.
+  await sql("update auth.session set created_at = now()");
+  const waiting = await tokenFor(sari);
+  await ok(sari, "POST", "/devices/all-off");
+  expect((await telegram(8).press(`link ${waiting}`))[1]!.text).toMatch(/^Link ini sudah tidak berlaku/);
+
   // An account that belongs to somebody else is never taken over.
   const bagas = await person("bagas");
   const [, taken] = await mine.press(`link ${await tokenFor(bagas)}`);
@@ -271,6 +277,8 @@ test("the message of a day has buttons, and one press marks a bill as done", asy
   expect(open).toMatchObject({ status: "open", paidUnknown: 0 });
 
   const [quiet, silent] = await mine.press(`snooze ${open.id} ${open.version}`, id);
+  const [, twice] = await mine.press(`snooze ${open.id} ${open.version}`, id);
+  expect(twice).toEqual(silent);
   expect(quiet!.text).toBe("Oke, besok diingatkan lagi.");
   expect(silent!.text).toContain("diingatkan lagi Kamis, 14 Januari");
   expect((await dates(sari, path))[0]).toMatchObject({ snoozedUntil: "2027-01-14" });
@@ -309,12 +317,12 @@ test("several bills are a list, and people at home take one from each other", as
   const mine = await connected(sari, 7);
   const [list] = await work();
   expect(list!.buttons).toEqual([
-    ["Listrik", expect.stringMatching(/^open /)],
-    ["Air", expect.stringMatching(/^open /)],
+    ["1. Listrik", expect.stringMatching(/^open /)],
+    ["2. Air", expect.stringMatching(/^open /)],
   ]);
   const id = await lastId();
   const [, opened] = await mine.press(list!.buttons[1]![1], id);
-  expect(opened!.text).toContain("Yang ini: Air");
+  expect(opened!.text).toContain("Yang ini: 2. Air: Tagihan, jatuh tempo Rabu, 20 Januari");
   expect(opened!.buttons.map(([text]) => text)).toEqual([
     "Sudah beres",
     "Saya urus",
@@ -348,11 +356,11 @@ test("dates of one thing are told apart, and a long list still fits", async () =
   const mine = await connected(sari, 7);
   const [message] = await work();
   const names = message!.buttons.map(([text]) => text);
-  expect(names[0]).toBe("Mobil: Pajak / stop");
+  expect(names[0]).toBe("1. Mobil: Pajak / stop");
   expect(new Set(names).size).toBe(names.length);
-  expect(names.filter((name) => /^Mobil: Cicilan \(\d+ \w+\)$/.test(name)).length).toBeGreaterThan(1);
+  expect(names.filter((name) => /^\d\. Mobil: Cicilan$/.test(name)).length).toBeGreaterThan(1);
   const [, opened] = await mine.press(message!.buttons[0]![1], await lastId());
-  expect(opened!.text).toContain("Yang ini: Mobil: Pajak / stop");
+  expect(opened!.text).toContain("Yang ini: 1. Mobil: Pajak / stop, jatuh tempo");
 
   const long = "a.".repeat(40);
   await sql(`update app.thing set name = '${long}'; update app.schedule set title = '${long}'`);
@@ -363,6 +371,31 @@ test("dates of one thing are told apart, and a long list still fits", async () =
   const [full] = await work("2027-01-14T01:00:00Z");
   expect(full!.text.length).toBeLessThanOrEqual(4096);
   expect(full!.text).toMatch(/dan \d+ lagi/);
+});
+
+test("the same bill in two homes is told apart, and an old press offers no old way back", async () => {
+  const { person, connected, work, lastId, sql } = await newWorld();
+  const sari = await person("Sari");
+  const paths = [await home(sari, "Rumah Bandung"), await home(sari, "Rumah Ibu")];
+  for (const path of paths) await bill(sari, path, "Listrik");
+  const mine = await connected(sari, 7);
+  const [message] = await work();
+  expect(message!.buttons.map(([text]) => text)).toEqual(["1. Listrik: Tagihan", "2. Listrik: Tagihan"]);
+  const id = await lastId();
+  const [, opened] = await mine.press(message!.buttons[1]![1], id);
+  const [, which] = /Yang ini: 2\. Listrik di (Rumah \w+): /.exec(opened!.text)!;
+  // A message that we never heard about still shows how things are after taking back.
+  const [, done] = await mine.press(opened!.buttons[0]![1], 5);
+  expect(done!.text).toContain("✓ Listrik");
+  const [, undone] = await mine.press(done!.buttons[0]![1], 5);
+  expect(undone!.text).toContain("• Listrik");
+  const path = paths[which === "Rumah Ibu" ? 1 : 0]!;
+  const [date] = await dates(sari, path);
+  await mine.press(`done ${date.id} ${date.version}`, id);
+  expect((await dates(sari, path))[0].status).toBe("done");
+  await sql("set session_replication_role = replica; update app.event set at = at - interval '1 hour'");
+  const [, late] = await mine.press(`done ${date.id} ${date.version}`, id);
+  expect(late!.buttons.map(([text]) => text)).not.toContain("Batalkan yang barusan");
 });
 
 test("an old button does nothing for somebody who left, or for another account", async () => {

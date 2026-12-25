@@ -2,7 +2,7 @@ import { addDays, brand, type Day, dayThatCounts, type Locale } from "@app/contr
 import { loadMessages } from "@app/messages";
 import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { createFormatter, createTranslator } from "use-intl/core";
+import { createTranslator } from "use-intl/core";
 import type { Db } from "../db/as-person.ts";
 import {
   deliveryItems,
@@ -106,7 +106,7 @@ const mostOnButton = 40;
 export const plain = (name: string) =>
   harmless(name)
     .replaceAll(/[@＠](?=\S)/gu, "$& ")
-    .replaceAll(/(?<!\w)\/(?=\w)/gu, "/ ");
+    .replaceAll(/(?<![\p{L}\p{N}_])\/ ?|\/(?![\p{L}\p{N}_]) ?/gu, "/ ");
 
 /**
  * The message of a day. It says the same as the email, without amounts and without names from the private
@@ -138,7 +138,8 @@ async function written(
   const isMine = ({ claimedBy }: ToldDate) => claimedBy === null || claimedBy === personId;
   const left = dates.filter((date) => date.status === "open" && !isQuiet(date) && isMine(date)).length;
 
-  const lines = shown.map((date) => {
+  // With more than one line each has a number, which stays when the others are done.
+  const lines = shown.map((date, index) => {
     const names = { thing: plain(date.thing), title: plain(date.title), home: plain(date.home) };
     const isDone = date.status !== "open";
     const state = isDone ? t(date.status === "skipped" ? "skipped" : "done") : when(date.day);
@@ -151,7 +152,7 @@ async function written(
           : t("theirs", { person: date.claimedName ? plain(date.claimedName) : t("somebody") })),
       !isDone && isQuiet(date) && t("quiet", { day: nameOf(date.snoozedUntil!) }),
     ].filter((part) => part !== false);
-    return `${isDone ? "✓" : "•"} ${[line, ...more].join(", ")}`;
+    return `${isDone ? "✓" : shown.length > 1 ? `${index + 1}.` : "•"} ${[line, ...more].join(", ")}`;
   });
   if (shared.length > most) lines.push(day("more", { count: shared.length - most }));
   if (hidden > 0) lines.push(`• ${day("personal", { count: hidden })}`);
@@ -173,13 +174,12 @@ async function written(
   };
   const open = shown.filter((date) => date.status === "open" && buttonsOf(date).length > 0);
   const one = open.length === 1 ? open[0] : open.find(({ id }) => id === opened);
-  // As short as it can be while no other date here has the same words.
+  // The number is what tells two bills apart, and the rest helps to find it.
   const wordsFor = (date: ToldDate) => {
-    const names = open.filter((other) => other.thing === date.thing);
-    if (names.length === 1) return shorten(plain(date.thing), mostOnButton);
-    const same = names.filter((other) => other.title === date.title);
-    const at = same.length > 1 && date.day ? ` (${shortDay(locale, date.day)})` : "";
-    return `${shorten(plain(date.thing), 16)}: ${shorten(plain(date.title), 20)}${at}`;
+    const { thing, title } = date;
+    const isAlone = open.filter((other) => other.thing === thing).length === 1;
+    const words = isAlone ? plain(thing) : `${shorten(plain(thing), 16)}: ${plain(title)}`;
+    return shorten(`${shown.indexOf(date) + 1}. ${words}`, mostOnButton);
   };
   const buttons: Button[][] = undo ? [[{ text: t("undo"), callback_data: `undo ${undo}` }]] : [];
   if (one) {
@@ -189,7 +189,10 @@ async function written(
     for (const date of open) buttons.push([{ text: wordsFor(date), callback_data: `open ${date.id}` }]);
   }
   const title = left > 0 ? day("subject", { count: left }) : t("nothingLeft");
-  const asks = one ? open.length > 1 && t("which", { thing: wordsFor(one) }) : open.length > 1 && t("choose");
+  const isOneOfMany = shown.filter(({ status }) => status === "open").length > 1;
+  const asks = one
+    ? isOneOfMany && t("which", { thing: lines[shown.indexOf(one)]! })
+    : open.length > 1 && t("choose");
   return {
     text: [title, lines.join("\n"), asks, t("open", { name: brand.name, url })].filter(Boolean).join("\n\n"),
     buttons,
@@ -200,12 +203,5 @@ const shorten = (name: string, most: number) => {
   const letters = [...name];
   return letters.length > most ? `${letters.slice(0, most - 1).join("")}…` : name;
 };
-
-const shortDay = (locale: Locale, day: Day) =>
-  createFormatter({ locale }).dateTime(new Date(`${day}T00:00:00Z`), {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
 
 export const tomorrow = (today: Day) => addDays(today, 1);

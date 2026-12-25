@@ -184,7 +184,7 @@ export function messagesCommands(
       if (!bot) throw new Refusal("not_found");
       // Whoever connects reads and answers in the name of this person for as long as it lasts.
       await mustBeFresh(person);
-      const seconds = await secondsToWait(web, seal("telegram link", person.id), 20, 60 * 60);
+      const seconds = await secondsToWait(web, seal("telegram link", person.id), 10, 24 * 60 * 60);
       if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
       const name = await bot.name().catch((error: unknown) => {
         log("the bot has no name", errorKind(error));
