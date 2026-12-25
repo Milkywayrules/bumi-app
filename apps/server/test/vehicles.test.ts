@@ -188,7 +188,7 @@ test("a copy keeps its guess until it has a reading of its own", async () => {
     thingId: copied.thing.id,
     content: fuel,
   });
-  expect(status).toBe(201);
+  expect(status).toBe(200);
   expect(await dates()).toMatchObject([{ guessOn: "2027-01-21" }]);
 });
 
