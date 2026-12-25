@@ -9,6 +9,7 @@ import { Heading, Page } from "../page.tsx";
 import { browserName } from "../parts/browser-name.ts";
 import { DeleteAccount } from "../parts/delete-account.tsx";
 import { Downloads } from "../parts/downloads.tsx";
+import { Programs } from "../parts/programs.tsx";
 import { Telegram } from "../parts/telegram.tsx";
 import { Waiting } from "../parts/waiting.tsx";
 import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
@@ -24,6 +25,8 @@ export function Settings() {
   const { me, home, homes, waiting, personal } = session;
   const mine = useTranslations("private");
   const copies = useTranslations("downloads");
+  const connect = useTranslations("connect");
+  const { programs } = useLoaderData({ from: "/inside/settings" });
   return (
     <Page title={t("title")}>
       <div className="mt-6 grid gap-x-10 gap-y-9 md:grid-cols-2">
@@ -87,6 +90,11 @@ export function Settings() {
         <Part title={t("devices")}>
           <Devices />
         </Part>
+        {programs.length > 0 && (
+          <Part title={connect("list")}>
+            <Programs />
+          </Part>
+        )}
         <Part title={t("account")}>
           <DeleteAccount />
         </Part>

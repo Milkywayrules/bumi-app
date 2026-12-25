@@ -79,15 +79,17 @@ export function useErrorText() {
     code === "offline" ? t("app.offline") : t(`errors.${code}`, { most: limits.proofs });
 }
 
-/** What went wrong with the whole form, read out as soon as it appears. `full` says what helps in this place. */
-export function Trouble({ problem, full }: { problem: ApiError | null; full?: string }) {
+export type Says = Partial<Record<ApiError["code"], string>> | undefined;
+type TroubleProps = { problem: ApiError | null; full?: string; says?: Says };
+/** What went wrong with the whole form, read out as soon as it appears. `full` and `says` tell what helps here. */
+export function Trouble({ problem, full, says = full ? { full } : {} }: TroubleProps) {
   const say = useErrorText();
   return (
     <p role="alert" className="flex items-start gap-1.5 font-semibold text-late empty:hidden">
       {problem && (
         <>
           <Icon name="alert" className="mt-0.5 size-[1.1em]" />
-          {full && problem.code === "full" ? full : say(problem)}
+          {says[problem.code] ?? say(problem)}
         </>
       )}
     </p>
