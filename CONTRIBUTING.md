@@ -1,6 +1,6 @@
 # Contributing
 
-Ideas and bug reports are welcome as [issues](https://github.com/Milkywayrules/bumi-app/issues). We do not accept outside code yet, because the contributor terms are [still open](docs/topic-tree.md#8-legal-and-trust).
+Ideas and bug reports are welcome as [issues](https://github.com/Milkywayrules/kabumi/issues). We do not accept outside code yet, because the contributor terms are [still open](docs/topic-tree.md#8-legal-and-trust).
 
 The rest of this page is for the crew.
 

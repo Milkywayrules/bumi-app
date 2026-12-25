@@ -23,7 +23,7 @@ x-every-part: &every-part
 services:
   kabumi-web:
     <<: *part
-    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/web:${IMAGE_TAG:-staging}
+    image: ${IMAGES:-ghcr.io/milkywayrules/kabumi}/web:${IMAGE_TAG:-staging}
     environment:
       SERVER_ADDRESS: kabumi-server:3000
     mem_limit: ${WEB_MEMORY:?}
@@ -49,7 +49,7 @@ services:
 
   kabumi-server:
     <<: *part
-    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/server:${IMAGE_TAG:-staging}
+    image: ${IMAGES:-ghcr.io/milkywayrules/kabumi}/server:${IMAGE_TAG:-staging}
     environment:
       <<: *every-part
       DATABASE_WEB_URL: postgres://app_web:${SERVICE_PASSWORD_WEB:?}@${DATABASE_HOST:?}/${DATABASE_NAME:-postgres}
@@ -82,7 +82,7 @@ services:
   # Makes the logins and updates the tables when it starts. The server is healthy only after that.
   kabumi-worker:
     <<: *part
-    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/server:${IMAGE_TAG:-staging}
+    image: ${IMAGES:-ghcr.io/milkywayrules/kabumi}/server:${IMAGE_TAG:-staging}
     command: ["node", "src/worker.ts"]
     environment:
       <<: *every-part
@@ -109,7 +109,7 @@ services:
 
   kabumi-ops:
     <<: *part
-    image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/ops:${IMAGE_TAG:-staging}
+    image: ${IMAGES:-ghcr.io/milkywayrules/kabumi}/ops:${IMAGE_TAG:-staging}
     # It restores a copy of the whole database once a week, and that needs room on the disk.
     read_only: false
     environment:

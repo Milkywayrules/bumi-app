@@ -11,7 +11,7 @@ The first drafts said Bumi. In this file, Bumi stands only for that old name. Ol
 | Code, tables, roles, scopes, settings, package names | A neutral name, such as `@app/web` |
 | The one place in the code that knows the name | `packages/contract/src/brand.ts` |
 | Where another system needs a name of its own, such as a service or a skill | `kabumi-<what it is>` |
-| The repository and its images | `bumi-app`, until the owner renames the repository. In the same step, change the images in `deploy/compose.yaml`, `REPO` in `scripts/board.py` and the links, or a server keeps pulling the old images |
+| The repository and its images | `kabumi`. It was called `bumi-app` until 25 December 2026, and GitHub sends old links on, but not the images. Never make a new repository called `bumi-app`, because that ends the forwarding |
 
 "Bumi" stays an ordinary Indonesian word, as in "pajak bumi dan bangunan".
 

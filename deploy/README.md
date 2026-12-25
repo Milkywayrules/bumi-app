@@ -14,7 +14,7 @@
 
 It needs Coolify 4.7.12 or newer with its usual proxy, Traefik. The database already runs, in the same project and without a public port.
 
-1. After the very first merge, check that the three packages of the repository are public in GitHub, or the server may not download them. In a public repository they usually are.
+1. After the very first merge, and after the repository got a new name, check that the three packages of the repository are public in GitHub, or the server may not download them. In a public repository they usually are.
 2. Make a resource of the type Docker Compose from this repository, branch `main`, file `deploy/compose.yaml`.
 3. **Turn on raw Compose deployment.** Without it, Coolify gives every part the settings of all. `kabumi-server`, `kabumi-worker` and `kabumi-ops` then refuse to start, but `kabumi-web` does not notice. If that ever happened, replace all passwords and keys.
 4. Turn off automatic deployment, because the images are not ready at the moment of a push. Keep preview deployments off, because a stranger could bring another compose file.
@@ -61,7 +61,7 @@ Production is not ready yet. It will name its images by digest, because a tag ca
 
 ## Going back
 
-Set `IMAGE_TAG` to the full commit that worked, and deploy. The database stays as it is, because its tables always fit the version before.
+Set `IMAGE_TAG` to the full commit that worked, and deploy. Images from before 25 December 2026, 14:30 UTC, have the old name, so they also need `IMAGES=ghcr.io/milkywayrules/bumi-app`. The database stays as it is, because its tables always fit the version before.
 
 ## Restoring a backup
 
