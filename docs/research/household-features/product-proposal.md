@@ -1,6 +1,6 @@
 # Kabumi: what to build, in what order
 
-24 December 2026. A proposal: the [founding decisions](../../decisions/2026-12-24-founding-decisions.md) set the scope, and this fills it in. Evidence and confidence are in the [research brief](deep-research-brief.md).
+24 December 2026. A proposal: the [founding decisions](../../decisions/2026-12-24-founding-decisions.md) set the scope, and this fills it in. Evidence and confidence are in the [research brief](deep-research-brief.md). It stays as it was written. [The plan](../../plan/README.md#what-differs-from-the-proposal) says what is built and what was built differently.
 
 Build one engine for "a thing with a next date, a cost and a proof". Then fill it with bills, vehicles and appliances, all in version one. The promise to a household: **nothing at home gets forgotten, and the proof is easy to find.**
 

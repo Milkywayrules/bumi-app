@@ -1,6 +1,6 @@
 # Hosting
 
-Two environments, `staging` and `production`, set by `APP_ENV`. A third value, `local`, is for tests and computers of the crew, and never for a deployment. Same images, separate domain, database, buckets, keys and bot. Nothing depends on Coolify, which runs them for us.
+Two environments, `staging` and `production`, set by `APP_ENV`. Staging is ready to be connected, and production comes before stage 6. A third value, `local`, is for tests and computers of the crew, and never for a deployment. Same images, separate domain, database, buckets, keys and bot. Nothing depends on Coolify, which runs them for us.
 
 | Part | Address | Can reach the database as |
 | --- | --- | --- |
@@ -28,7 +28,8 @@ flowchart LR
 
 | Setting | Part |
 | --- | --- |
-| `APP_ENV`, `PUBLIC_URL` | all |
+| `APP_ENV`, `PUBLIC_URL` | server, worker, ops |
+| `SERVER_ADDRESS` | web. The compose file sets it |
 | `DATABASE_WEB_URL`, `DATABASE_AI_URL`, `DATABASE_AUTH_URL` | server |
 | `DATABASE_ADMIN_URL`, `DATABASE_WORKER_URL`, and the four other database settings | worker. It makes the logins and gives each the password from its address |
 | `DATABASE_BACKUP_URL`, `BACKUP_KEY`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | ops |
@@ -38,29 +39,29 @@ flowchart LR
 | `TELEGRAM_BOT_TOKEN`, one bot for each environment | server, worker |
 | `HEALTHCHECKS_PING_KEY`, one project for each environment | server, worker, ops |
 
-Each part stops at once with a clear message when a setting is missing or wrong, or when it gets one of another part. A part without a key for a channel hides that channel. The keys for browser push are made by the worker and stored in the database.
+Each part stops at once with a clear message when a setting is missing or wrong, or when it gets one of another part. Without a token for Telegram, nobody is offered Telegram. Email is required everywhere but in `local`. The worker makes the key that signs the links to stop emails and stores it in the database.
 
 ## Backups
 
 - A full, encrypted copy every hour under `hourly/`, kept for 7 days, and one a week under `weekly/`, kept for 35 days. The storage deletes them by its own rules. A second provider comes before stage 5.
 - Once a week `ops` downloads the newest copy, restores it into a throwaway database and compares the numbers of rows. Only a copy that passed goes to `weekly/`. After a start, `ops` believes a stored copy only when its key opens it, so a planted file cannot stop the backups.
-- The readable copy never touches the disk, except for a moment inside `ops` during that test and after a start.
-- Files are not in this copy. The app erases one only after 30 days in the bin. Before stage 5, `ops` also copies new files to the second provider, and removes them there when they are erased.
+- The readable copy never touches the disk, except for a moment inside `ops` during that test and after a start, and during a real restore.
+- Files are not in this copy. The app erases one after 30 days in the bin, or at once when somebody empties the bin or closes a home where nobody else lives. Before stage 5, `ops` also copies new files to the second provider, and removes them there when they are erased.
 - `ops` writes the journal to the same storage, sealed, under `journal/`, within a minute. When that fails, the sign for backups stays away.
 - The storage locks young copies, so a stolen key cannot delete them.
 - `ops` needs the key to test a restore, so it is on the server and also in the owner's password manager. Without it nothing can be restored.
 
-**Restore:** stop server and worker, restore into a new database, repeat the journal from the storage, then start both. All sessions, AI connections and open invitations end, and everyone signs in again. [The steps](../../deploy/README.md#restoring-a-backup) are part of `deploy/test.sh`. Try them again on the real server before stage 6.
+**Restore:** stop server and worker, restore into a new database, repeat the journal from the storage, then start both. All sessions, AI connections, Telegram links, ownership claims and open invitations end, and everyone signs in again. [The steps](../../deploy/README.md#restoring-a-backup) are part of `deploy/test.sh`. Try them again on the real server before stage 6.
 
 ## Alarms
 
 An outside service expects a sign of life and writes to the owner when it stays away.
 
-| Sign | Every | Missing means |
+| Sign | Set the alarm to | Missing means |
 | --- | --- | --- |
 | `site` | 5 minutes | The page or the API does not open from outside |
 | `reminders` | 5 minutes | The worker stands still, or messages that should have left are still waiting |
-| `mail` | hour | More than 70% of today's email is used, or all of the part for codes, reminders or news, or many bounces |
+| `mail` | hour | More than 70% of today's email is used, or all of the part for codes, reminders or news |
 | `backup` | hour | No copy of the last hour, or no good restore test for more than a week |
 
 Only the name of the sign leaves our server. The alarm service makes a new sign by itself, but then waits a whole day before it writes. So set the time from this table by hand, once for each environment.
