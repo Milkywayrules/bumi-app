@@ -15,10 +15,19 @@ export type Template = {
   mode: ScheduleMode;
   everyN: number;
   everyUnit: EveryUnit;
+  /** Whichever comes first, the time or the kilometres. Null means that kilometres do not count. */
+  everyKm: number | null;
   /** The day of the month when it is due, or null when we ask. */
   dueDay: number | null;
   /** What we ask for when there is no `dueDay`. */
-  askFor: "date_on_bill" | "period_end" | "date_on_paper" | "last_purchase" | "agreed_day" | null;
+  askFor:
+    | "date_on_bill"
+    | "period_end"
+    | "date_on_paper"
+    | "last_purchase"
+    | "agreed_day"
+    | "last_done"
+    | null;
   remindDays: readonly number[];
   thenWeekly: boolean;
   /** Also remind on the last working day before a due day on which offices are closed. */
@@ -46,6 +55,7 @@ const monthlyBill = {
   mode: "fixed",
   everyN: 1,
   everyUnit: "month",
+  everyKm: null,
   dueDay: null,
   askFor: "date_on_bill",
   remindDays: monthly,
@@ -67,6 +77,17 @@ const paper = {
   everyUnit: "year",
   askFor: "date_on_paper",
   remindDays: everyFiveYears,
+} as const;
+
+// It counts from the day it was done, and it can wait a little, so it asks every week and not every day.
+const upkeep = {
+  ...monthlyBill,
+  kind: "vehicle",
+  mode: "from_completion",
+  askFor: "last_done",
+  remindDays: [-7, 0],
+  thenWeekly: true,
+  beforeClosedDay: false,
 } as const;
 
 const indihome = {
@@ -202,6 +223,35 @@ export const templates = [
       },
     ],
   },
+  { ...upkeep, id: "motorcycle-oil", everyN: 3, everyKm: 2_000 },
+  {
+    ...upkeep,
+    id: "motorcycle-service",
+    everyN: 4,
+    everyKm: 4_000,
+    sources: [
+      {
+        title: "Honda BeAT, jadwal servis berkala",
+        url: "https://dayaauto.co.id/wp-content/uploads/2022/01/BeAT.pdf",
+        checkedOn,
+      },
+    ],
+  },
+  { ...upkeep, id: "car-oil", everyN: 6, everyKm: 10_000 },
+  {
+    ...upkeep,
+    id: "car-service",
+    everyN: 6,
+    everyKm: 10_000,
+    sources: [
+      {
+        title: "Auto2000, jangka waktu servis mobil",
+        url: "https://auto2000.co.id/berita-dan-tips/jangka-waktu-servis-mobil-tips",
+        checkedOn,
+      },
+    ],
+  },
+  { ...yearlyBill, id: "vehicle-insurance", kind: "vehicle" },
   {
     ...paper,
     id: "driving-licence",

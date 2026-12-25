@@ -23344,6 +23344,31 @@
                             "minLength": 1,
                             "maxLength": 2000
                           },
+                          "details": {
+                            "type": "object",
+                            "properties": {
+                              "plate": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1,
+                                "maxLength": 15
+                              },
+                              "province": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "pattern": "^ID-[A-Z]{2}$"
+                              }
+                            },
+                            "required": [
+                              "plate",
+                              "province"
+                            ],
+                            "additionalProperties": false
+                          },
                           "version": {
                             "type": "integer",
                             "exclusiveMinimum": 0,
@@ -23368,6 +23393,7 @@
                           "name",
                           "forWhom",
                           "note",
+                          "details",
                           "version",
                           "createdAt",
                           "archivedAt"
@@ -23998,6 +24024,35 @@
                     "maxLength": 2000,
                     "default": null
                   },
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "plate": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 15
+                      },
+                      "province": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^ID-[A-Z]{2}$"
+                      }
+                    },
+                    "default": {
+                      "plate": null,
+                      "province": null
+                    },
+                    "required": [
+                      "plate",
+                      "province"
+                    ],
+                    "additionalProperties": false
+                  },
                   "schedules": {
                     "type": "array",
                     "items": {
@@ -24341,6 +24396,31 @@
                       "minLength": 1,
                       "maxLength": 2000
                     },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 15
+                        },
+                        "province": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^ID-[A-Z]{2}$"
+                        }
+                      },
+                      "required": [
+                        "plate",
+                        "province"
+                      ],
+                      "additionalProperties": false
+                    },
                     "version": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
@@ -24643,6 +24723,7 @@
                     "name",
                     "forWhom",
                     "note",
+                    "details",
                     "version",
                     "createdAt",
                     "archivedAt",
@@ -25701,6 +25782,31 @@
                       "minLength": 1,
                       "maxLength": 2000
                     },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 15
+                        },
+                        "province": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^ID-[A-Z]{2}$"
+                        }
+                      },
+                      "required": [
+                        "plate",
+                        "province"
+                      ],
+                      "additionalProperties": false
+                    },
                     "version": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
@@ -26003,6 +26109,7 @@
                     "name",
                     "forWhom",
                     "note",
+                    "details",
                     "version",
                     "createdAt",
                     "archivedAt",
@@ -26608,6 +26715,31 @@
                     ],
                     "minLength": 1,
                     "maxLength": 2000
+                  },
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "plate": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "maxLength": 15
+                      },
+                      "province": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^ID-[A-Z]{2}$"
+                      }
+                    },
+                    "required": [
+                      "plate",
+                      "province"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -26669,6 +26801,31 @@
                       "minLength": 1,
                       "maxLength": 2000
                     },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 15
+                        },
+                        "province": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^ID-[A-Z]{2}$"
+                        }
+                      },
+                      "required": [
+                        "plate",
+                        "province"
+                      ],
+                      "additionalProperties": false
+                    },
                     "version": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
@@ -26693,6 +26850,7 @@
                     "name",
                     "forWhom",
                     "note",
+                    "details",
                     "version",
                     "createdAt",
                     "archivedAt"
@@ -27775,6 +27933,31 @@
                       "minLength": 1,
                       "maxLength": 2000
                     },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 15
+                        },
+                        "province": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^ID-[A-Z]{2}$"
+                        }
+                      },
+                      "required": [
+                        "plate",
+                        "province"
+                      ],
+                      "additionalProperties": false
+                    },
                     "version": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
@@ -27799,6 +27982,7 @@
                     "name",
                     "forWhom",
                     "note",
+                    "details",
                     "version",
                     "createdAt",
                     "archivedAt"

@@ -246,6 +246,7 @@ export const en = {
     paidBy: "Paid by {name}",
     km: "{count, number} km",
     forWhom: "For {name}",
+    plate: "Number plate {plate}",
     archived: "Archived, no more reminders.",
     missing: "{name} (this file is gone)",
   },

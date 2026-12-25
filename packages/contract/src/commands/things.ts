@@ -8,10 +8,23 @@ export const thingKinds = ["utility", "vehicle", "appliance", "home", "document"
 /** Somebody without an account, as a word such as "Ibu". Never a date of birth or anything else about them. */
 const forWhom = text.trim().min(1).max(limits.forWhom);
 
+/** What the papers of a vehicle say. The name of a thing is enough for everything else. */
+const details = z.strictObject({
+  /** As it stands on the plate, such as "D 1234 ABC". */
+  plate: shortText.max(limits.plate).nullable(),
+  /** Where the tax is paid, as ISO 3166-2, such as ID-JB. Null when we know no rule for it. */
+  province: z
+    .string()
+    .regex(/^ID-[A-Z]{2}$/)
+    .nullable(),
+});
+const noDetails = { plate: null, province: null };
+
 const values = {
   name: shortText,
   forWhom: forWhom.nullable(),
   note: note.nullable(),
+  details,
 };
 
 /** Something that a home takes care of: the electricity, a motorbike, a contract. */
@@ -39,6 +52,7 @@ export const addThing = z.strictObject({
   name: values.name,
   forWhom: values.forWhom.default(null),
   note: values.note.default(null),
+  details: values.details.default(noDetails),
   schedules: z.array(addSchedule).max(limits.schedulesAtOnce).default([]),
 });
 
@@ -47,6 +61,7 @@ export const changeThing = z.strictObject({
   name: values.name.optional(),
   forWhom: values.forWhom.optional(),
   note: values.note.optional(),
+  details: values.details.optional(),
 });
 
 /**

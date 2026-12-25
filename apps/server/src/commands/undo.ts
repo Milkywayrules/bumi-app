@@ -83,7 +83,7 @@ export async function takeBack(at: AtHome, kind: ChangeKind, parts: Part[]): Pro
   for (const date of of("occurrence")) if (!date.isNew) await dateBack(at, date);
 }
 
-const thingColumns = ["name", "forWhom", "note", "archivedAt", "deletedAt"] as const;
+const thingColumns = ["name", "forWhom", "note", "details", "archivedAt", "deletedAt"] as const;
 const entryColumns = [
   "happenedOn",
   "amountIdr",

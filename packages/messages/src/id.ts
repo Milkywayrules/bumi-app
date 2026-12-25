@@ -251,6 +251,7 @@ export const id = {
     paidBy: "Dibayar {name}",
     km: "{count, number} km",
     forWhom: "Untuk {name}",
+    plate: "Plat nomor {plate}",
     archived: "Sudah diarsipkan, tidak diingatkan lagi.",
     missing: "{name} (berkasnya sudah tidak ada)",
   },

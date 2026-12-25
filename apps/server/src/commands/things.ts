@@ -7,6 +7,7 @@ import {
   page,
   pageQuery,
   thing,
+  type Thing,
   wholeThing,
 } from "@app/contract";
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
@@ -136,6 +137,8 @@ async function save({ db }: AtHome, row: ThingRow, changes: Partial<ThingRow> | 
 
 const toThing = (row: ThingRow): z.input<typeof thing> => ({
   ...row,
+  // The database has none for a thing from before there were any.
+  details: { plate: null, province: null, ...(row.details as Partial<Thing["details"]>) },
   createdAt: row.createdAt.toISOString(),
   archivedAt: row.archivedAt?.toISOString() ?? null,
 });

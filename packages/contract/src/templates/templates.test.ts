@@ -28,6 +28,7 @@ test.each(all.map((template) => [template.id, template] as const))("%s is comple
   }
   if (template.onClosedDay || template.consequence || template.validFrom)
     expect(template.sources).not.toEqual([]);
+  if (template.everyKm !== null) expect(template.mode).toBe("from_completion");
   if (template.mode === "estimated") expect(template.everyUnit).toBe("day");
 });
 

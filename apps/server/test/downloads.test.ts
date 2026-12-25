@@ -115,6 +115,10 @@ test("a copy holds everything of the home, and a page that anybody can read", as
     title: "Ambil struk",
     rule: once,
   });
+  await ok(sari, "PATCH", `${path}/things/${thing.id}`, {
+    version: thing.version,
+    details: { plate: "D 1 <A>", province: null },
+  });
   for (const date of (await ok(sari, "GET", `${path}/occurrences?from=2027-01-11&to=2027-02-28&status=open`))
     .items) {
     const of = `${path}/occurrences/${date.id}`;
@@ -152,6 +156,7 @@ test("a copy holds everything of the home, and a page that anybody can read", as
   expect(page).toContain('href="bukti/2027-01-09%20Listrik%202.pdf"');
   expect(page).not.toContain("<script>");
   expect(page).toContain("Rumah &#60;Sari&#62;");
+  expect(page).toContain("Plat nomor D 1 &#60;A&#62;");
   // Every open date with what it asks for, and what was dealt with without a payment.
   expect(page).toContain("Belum selesai: 20 Februari 2027 (Rp&nbsp;777.000)".replace("&nbsp;", "\u00A0"));
   expect(page).toMatch(/10 Januari 2027<\/td><td>Selesai<\/td><td class="money"><\/td><td>Ambil struk/);

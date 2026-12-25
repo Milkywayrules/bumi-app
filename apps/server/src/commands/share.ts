@@ -80,7 +80,7 @@ export function shareCommands({ atHome, open }: Homes) {
       const to = await open(db, person, await privateSpace(db, person.id, here!.timeZone), true);
       const copy =
         (await copyOf(to, clientId)) ??
-        (await copyTo(at, to, row, clientId, { note: row.note, forWhom: row.forWhom }));
+        (await copyTo(at, to, row, clientId, { note: row.note, forWhom: row.forWhom, details: row.details }));
       return { homeId: to.home.id, thingId: copy };
     },
   );
@@ -115,7 +115,7 @@ async function copyTo(
   to: AtHome,
   { kind, template, name, id: from }: ThingRow,
   clientId: string,
-  more: Partial<Pick<ThingRow, "note" | "forWhom">> = {},
+  more: Partial<Pick<ThingRow, "note" | "forWhom" | "details">> = {},
 ): Promise<string> {
   const householdId = to.home.id;
   const [thing] = await db

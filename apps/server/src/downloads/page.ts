@@ -18,7 +18,13 @@ type DateRow = Row & {
 export type Snapshot = {
   people: (Row & { name: string | null })[] | null;
   things:
-    | (Row & { name: string; for_whom: string | null; note: string | null; archived_at: string | null })[]
+    | (Row & {
+        name: string;
+        for_whom: string | null;
+        details: { plate?: string | null };
+        note: string | null;
+        archived_at: string | null;
+      })[]
     | null;
   schedules:
     | (Row & {
@@ -160,6 +166,7 @@ export async function pageOf(snapshot: Snapshot, { locale, day, home, proofs }: 
         `<section><h2>${safe(one.name)}</h2>`,
         one.archived_at && `<p>${safe(t("archived"))}</p>`,
         one.for_whom && `<p>${safe(t("forWhom", { name: one.for_whom }))}</p>`,
+        one.details.plate && `<p>${safe(t("plate", { plate: one.details.plate }))}</p>`,
         one.note && `<p class="note">${safe(one.note)}</p>`,
         list(rules),
         list(links(one.id)),
