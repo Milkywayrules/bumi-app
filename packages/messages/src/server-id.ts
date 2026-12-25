@@ -58,6 +58,10 @@ export const serverId = {
       open: "Sudah beres? Tandai di {name}: {url}",
       stop: "Tidak mau email seperti ini lagi? Matikan di sini: {url}",
     },
+    test: {
+      title: "Sudah bisa",
+      text: "Pengingat dari {name} akan muncul seperti ini.",
+    },
     telegram: {
       subject: "Telegram tersambung ke akunmu",
       text: "Telegram {person} baru saja disambungkan ke akun {name}-mu. Pengingat dan kabar rumah masuk ke sana juga, dan bisa ditandai beres dari sana.\n\nBukan kamu? Putuskan di sini: {url}",

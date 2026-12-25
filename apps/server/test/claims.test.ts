@@ -37,6 +37,7 @@ const mails = async () => {
   await sendSummaries(worker, {
     sendMail,
     bot: null,
+    sendPush: async () => undefined,
     mailPerDay: 1000,
     publicUrl,
     tokenFor,

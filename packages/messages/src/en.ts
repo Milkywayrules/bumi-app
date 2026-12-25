@@ -341,6 +341,29 @@ export const en = {
     reminders: "{count, plural, =0 {Reminders} other {Reminders, # new}}",
     addMore: "Add something",
   },
+  push: {
+    title: "On this device",
+    detail: "Reminders show up on the screen, even while {app} is closed.",
+    on: "On. If you don't open {app} here for 30 days, you are signed out and these reminders stop too.",
+    broken: "The last reminder did not get here. Try turning them on again.",
+    permission:
+      "This browser blocks notifications from {app}. Allow them in the browser's settings, then open this page again.",
+    home_screen:
+      "On an iPhone or iPad, {app} has to be on the Home Screen first. In Safari, tap Share, then Add to Home Screen. Open it from there, sign in again, and turn reminders on under House.",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+    isOn: "Reminders on this device are on.",
+    isOff: "Reminders on this device are off.",
+    test: "Send a test",
+    tested: "On its way. It usually takes less than half a minute.",
+    failed: "This browser can't receive reminders right now. Try again later, or use another browser.",
+    full: "Reminders are on in too many browsers. Sign out a device that you no longer use first.",
+    offer: "Want reminders on your screen too?",
+    offerText:
+      "A reminder like this can pop up on this device, even while {app} is closed. The name and the day can be read on the screen.",
+    notNow: "No, thanks",
+    understood: "Got it",
+  },
   reminders: {
     title: "Reminders",
     text: "What we reminded you of lately, the newest first.",

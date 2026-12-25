@@ -4,6 +4,7 @@ import { Link, useLoaderData, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { api } from "../api.ts";
+import { forgetPush } from "../push.ts";
 import { accountChanged } from "../session.ts";
 import { SureDialog } from "./sure-dialog.tsx";
 
@@ -43,6 +44,7 @@ export function DeleteAccount() {
           done={t("done")}
           work={async () => {
             await api.deleteMe();
+            void forgetPush().catch(() => undefined);
             accountChanged();
             // A message would go away with the person whom it is for, so the next page says it.
             await router.navigate({ to: "/sign-in", search: { ended: true }, replace: true });

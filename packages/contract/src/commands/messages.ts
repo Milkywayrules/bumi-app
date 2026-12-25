@@ -64,13 +64,32 @@ export const channel = z.object({
 export type Channel = z.infer<typeof channel>;
 
 /** With the channels that this server has, so that nobody is offered one that cannot work. */
-export const channelList = listOf(channel).extend({ offers: z.array(z.enum(["telegram"])) });
+export const channelList = listOf(
+  channel.extend({
+    /** The browser that asks, when its own messages are on. */
+    isThis: z.boolean(),
+    /** SHA-256 of the address that its messages go to, so that the browser can see whether that is its own. */
+    addressHash: z.string().nullable(),
+  }),
+).extend({
+  offers: z.array(z.enum(["telegram"])),
+  /** What a browser needs before it lets us send. Null while this server cannot. */
+  pushKey: z.string().nullable(),
+});
 export type ChannelList = z.infer<typeof channelList>;
 
 /** Says that the person agrees to what that text says. */
 export const linkTelegram = z.strictObject({ agreed: z.literal(telegramText) });
 /** Opens the bot. It works for ten minutes and one time. */
 export const telegramLink = z.object({ address: z.url() });
+
+const base64url = z.string().regex(/^[\w-]+$/);
+/** Turns on messages in the browser that asks. The address and the keys come from that browser. */
+export const connectPush = z.strictObject({
+  address: z.url({ protocol: /^https$/ }).max(1000),
+  key: base64url.length(87),
+  secret: base64url.length(22),
+});
 
 export const changeChannel = z.strictObject({ on: z.boolean() });
 

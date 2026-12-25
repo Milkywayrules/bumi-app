@@ -43,6 +43,8 @@ export const test = base.extend<{ noMistakes: void; mistakes: string[] }>({
 });
 
 export const looksRight = async (page: Page) => {
+  // The menu can stand there before the page itself has loaded.
+  await expect(page.locator("h1").first()).toBeAttached();
   // Something that is still fading in has pale colors for a moment.
   await page.evaluate(async () => {
     let isMoving = true;

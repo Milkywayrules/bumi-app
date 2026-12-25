@@ -7,6 +7,7 @@ import type {
   Change,
   Channel,
   ChannelList,
+  connectPush,
   Connection,
   DeletionRequest,
   Device,
@@ -141,6 +142,8 @@ export const api = {
   channels: () => ask<ChannelList>("/channels"),
   linkTelegram: () =>
     send<Output<typeof telegramLink>>("POST", "/channels/telegram-link", { agreed: telegramText }),
+  connectPush: (body: Input<typeof connectPush>) => send<Channel>("POST", "/channels", body),
+  testChannel: (id: string) => send<void>("POST", `/channels/${id}/test`),
   disconnect: (id: string) => send<void>("POST", `/channels/${id}/disconnect`),
   changeChannel: (id: string, on: boolean) => send<Channel>("PATCH", `/channels/${id}`, { on }),
   stopEmails: (token: string) => send<void>("POST", `/mail/unsubscribe?${search({ token })}`),

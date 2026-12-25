@@ -65,7 +65,7 @@ The columns say who may call each one. The CLI has no command yet for everything
 | Ask for a deletion | `POST …/deletion-requests` | | ✓ | ✓ |
 | Decide on it | `GET …/deletion-requests/{id}`, `POST …/{id}/confirm`, `…/refuse` | ✓ | | |
 | Messages in the app | `GET /messages`, `GET /notices`, `POST /messages/{id}/read` | ✓ | | |
-| Channels, Telegram link | `GET /channels`, `PATCH /channels/{id}`, `POST /channels/{id}/disconnect`, `POST /channels/telegram-link`. With browser push also `POST /channels` and `POST /channels/{id}/test` | ✓ | | |
+| Channels, Telegram link | `GET /channels`, `PATCH /channels/{id}`, `POST /channels/{id}/disconnect`, `POST /channels/telegram-link`, and for browser push `POST /channels` and `POST /channels/{id}/test` | ✓ | | |
 | Let a program in, or not | `POST /connections/look` (which AI app asks), `POST /connections`, `POST /connections/refuse` | ✓ | | |
 | Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |
 | What a program is connected to: its home, its person, look or edit | `GET /connection` | | ✓ | ✓ |

@@ -9,10 +9,11 @@ import { log } from "./log.ts";
 import { openMail } from "./mail.ts";
 import { enoughEmailLeft } from "./mail-of-today.ts";
 import { start } from "./process.ts";
+import { openPush } from "./push/service.ts";
 import { planEverySchedule } from "./reminders/dates.ts";
 import { messagesLeft } from "./reminders/late.ts";
 import { openSigner } from "./reminders/stop-link.ts";
-import { planSummaries, sendSummaries } from "./reminders/summaries.ts";
+import { planSummaries, sendSummaries, sendToBrowsers } from "./reminders/summaries.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
 import { openBot } from "./telegram/bot.ts";
@@ -39,6 +40,7 @@ await start("worker", async () => {
   const sending = {
     sendMail: openMail(settings),
     bot: openBot(settings),
+    sendPush: await openPush(pool, settings.PUBLIC_URL),
     mailPerDay: settings.MAIL_PER_DAY,
     publicUrl: settings.PUBLIC_URL,
     tokenFor: await openSigner(pool),
@@ -71,6 +73,7 @@ await start("worker", async () => {
         log("messages are late or dates are missing");
       }
     }),
+    repeat("browser messages", 30_000, (stopped) => sendToBrowsers(pool, sending, stopped)),
     repeat("mail", Math.min(hour, signEvery * 12), async () => {
       if (await enoughEmailLeft(pool, settings.MAIL_PER_DAY)) await signOfLife(settings, "mail");
       else log("most emails of today are gone");

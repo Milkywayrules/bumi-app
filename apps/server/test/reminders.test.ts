@@ -34,6 +34,7 @@ async function newWorld(mailPerDay = 1000) {
   const how: Sending = {
     sendMail: async (mail) => void sent.push(mail),
     bot: null,
+    sendPush: async () => undefined,
     mailPerDay,
     publicUrl,
     tokenFor: await openSigner(worker),
@@ -226,7 +227,7 @@ test("somebody who left, muted the home or ended the emails gets none", async ()
   for (const { id } of [bagas, mia]) await join(path, id);
   await bill(sari.browser, path, "Listrik");
   const [email] = (await ok(sari.browser, "GET", "/channels")).items;
-  expect(email).toEqual({ id: expect.any(String), kind: "email", label: null, status: "on" });
+  expect(email).toMatchObject({ kind: "email", label: null, status: "on", isThis: false });
   await ok(sari.browser, "PATCH", `/channels/${email.id}`, { on: false });
   expect((await bagas.browser.send("PATCH", `/api/v1/channels/${email.id}`, { on: true })).status).toBe(404);
   await sql(`update app.membership set muted = true where person_id = '${bagas.id}'`);

@@ -28,6 +28,7 @@ import { takeEmail } from "../mail-of-today.ts";
 import type { SendMail } from "../mail.ts";
 import { forgetCode, newBrowser, newCode, useCode } from "../sign-in/codes.ts";
 import type { Library } from "../sign-in/library.ts";
+import { endPush } from "../push/channels.ts";
 import { limitCodes, networkOf } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
 import { endLinks } from "../telegram/link.ts";
@@ -79,8 +80,14 @@ export function signInCommands(
   const whoAsks = personOf(library);
   const cookie = secure ? "__Host-asked-code" : "asked-code";
   const attributes = { httpOnly: true, secure, sameSite: "Strict", path: "/" } as const;
-  const endSession = (person: Person, sessionId: string) =>
-    auth.query("delete from auth.session where id = $1 and user_id = $2", [sessionId, person.id]);
+  const endSession = async (person: Person, sessionId: string) => {
+    const { rowCount } = await auth.query("delete from auth.session where id = $1 and user_id = $2", [
+      sessionId,
+      person.id,
+    ]);
+    await asPerson(web, person.id, (db) => endPush(db, person.id, sessionId));
+    return rowCount === 1;
+  };
 
   async function giveCode(c: Context<Env>, email: string, locale: Locale) {
     await limitCodes(auth, seal, email, networkOf(c.req.header(ipHeader)));
@@ -226,8 +233,7 @@ export function signInCommands(
       refuses: ["not_found"],
     },
     async (person, { params }) => {
-      const { rowCount } = await endSession(person, params.deviceId);
-      if (!rowCount) throw new Refusal("not_found");
+      if (!(await endSession(person, params.deviceId))) throw new Refusal("not_found");
       await asPerson(web, person.id, endLinks);
     },
   );
@@ -235,7 +241,10 @@ export function signInCommands(
   forPerson({ method: "post", path: "/api/v1/devices/all-off", name: "signOutAll" }, async (person) => {
     await auth.query("delete from auth.session where user_id = $1", [person.id]);
     // Also a link to Telegram that somebody made on one of them. What is connected stays.
-    await asPerson(web, person.id, endLinks);
+    await asPerson(web, person.id, async (db) => {
+      await endLinks(db);
+      await endPush(db, person.id);
+    });
   });
 
   // Somebody who signed in just now has shown a code too.

@@ -8,11 +8,12 @@ import { errorKind, log } from "../log.ts";
 import { type Mail, MailError, type SendMail } from "../mail.ts";
 import { takeEmail } from "../mail-of-today.ts";
 import { dayIn, timeIn } from "../time.ts";
+import { PushError, type PushAddress, type PushMessage, type SendPush } from "../push/service.ts";
 import { type Bot, type ChatMessage, sendTo, TelegramError } from "../telegram/bot.ts";
 import { datesNow, messageOf } from "../telegram/dates.ts";
-import { chatOfNews, newsOf, textOfNews } from "./news.ts";
+import { chatOfNews, newsOf, pushOfNews, textOfNews } from "./news.ts";
 import { cover, dueFor, stillAtHome } from "./due.ts";
-import { textOf } from "./text.ts";
+import { pushOf, pushOfTest, textOf } from "./text.ts";
 
 type Reader = { personId: string; locale: Locale; timeZone: string };
 
@@ -66,13 +67,7 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
   const outside = await db
     .select({ id: channels.id })
     .from(channels)
-    .where(
-      and(
-        eq(channels.personId, personId),
-        inArray(channels.kind, ["email", "telegram"]),
-        eq(channels.status, "on"),
-      ),
-    );
+    .where(and(eq(channels.personId, personId), eq(channels.status, "on")));
   for (const { id: channelId } of outside) {
     // What an older message still wanted to say is part of this one.
     await db
@@ -106,6 +101,7 @@ export type Sending = {
   sendMail: SendMail;
   /** Null when this environment has no bot. */
   bot: Bot | null;
+  sendPush: SendPush;
   mailPerDay: number;
   /** Where the page is. */
   publicUrl: string;
@@ -113,15 +109,34 @@ export type Sending = {
   now: () => Date;
 };
 
-/** Sends everything that waits, one after the other. */
-export async function sendSummaries(pool: Pool, how: Sending, stopped?: AbortSignal): Promise<void> {
-  for (;;) {
+const longest = 2 * 60_000;
+
+/** Sends the emails and chats that wait. */
+export const sendSummaries = (pool: Pool, how: Sending, stopped?: AbortSignal) =>
+  sendWaiting(pool, how, false, stopped);
+
+/**
+ * Sends what waits for browsers. It has a line of its own, because the address comes from the person and one that
+ * does not answer costs ten seconds. No email may wait for that.
+ */
+export const sendToBrowsers = (pool: Pool, how: Sending, stopped?: AbortSignal) =>
+  sendWaiting(pool, how, true, stopped);
+
+/** One after the other. After two minutes the rest is for the next time, so that new days get planned. */
+async function sendWaiting(pool: Pool, how: Sending, toBrowsers: boolean, stopped?: AbortSignal) {
+  const until = performance.now() + longest;
+  while (performance.now() < until) {
     if (stopped?.aborted) return;
-    const next = await take(pool, how);
+    const next = await take(pool, how, toBrowsers);
     if (next === "nothing") return;
     if (next === "skipped") continue;
     const { id, attempts } = next;
-    const result = "mail" in next ? await sendMail(next, how) : await sendChat(pool, next, how.bot!);
+    const result =
+      "mail" in next
+        ? await sendMail(next, how)
+        : "push" in next
+          ? await sendBrowser(pool, next, how)
+          : await sendChat(pool, next, how.bot!);
     await drizzle(pool)
       .update(deliveries)
       .set({ ...result, leaseUntil: null })
@@ -141,6 +156,39 @@ async function sendMail({ mail, attempts }: TakenMail, how: Sending): Promise<Re
     const code = error instanceof MailError ? error.code : null;
     // The email company will say the same about this address and this text every time.
     return tryLater(attempts, code, code === "400" || code === "422");
+  }
+}
+
+/** A repeat takes the place of the first one, so a second try does no harm. */
+async function sendBrowser(
+  pool: Pool,
+  { id, push, attempts, channelId }: TakenPush,
+  how: Sending,
+): Promise<Result> {
+  const { to, ...message } = push;
+  try {
+    await how.sendPush(to, message, id);
+    return { status: "sent", sentAt: new Date(), payload: null };
+  } catch (error) {
+    log("browser message not sent", { attempts, ...errorKind(error) });
+    const { code, seconds } = error instanceof PushError ? error : new PushError("no_answer");
+    if (code === "404" || code === "410") {
+      // The browser is gone, or somebody turned it off there.
+      await drizzle(pool).update(channels).set({ status: "broken" }).where(eq(channels.id, channelId));
+      return { status: "cancelled", errorCode: code, payload: null };
+    }
+    if (code === "no_answer")
+      // Their other browsers can be as slow, so the next person comes first.
+      await pool.query(
+        `update app.delivery d set send_at = greatest(send_at, now() + interval '1 minute') from app.channel c, app.channel mine
+         where c.id = d.channel_id and c.kind = 'push' and c.person_id = mine.person_id and mine.id = $1
+           and d.status in ('waiting', 'retry')`,
+        [channelId],
+      );
+    const result = tryLater(attempts, code, ["400", "401", "403", "413"].includes(code));
+    return result.status === "retry" && seconds !== null
+      ? { ...result, sendAt: inMinutes(seconds / 60) }
+      : result;
   }
 }
 
@@ -190,19 +238,21 @@ type TakenChat = {
   /** Whether an earlier try may have arrived. */
   isRepeat: boolean;
 };
-type Taken = TakenMail | TakenChat;
+type PushPayload = PushMessage & { to: PushAddress };
+type TakenPush = { id: string; attempts: number; push: PushPayload; channelId: string };
+type Taken = TakenMail | TakenChat | TakenPush;
 
 /**
  * Takes one message for two minutes. When this worker dies, another one sends the same words with the same
  * key, and the email company sends the email only once.
  */
-async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skipped"> {
+async function take(pool: Pool, how: Sending, toBrowsers: boolean): Promise<Taken | "nothing" | "skipped"> {
   const client = await pool.connect();
   let broken: Error | undefined;
   let found: string | undefined;
   try {
     await client.query("begin");
-    const taken = await takeInside(client, how, (id) => (found = id));
+    const taken = await takeInside(client, how, toBrowsers, (id) => (found = id));
     await client.query("commit");
     return taken;
   } catch (error) {
@@ -228,6 +278,7 @@ async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skip
 async function takeInside(
   client: PoolClient,
   how: Sending,
+  toBrowsers: boolean,
   foundOne: (id: string) => void,
 ): Promise<Taken | "nothing" | "skipped"> {
   const db = drizzle(client);
@@ -236,8 +287,7 @@ async function takeInside(
     .from(deliveries)
     .where(
       and(
-        inArray(deliveries.kind, ["day", "notice"]),
-        sql`${deliveries.channelId} is not null`,
+        sql`${deliveries.channelId} in (select id from app.channel where (kind = 'push') = ${toBrowsers})`,
         or(
           and(
             inArray(deliveries.status, ["waiting", "retry", "unknown"]),
@@ -271,19 +321,26 @@ async function takeInside(
 
   const channelId = row.channelId!;
   // Read again, because the person can have left or ended the messages since.
-  const { rows: readers } = await client.query<Reader & { email: string; kind: string; chat: string | null }>(
-    `select p.id as "personId", s.locale, s.time_zone as "timeZone", u.email, c.kind, c.address ->> 'id' as chat
+  const { rows: readers } = await client.query<
+    Reader & { email: string; kind: "email" | "telegram" | "push"; address: object }
+  >(
+    `select p.id as "personId", s.locale, s.time_zone as "timeZone", u.email, c.kind, c.address
      from app.person p join app.person_setting s on s.person_id = p.id
        join app.channel c on c.person_id = p.id join auth."user" u on u.id = p.id
-     where c.id = $1 and c.status = 'on' and p.erased_at is null and s.erase_requested_at is null`,
+     where c.id = $1 and c.status = 'on'
+       -- Whoever signs out of a browser, from there or from afar, reads nothing in it any more.
+       and (c.kind <> 'push' or exists (select from auth.session i where i.id = (c.address ->> 'session')::uuid
+         and i.user_id = p.id and i.expires_at > now())) and p.erased_at is null and s.erase_requested_at is null`,
     [channelId],
   );
   const reader = readers[0];
   if (!reader) return end("cancelled");
-  const { chat, kind } = reader;
+  const { kind } = reader;
+  const chat = (reader.address as { id?: string }).id;
   const isChat = kind === "telegram";
-  // A push message has a stage of its own, and a chat needs our bot.
-  if (isChat ? chat === null || how.bot === null : kind !== "email") return end("cancelled");
+  const isMail = kind === "email";
+  // A chat needs our bot.
+  if (isChat && (!chat || how.bot === null)) return end("cancelled");
   const isRepeat = row.errorCode === repeated || row.status === "unknown" || row.status === "sending";
   // This worker died twice with it, so it may be there two times already.
   if (isChat && row.status === "sending" && row.errorCode === repeated) return end("failed");
@@ -298,19 +355,26 @@ async function takeInside(
   };
   const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
   const today = dayIn(reader.timeZone, how.now());
-  let payload = row.payload as Payload | ChatPayload | null;
-  if (row.kind === "notice") {
+  let payload = row.payload as Payload | ChatPayload | PushPayload | null;
+  const inBrowser = (message: PushMessage) => ({ to: reader.address as PushAddress, ...message });
+  if (row.kind === "test") {
+    // Only a browser can be tried out.
+    if (kind !== "push") return end("cancelled");
+    payload = inBrowser(await pushOfTest(words));
+  } else if (row.kind === "notice") {
     const news = await newsOf(client, row.id);
     if (!news) return end("cancelled");
     if (!payload) {
-      if (!isChat && !(await takeEmail(client, partOf(news), how.mailPerDay))) {
+      if (isMail && !(await takeEmail(client, partOf(news), how.mailPerDay))) {
         log("no emails left for news today");
         return putOff();
       }
       const inWords = { ...words, timeZone: reader.timeZone };
       payload = isChat
         ? { to: chat!, ...(await chatOfNews(news, inWords)) }
-        : { to: reader.email, ...(await textOfNews(news, inWords)), stopUrl };
+        : kind === "push"
+          ? inBrowser(await pushOfNews(news, inWords))
+          : { to: reader.email, ...(await textOfNews(news, inWords)), stopUrl };
     }
   } else if (payload) {
     // These words are from an earlier try and cannot change any more. On another day they would be wrong, and
@@ -323,14 +387,16 @@ async function takeInside(
     if (due.length === 0) return end("cancelled");
     // The email company does not count what it refused, so only the first try takes one. Nothing is saved
     // before, because by the time there are emails again the list can be another one.
-    if (!isChat && !(await takeEmail(client, "reminder", how.mailPerDay))) {
+    if (isMail && !(await takeEmail(client, "reminder", how.mailPerDay))) {
       log("no emails left for reminders today");
       return putOff();
     }
     await cover(db, row.id, due);
     payload = isChat
       ? { to: chat!, ...(await chatOfDay(db, row.id, reader, today, how.publicUrl)) }
-      : { to: reader.email, ...(await textOf(due, { ...words, today })), stopUrl };
+      : kind === "push"
+        ? inBrowser(await pushOf(due, { ...words, today }))
+        : { to: reader.email, ...(await textOf(due, { ...words, today })), stopUrl };
   }
   const attempts = row.attempts + 1;
   await db
@@ -344,6 +410,7 @@ async function takeInside(
     })
     .where(eq(deliveries.id, row.id));
   if ("buttons" in payload) return { id: row.id, attempts, chat: payload, channelId, isRepeat };
+  if ("title" in payload) return { id: row.id, attempts, push: payload, channelId };
   return { id: row.id, attempts, mail: { ...payload, key: row.id } };
 }
 

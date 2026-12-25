@@ -343,6 +343,29 @@ export const id = {
     reminders: "{count, plural, =0 {Pengingat} other {Pengingat, # baru}}",
     addMore: "Catat yang lain",
   },
+  push: {
+    title: "Di perangkat ini",
+    detail: "Pengingat muncul di layar, walaupun {app} sedang ditutup.",
+    on: "Menyala. Kalau {app} tidak dibuka di sini selama 30 hari, kamu keluar otomatis dan pengingat di layar ini ikut berhenti.",
+    broken: "Pengingat terakhir tidak sampai ke sini. Coba nyalakan lagi.",
+    permission:
+      "Browser ini memblokir pemberitahuan dari {app}. Izinkan dulu di pengaturan browser, lalu buka lagi halaman ini.",
+    home_screen:
+      "Di iPhone dan iPad, {app} perlu ada di Layar Utama dulu. Di Safari, ketuk Bagikan, lalu Tambah ke Layar Utama. Buka dari sana, masuk lagi, dan nyalakan pengingatnya di menu Rumah.",
+    turnOn: "Nyalakan",
+    turnOff: "Matikan",
+    isOn: "Pengingat di perangkat ini sudah menyala.",
+    isOff: "Pengingat di perangkat ini sudah dimatikan.",
+    test: "Coba kirim",
+    tested: "Sudah kami kirim. Biasanya muncul dalam setengah menit.",
+    failed: "Browser ini belum bisa menerima pengingat. Coba lagi nanti, atau pakai browser lain.",
+    full: "Pengingat sudah menyala di terlalu banyak browser. Keluarkan dulu perangkat yang tidak kamu pakai lagi.",
+    offer: "Mau diingatkan di layar juga?",
+    offerText:
+      "Pengingat seperti ini bisa langsung muncul di perangkat ini, walaupun {app} sedang ditutup. Nama dan tanggalnya ikut terlihat di layar.",
+    notNow: "Tidak usah",
+    understood: "Mengerti",
+  },
   reminders: {
     title: "Pengingat",
     text: "Yang terakhir kami ingatkan, terbaru di atas.",

@@ -41,6 +41,7 @@ export const limits = {
   deletionTargets: 50, // in one request of a program
   deletionsWithoutCode: 10, // more than that needs a fresh code
   deletionReason: 300,
+  browsers: 10, // of one person that get messages
   connections: 20, // programs of one person that are on
   bodyBytes: 100 * 1024,
 } as const;

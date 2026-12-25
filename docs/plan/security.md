@@ -109,9 +109,16 @@ The webhook compares its secret in constant time and stores each `update_id` onc
 
 ## Browser push
 
-Planned for stage 4b. The database can store a push address already, but no command does it yet and nothing checks it, so whoever builds this adds the check first.
+A push address comes from the browser, so it could point at our own network. We accept only HTTPS, without a port or a name in it, and only the hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. Apple and Microsoft use many hosts, so there the ending counts, as [Apple asks](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers). We check when saving and again when sending, and never follow a redirect.
 
-A push address comes from the browser, so it could point at our own network. We will accept only HTTPS and the exact hosts of Google, Mozilla, Apple and Microsoft, compared on the parsed host name. We will check when saving and again when sending, and never follow a redirect.
+- **Only that browser can read a message.** It is locked with the key of the browser ([RFC 8291](https://www.rfc-editor.org/rfc/rfc8291)). The company in between sees that something was sent, when, its size, and our address. It has names and days, and never an amount, because a locked phone may show it.
+- **It ends with the session.** Signing out, also from another device, stops the messages there, and so do 30 days without opening the app. The worker looks at the session again before each one. After a session that ran out or was ended from another device, the same person gets them back by signing in there. After signing out in that browser, or once somebody else signed in there, they stay off.
+- **What signing out from another device cannot take back.** What already stands on the screen, and what was sent to a phone that is off. The company keeps that for three days at most. What was already sent also stays for somebody who is removed from a home. Signing out in the browser itself, or signing in as somebody else, clears its screen.
+- **Emails never wait for it.** Browser messages have a line of their own, because an address that does not answer costs ten seconds each time. After that, the other browsers of the same person wait a minute. Several accounts together could still slow down the browser messages of others, but no email.
+- **A swapped address is put right at the next visit.** Whoever sits at an unlocked browser could save the address of their own. So each visit compares the address on the server with the one of the browser. When they differ, the page puts its own back, or ends the messages when it cannot or when this browser shows none.
+- **Limits.** A person can turn it on 30 times and try it 10 times in an hour.
+- **At most 10 browsers** for one person.
+- **The script in the background** only shows messages. It keeps no pages and no data, so a shared phone has nothing left after signing out.
 
 ## Logs
 
@@ -144,7 +151,7 @@ Before stage 5. The product team also made this a condition.
 
 ### Gate before public sign-up
 
-- [ ] A lawyer has read the privacy text and answered: bills as financial data, data outside Indonesia, Telegram, registration as an operator (PSE) for an individual, articles 169 to 225
+- [ ] A lawyer has read the privacy text and answered: bills as financial data, data outside Indonesia, Telegram, the four companies that carry browser messages, registration as an operator (PSE) for an individual, articles 169 to 225
 - [ ] Signed data agreements with the hosting, email and storage companies
 - [ ] A security review of the whole app by someone who did not build it
 - [ ] Limits for new accounts, and a contact address for abuse and security

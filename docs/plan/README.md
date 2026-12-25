@@ -24,7 +24,7 @@ flowchart LR
   T[Telegram] -->|button| S
   S[Server] --> D[(PostgreSQL)]
   K[Worker] --> D
-  K --> M[Email, Telegram,<br/>later browser push]
+  K --> M[Email, Telegram,<br/>browser push]
   S <-->|photos and PDFs| F[(File storage)]
   K -->|downloads, erase| F
   O[Ops] -->|encrypted backup| B[(Backup storage)]
@@ -107,7 +107,7 @@ flowchart TD
 | **3b. Appliances** | Built | Templates, warranty, estimated run-out for token and gas | All appliance cases pass |
 | **3c. OAuth and CLI** | Built | Authorization server, choosing a household, connections page, CLI | The CLI can do nothing that its person cannot. Switching a connection off works on the next call |
 | **4a. MCP** | Built. Real AI apps connect once staging runs | The [AI tools](contract.md#ai-tools), deletion requests | Two AI apps connect. A hostile note inside a bill changes nothing without a person |
-| **4b. Push** | Next | Service worker, permission after the first reminder, test button | Works on a real Android phone and on an iPhone Home Screen |
+| **4b. Push** | Built. Real phones try it once staging runs | Service worker, permission after the first reminder, test button | Works on a real Android phone and on an iPhone Home Screen |
 | **4c. Tour** | Only the tour component | Four steps, example home | Keyboard only, and with reduced motion |
 | **4d. Going separate ways** | Built | A copy of the shared home into a new one | Two people split, and neither can erase what the other has |
 | **5. Real homes** | Later | The [gate before outside families](security.md#gate-before-outside-families), then fixes | About ten homes for eight weeks |
