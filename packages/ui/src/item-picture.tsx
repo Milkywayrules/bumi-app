@@ -24,14 +24,21 @@ type Props = {
   className?: string;
 };
 
+/** The address of a picture in the pack of the person. */
+export function usePicture(item: ItemName, size: "small" | "large"): string {
+  const pack = use(Pack);
+  const light = pack === "3d" && size === "small" ? "-small" : "";
+  return files[`./items/${pack}/${item}${light}.webp`]!;
+}
+
 /** Only decoration, because the name of the thing always stands next to it. */
 export function ItemPicture({ item, size = "small", className = "" }: Props) {
   const pack = use(Pack);
-  const light = pack === "3d" && size === "small" ? "-small" : "";
+  const source = usePicture(item, size);
   const pixels = size === "large" ? 640 : 240;
   return (
     <img
-      src={files[`./items/${pack}/${item}${light}.webp`]}
+      src={source}
       alt=""
       width={pixels}
       height={pixels}

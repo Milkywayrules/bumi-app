@@ -397,13 +397,13 @@ test("the same bill in two homes is told apart, and an old press offers no old w
   const [, late] = await mine.press(`done ${date.id} ${date.version}`, id);
   expect(late!.buttons.map(([text]) => text)).not.toContain("Batalkan yang barusan");
 
-  // Homes with the same name leave nothing to tell the bills apart, so only the page can answer.
+  // Homes whose names look the same leave nothing to tell the bills apart, so only the page can answer.
   await sql(
-    "update app.household set name = 'Rumah'; update app.occurrence set status = 'open', settled_on = null",
+    "update app.household set name = 'Rumah' || case when name = 'Rumah Ibu' then U&' \\200B ' else '' end; update app.occurrence set status = 'open', settled_on = null",
   );
   await bill(sari, paths[0]!, "Air");
   const [, twins] = await mine.press("list", id);
-  expect(twins!.text).toMatch(/1\. Listrik: Tagihan.*\n2\. Listrik: Tagihan/);
+  expect(twins!.text).toMatch(/1\. Listrik di Rumah: Tagihan.*\n2\. Listrik di Rumah: Tagihan/);
   expect(twins!.buttons).toEqual([]);
 });
 

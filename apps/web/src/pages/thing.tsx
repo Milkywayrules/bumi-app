@@ -15,6 +15,7 @@ import { useTranslations } from "use-intl";
 import { addressOfProof, api, lastChange } from "../api.ts";
 import { Heading, PageTitle } from "../page.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
+import { CardDialog } from "../parts/card-dialog.tsx";
 import { Claim } from "../parts/claim.tsx";
 import { type Household, useHouseholds } from "../parts/household.ts";
 import { AddProof } from "../parts/pay-dialog.tsx";
@@ -37,7 +38,7 @@ export function ThingPage() {
   const household = householdOf(homeId);
   const pay = usePay({ days: { [homeId]: today }, householdOf });
   const onlyMe = usePrivate().labelOf(homeId);
-  const [asking, setAsking] = useState<"edit" | "delete" | "shift" | null>(null);
+  const [asking, setAsking] = useState<"edit" | "delete" | "shift" | "card" | null>(null);
   // News can arrive while somebody types. The form goes on from what it showed when it was opened.
   const [opened, setOpened] = useState(shown);
   const edited = asking === "edit" ? opened : shown;
@@ -90,6 +91,12 @@ export function ThingPage() {
                   {t("shift")}
                 </Button>
               )}
+              {/* What only this person sees does not go onto a card for others. */}
+              {next.day && !onlyMe && (
+                <Button look="quiet" onClick={() => setAsking("card")}>
+                  {t("card")}
+                </Button>
+              )}
             </div>
           </>
         ) : (
@@ -138,6 +145,9 @@ export function ThingPage() {
           open={asking === "shift"}
           onClose={() => setAsking(null)}
         />
+      )}
+      {asking === "card" && next?.day && !onlyMe && (
+        <CardDialog item={item} name={whole.name} day={next.day} onClose={() => setAsking(null)} />
       )}
       <Edit
         // New values after every change, also one from somebody else.
