@@ -1,8 +1,22 @@
 #!/usr/bin/env bash
-# Checks the code: format, lint, layout, types and tests. CI runs this same script.
+# Checks the code: format, lint, layout, types and tests. CI runs this same script in parts, side by side.
 # It needs `pnpm install` first. scripts/check.sh checks everything else.
+#
+#   bash scripts/check-code.sh                      everything
+#   bash scripts/check-code.sh code                 all but the browser tests of the web app
+#   bash scripts/check-code.sh browser [--shard=1/2]  only those, or a part of them
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+part="${1:-all}"
+shift || true
+case "$part" in
+  all | code | browser) ;;
+  *)
+    echo "check-code: unknown part: $part" >&2
+    exit 2
+    ;;
+esac
 
 failed=0
 step() {
@@ -34,16 +48,24 @@ quiet() {
   }
 }
 
-step "format" pnpm exec oxfmt --check
-step "lint" pnpm exec oxlint --deny-warnings
-step "layout" node scripts/check-layout.mjs
-step "tests of the layout check" node --test --test-reporter=dot scripts/check-layout.test.mjs
-step "types" types
-step "tests" pnpm exec vitest run
-step "web build" quiet pnpm --silent --filter @app/web build
-step "browser tests" pnpm --silent --filter @app/web test:browser
-step "playground build" quiet pnpm --silent --filter @app/ui build:storybook
-step "every story" pnpm --silent --filter @app/ui test:browser
+code() {
+  step "format" pnpm exec oxfmt --check
+  step "lint" pnpm exec oxlint --deny-warnings
+  step "layout" node scripts/check-layout.mjs
+  step "tests of the layout check" node --test --test-reporter=dot scripts/check-layout.test.mjs
+  step "types" types
+  step "tests" pnpm exec vitest run
+  step "playground build" quiet pnpm --silent --filter @app/ui build:storybook
+  step "every story" pnpm --silent --filter @app/ui test:browser
+}
+
+browser() {
+  step "web build" quiet pnpm --silent --filter @app/web build
+  step "browser tests" pnpm --silent --filter @app/web test:browser "$@"
+}
+
+[[ "$part" == browser ]] || code
+[[ "$part" == code ]] || browser "$@"
 
 if [[ "$failed" -ne 0 ]]; then
   echo "check-code: failed" >&2

@@ -41,7 +41,27 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --filter @app/web exec playwright install chromium-headless-shell
       - name: Check the code
-        run: bash scripts/check-code.sh
+        run: bash scripts/check-code.sh code
+
+  # In two parts beside each other, because these take longest.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Node, pnpm and packages
+        run: |
+          tools="$(bash scripts/install-tools.sh)"
+          eval "$tools"
+          pnpm install --frozen-lockfile
+          pnpm --filter @app/web exec playwright install chromium-headless-shell
+      - name: Use the web app in a browser
+        run: bash scripts/check-code.sh browser --shard=${{ matrix.part }}/2
 
   setup:
     runs-on: ubuntu-latest
@@ -57,14 +77,14 @@ jobs:
 
   ci:
     name: ci
-    needs: [code, setup]
+    needs: [code, browser, setup]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - name: Both must have passed
+      - name: All must have passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success" ]
+          [ "$RESULTS" = "success success success" ]
