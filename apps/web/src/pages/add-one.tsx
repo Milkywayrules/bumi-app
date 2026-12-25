@@ -51,7 +51,7 @@ function Form({ what }: { what: BillName }) {
   const { session } = useRouteContext({ from: "/inside" });
   // Another home can open its door while somebody types, and this bill is not for the people there.
   const [startedAt] = useState(session.home);
-  const isStillThere = session.homes.some(({ id }) => id === startedAt?.id);
+  const isStillThere = session.homes.some(({ id, erasedOn }) => id === startedAt?.id && !erasedOn);
   const { on } = useSearch({ from: "/inside/add/$what" });
   const today = todayIn(session.places[0]);
   const [company, setCompany] = useState<BillName | Variant>(what);

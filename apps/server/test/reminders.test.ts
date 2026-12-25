@@ -330,13 +330,13 @@ test("codes and reminders each keep a part of the emails of a day", async () => 
   await bill(browser, await home(browser), "Listrik");
   await planSummaries(worker, new Date(world.clock));
   // One code left already.
-  for (let i = 1; i < 8; i++) expect(await takeEmail(web, "code", 10)).toBe(true);
+  for (let i = 1; i < 7; i++) expect(await takeEmail(web, "code", 10)).toBe(true);
   expect(await takeEmail(web, "code", 10)).toBe(false);
   await sendSummaries(worker, how);
   expect(sent).toHaveLength(1);
 
   await sql("delete from app.rate_limit where key like 'mail%'");
-  for (let i = 0; i < 7; i++) expect(await takeEmail(worker, "reminder", 10)).toBe(true);
+  for (let i = 0; i < 6; i++) expect(await takeEmail(worker, "reminder", 10)).toBe(true);
   expect(await takeEmail(worker, "reminder", 10)).toBe(false);
   await newBrowser().signIn("bagas@example.com");
 });
@@ -642,6 +642,8 @@ test("news about a home comes by email at once, when it is still true", async ()
   await ok(sari.browser, "POST", `${member}/approve`);
   expect(await at(night)).toMatchObject([{ to: "john@example.com", subject: "You are in" }]);
   await ok(sari.browser, "POST", `${member}/leave`);
+  // A name from after that day is not theirs to read.
+  await sql("update app.household set name = 'Rumah Baru'");
   const [gone] = await at(night);
   expect(gone?.text).toContain("You were removed from Rumah Sari.");
 });
@@ -654,13 +656,24 @@ test("when the emails for news are used up, reminders still leave and the news w
   const news = (code: string) =>
     sql(`select app.notify('${sari.id}', '{"code": "${code}", "home": "${path.split("/")[2]}"}')`);
   await news("welcome_home");
-  for (let i = 0; i < 2; i++) expect(await takeEmail(worker, "news", 10)).toBe(true);
+  expect(await takeEmail(worker, "news", 10)).toBe(true);
   await join(path, bagas.id);
   await bill(sari.browser, path, "Listrik");
   await planSummaries(worker, new Date(world.clock));
   await sendSummaries(worker, how);
   expect(sent.splice(0).map(({ subject }) => subject)).toEqual(Array(2).fill("1 hal perlu kamu urus"));
+  // It waits on purpose, so nobody has to get up for it.
+  await sql("update app.delivery set id = gen_random_uuid() where kind = 'notice'");
+  expect(await messagesLeft(worker)).toBe(true);
   await sql("delete from app.rate_limit where key like 'mail%'; update app.delivery set send_at = now()");
+  await sendSummaries(worker, how);
+  expect(sent.splice(0).map(({ subject }) => subject)).toEqual(["Kamu sudah boleh masuk"]);
+
+  // And the other way around.
+  await sql("delete from app.rate_limit where key like 'mail%'; delete from app.delivery");
+  for (let i = 0; i < 6; i++) expect(await takeEmail(worker, "reminder", 10)).toBe(true);
+  await planSummaries(worker, new Date(world.clock));
+  await news("welcome_home");
   await sendSummaries(worker, how);
   expect(sent.map(({ subject }) => subject)).toEqual(["Kamu sudah boleh masuk"]);
 });

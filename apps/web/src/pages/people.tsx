@@ -258,7 +258,11 @@ function End({ home, isAlone }: { home: Home; isAlone: boolean }) {
           text={t(`${asked}.text`)}
           action={t(`${asked}.action`)}
           done={t(`${asked}.done`, values)}
-          work={() => api.closeHome(home.id, asked === "closeNow")}
+          work={async () => {
+            const { erasedOn } = await api.closeHome(home.id, asked === "closeNow");
+            // Somebody can have come in since this page was opened, and then there are 30 days.
+            return t(`${Date.parse(erasedOn) > Date.now() + 60_000 ? "close" : "closeNow"}.done`, values);
+          }}
           onClose={() => setAsked(null)}
         />
       )}

@@ -1,10 +1,10 @@
 import type { Pool, PoolClient } from "pg";
 
 /**
- * How much of the emails of a day each kind may use. Codes always keep a part, because a person who cannot
+ * How much of the emails of a day each kind may use. News and any one other never take all of it. Codes always keep a part, because a person who cannot
  * sign in sees no reminder in the app either. Reminders keep one too, because a stranger can ask for codes, or ask to come into a home.
  */
-const parts = { code: 0.8, reminder: 0.7, news: 0.2 };
+const parts = { code: 0.7, reminder: 0.6, news: 0.1 };
 
 /** Takes one of the emails of today, unless this kind or the whole day has used its part. */
 export async function takeEmail(

@@ -146,7 +146,7 @@ Who gets it: the person in charge. Two days before the date the backup too, if n
 | Channel | Repeating is safe because | Details |
 | --- | --- | --- |
 | In the app | It is a row in the database | The source of truth. Works when all others fail |
-| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Reminders use 70% of `MAIL_PER_DAY` at most and codes 80%, so neither can take all of it. The provider reports bounces, and they switch the channel to `broken` |
+| Email | The provider ignores a repeated key for 24 hours. With plain SMTP there is no key, so we repeat once at most | One-click unsubscribe. Codes use 70% of `MAIL_PER_DAY` at most, reminders 60% and news 10%, so none can take all of it. News waits for another day when the others need everything. The provider reports bounces, and they switch the channel to `broken` |
 | Telegram | It has no such key, so we repeat once at most | Private chats only. `403` means `broken`, `429` means wait as long as it says |
 | Browser push | The same `Topic` replaces the message | `404` and `410` mean `broken`. Only known push services are called, see [security](security.md#browser-push) |
 

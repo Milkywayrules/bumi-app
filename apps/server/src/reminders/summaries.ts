@@ -192,6 +192,14 @@ async function takeInside(
     await db.update(deliveries).set({ status, payload: null }).where(eq(deliveries.id, row.id));
     return "skipped" as const;
   };
+  // Reminders and news have a part each, so one of them does not hold back the other.
+  const putOff = async () => {
+    await db
+      .update(deliveries)
+      .set({ sendAt: inMinutes(60) })
+      .where(eq(deliveries.id, row.id));
+    return "skipped" as const;
+  };
   if (row.attempts >= mostTries) return end("failed");
 
   const channelId = row.channelId!;
@@ -223,12 +231,7 @@ async function takeInside(
     if (!payload) {
       if (!(await takeEmail(client, "news", how.mailPerDay))) {
         log("no emails left for news today");
-        // The reminders behind it have a part of their own.
-        await db
-          .update(deliveries)
-          .set({ sendAt: inMinutes(60) })
-          .where(eq(deliveries.id, row.id));
-        return "skipped";
+        return putOff();
       }
       payload = {
         to: reader.email,
@@ -249,7 +252,7 @@ async function takeInside(
     // before, because by the time there are emails again the list can be another one.
     if (!(await takeEmail(client, "reminder", how.mailPerDay))) {
       log("no emails left for reminders today");
-      return "nothing";
+      return putOff();
     }
     await cover(db, row.id, due);
     payload = { to: reader.email, ...(await textOf(due, { ...words, today })), stopUrl };

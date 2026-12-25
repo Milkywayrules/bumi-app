@@ -215,6 +215,8 @@ export function peopleCommands(
             isNull(memberships.leftAt),
             // Nobody leaves their own space. It ends with the account.
             sql`not exists (select from app.household h where h.id = ${homeId} and h.personal_of is not null)`,
+            // Leaving makes a copy, and by then there is nothing left to copy.
+            sql`not app.is_over(${homeId})`,
           ),
           { leftAt: new Date() },
         ),

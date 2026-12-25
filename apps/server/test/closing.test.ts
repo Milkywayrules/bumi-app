@@ -111,10 +111,15 @@ test("a closed home can be read for 30 days, everybody hears of it, and it can o
   await ok(sari, "POST", `${path}/reopen`);
   await sendSummaries(worker, how);
   expect(sent).toEqual([]);
+  // The second time it is true again, on the same day.
+  await ok(sari, "POST", `${path}/close`, { atOnce: false });
+  await sendSummaries(worker, how);
+  await sendSummaries(worker, how);
+  expect(sent.map(({ subject }) => subject)).toEqual(["Sebuah rumah akan ditutup"]);
 });
 
 test("after 30 days everything is erased, but first the copies that somebody asked for", async () => {
-  const { sari, bagas, home, path, key, join } = await start();
+  const { sari, bagas, bagasId, home, path, key, join } = await start();
   await join();
   await ok(sari, "POST", `${path}/close`, { atOnce: false });
   const { id } = await ok(bagas, "POST", `${path}/downloads`);
@@ -128,6 +133,7 @@ test("after 30 days everything is erased, but first the copies that somebody ask
     ["GET", "members"],
     ["POST", "reopen"],
     ["POST", "downloads"],
+    ["POST", `members/${bagasId}/leave`],
   ] as const)
     expect(await codeOf(sari, method, `${path}/${what}`), what).toBe("not_found");
   await eraseHomes(worker, files);
