@@ -88,8 +88,9 @@ sequenceDiagram
   B->>B: Into the bin, 30 days to restore
 ```
 
-- **One authorization server** with OAuth 2.1 for MCP and CLI. AI apps identify themselves with a metadata document, and open registration is off. The CLI is a known client.
-- **The usual OAuth traps:** PKCE with S256 for everyone, the return address must match exactly (on the same computer any port), each key fits one address (`/mcp` or `/api`), renewing gives a new key and a second use of the old one ends the connection. The description of a client is fetched only over HTTPS from public addresses, without redirects, with limits on time and size.
+- **One authorization server** with OAuth 2.1 for MCP and CLI. AI apps identify themselves with a metadata document, and open registration is off. The CLI is a known client. Only two addresses of the library are open, `authorize` and `token`.
+- **Keys are random texts,** and the database holds only a seal of them. [Why they are not signed](../decisions/2026-12-25-keys-of-programs-are-random.md)
+- **The usual OAuth traps:** PKCE with S256 for everyone, the return address must match exactly (on the same computer any port), each key fits one address (`/mcp` or `/api`), renewing gives a new key and a second use of the old one ends the connection. Within 30 seconds the second use gets the same answer again, because a line can break and two commands can start at once. The description of a client is fetched only over HTTPS from public addresses, without redirects, with limits on time and size.
 - **Every call checks** that the connection is on and the person is still a member. A key that is still valid does not help after "putuskan".
 - **The permission page** shows the home, read or edit, a warning when the person picks "Hanya saya", the address the program comes from and where the answer goes. The name a program gives itself is marked as not checked. A program on the same computer gets an extra warning.
 - **A deletion request** counts only from a signed-in page, not with a key. If an item changed in between, the request is void and has to be asked again. The page shows the items from the database, and the reason as a quote.

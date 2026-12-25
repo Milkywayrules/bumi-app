@@ -80,7 +80,14 @@ export function homesCommands({ forPerson }: ReturnType<typeof commands>, atHome
   );
 
   atHome(
-    { method: "get", path: "/members", name: "listMembers", params: inHome, answer: listOf(member) },
+    {
+      method: "get",
+      path: "/members",
+      name: "listMembers",
+      programs: true,
+      params: inHome,
+      answer: listOf(member),
+    },
     async ({ db, home: { id: homeId } }) => {
       const rows = await db
         .select({

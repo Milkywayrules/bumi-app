@@ -34,6 +34,7 @@ export function thingsCommands(atHome: HomeCommands) {
       method: "get",
       path: "/things",
       name: "listThings",
+      programs: true,
       params: inHome,
       search: pageQuery.extend({ after: id.optional() }),
       answer: page(thing),
@@ -61,6 +62,7 @@ export function thingsCommands(atHome: HomeCommands) {
       method: "post",
       path: "/things",
       name: "addThing",
+      programs: true,
       params: inHome,
       body: addThing,
       answer: wholeThing,
@@ -91,7 +93,14 @@ export function thingsCommands(atHome: HomeCommands) {
   );
 
   atHome(
-    { method: "get", path: "/things/{thingId}", name: "getThing", params: inThing, answer: wholeThing },
+    {
+      method: "get",
+      path: "/things/{thingId}",
+      name: "getThing",
+      programs: true,
+      params: inThing,
+      answer: wholeThing,
+    },
     async (at, { params }) => whole(at, await thingRow(at, params.thingId)),
   );
 
@@ -100,6 +109,7 @@ export function thingsCommands(atHome: HomeCommands) {
       method: "patch",
       path: "/things/{thingId}",
       name: "changeThing",
+      programs: true,
       params: inThing,
       body: changeThing,
       answer: thing,

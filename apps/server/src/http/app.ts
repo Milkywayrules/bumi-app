@@ -7,6 +7,7 @@ import { binCommands } from "../commands/bin.ts";
 import { historyCommands } from "../commands/history.ts";
 import { accountCommands } from "../commands/account.ts";
 import { homeCommands } from "../commands/at-home.ts";
+import { connectionsCommands, oauthPaths, programOf } from "../commands/connections.ts";
 import { claimsCommands } from "../commands/claims.ts";
 import { closingCommands } from "../commands/closing.ts";
 import { datesCommands } from "../commands/dates.ts";
@@ -24,7 +25,9 @@ import { thingsCommands } from "../commands/things.ts";
 import { type Bot, webhookPath } from "../telegram/bot.ts";
 import { telegramWebhook } from "../telegram/webhook.ts";
 import type { FileStorage } from "../files/storage.ts";
+import type { Pool } from "pg";
 import { errorKind, log } from "../log.ts";
+import type { storedKey } from "../sign-in/library.ts";
 import { commands, type Env } from "./command.ts";
 import { Refusal } from "./refusal.ts";
 
@@ -33,6 +36,9 @@ export type Needs = SignInNeeds & {
   publicUrl: string;
   /** A test can say what time it is. */
   now?: () => Date;
+  /** The login app_ai, for programs. */
+  ai: Pool;
+  storedKey: ReturnType<typeof storedKey>;
   version: string;
   files: FileStorage;
   /** Null when this environment has none, and then nobody is offered Telegram. */
@@ -53,7 +59,7 @@ const healthRoute = createRoute({
 });
 
 export function createApp(needs: Needs): OpenAPIHono<Env> {
-  const { version, isReady, publicUrl, library, web, files } = needs;
+  const { version, isReady, publicUrl, library, web, ai, seal, files } = needs;
   const app = new OpenAPIHono<Env>();
 
   app.use(async (c, next) => {
@@ -86,7 +92,8 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
     // A browser names the page that asks, and no other page can write our name there.
     // A mail program has no page. It sends a signed token and no cookie, so there is nothing to steal.
     // Telegram has neither, and says a secret that we gave it.
-    if (c.req.path === stopEmailsPath || c.req.path === webhookPath) return next();
+    // A program says a key, which no browser adds by itself, and then its cookie does not count.
+    if ([stopEmailsPath, webhookPath, oauthPaths.token].includes(c.req.path) || hasKey(c)) return next();
     if (changes && c.req.header("Origin") !== publicUrl) return refuse(c, new Refusal("wrong_origin"));
     await next();
   });
@@ -96,15 +103,17 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
     return c.json({ status: ready ? "ok" : "not_ready", version } as const, ready ? 200 : 503);
   });
 
-  const ours = commands(app, personOf(library));
+  const [inBrowser, asProgram] = [personOf(library), programOf(needs)];
+  const ours = commands(app, (c) => (hasKey(c) ? asProgram(c) : inBrowser(c)));
   const mustBeFresh = signInCommands(ours, needs);
   const now = needs.now ?? (() => new Date());
   meCommands(ours, web, now);
   accountCommands(ours, needs, mustBeFresh);
   messagesCommands(ours, needs, mustBeFresh);
-  const homes = homeCommands(ours, web, needs.seal, now);
+  const homes = homeCommands(ours, { web, ai, seal }, now);
   const { atHome } = homes;
   homesCommands(ours, atHome, web);
+  connectionsCommands(app, ours, homes, needs, mustBeFresh);
   peopleCommands(ours, homes, web, mustBeFresh);
   thingsCommands(atHome);
   schedulesCommands(atHome);
@@ -127,6 +136,8 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   });
   return app;
 }
+
+const hasKey = (c: Context) => c.req.header("Authorization") !== undefined;
 
 function knownRoute(c: Context): string {
   const path = c.req.matchedRoutes.findLast((route) => route.path !== "/*")?.path;

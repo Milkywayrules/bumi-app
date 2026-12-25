@@ -14,7 +14,7 @@ import { dayIn } from "../time.ts";
 /** Everything that a command inside a home works with. */
 export type AtHome = {
   db: Db;
-  person: Pick<Person, "id">;
+  person: Pick<Person, "id" | "program">;
   home: { id: string; role: (typeof roles)[number]; isPrivate: boolean };
   /** The day at that home, which decides what is late. */
   today: Day;
@@ -28,27 +28,36 @@ export const inHome = z.strictObject({ homeId: id });
  */
 export function homeCommands(
   { forPerson }: ReturnType<typeof commands>,
-  web: Pool,
-  seal: Seal,
+  { web, ai, seal }: { web: Pool; ai: Pool; seal: Seal },
   now: () => Date,
 ) {
   /** Opens one home for one step. A file needs two steps, so that it never holds the database. */
   function enter<T>(
-    person: Pick<Person, "id">,
+    person: Pick<Person, "id" | "program">,
     homeId: string,
     changes: boolean,
     work: (at: AtHome) => Promise<T>,
   ): Promise<T> {
-    return asPerson(web, person.id, async (db) => {
-      if (changes) await waitForHome(db, homeId);
-      const answer = await work(await open(db, person, homeId, changes));
-      if (changes) await guessDays(db, homeId);
-      return answer;
-    });
+    return asPerson(
+      person.program ? ai : web,
+      person.id,
+      async (db) => {
+        if (changes) await waitForHome(db, homeId);
+        const answer = await work(await open(db, person, homeId, changes));
+        if (changes) await guessDays(db, homeId);
+        return answer;
+      },
+      person.program?.connectionId,
+    );
   }
 
   /** The home itself, also a second one in the same step. */
-  async function open(db: Db, person: Pick<Person, "id">, homeId: string, changes: boolean): Promise<AtHome> {
+  async function open(
+    db: Db,
+    person: Pick<Person, "id" | "program">,
+    homeId: string,
+    changes: boolean,
+  ): Promise<AtHome> {
     const [found] = await db
       .select({
         personalOf: households.personalOf,
@@ -72,7 +81,12 @@ export function homeCommands(
     return { db, person, home, today: dayIn(found.timeZone, now()) };
   }
 
-  async function countChange(person: Pick<Person, "id">): Promise<void> {
+  async function countChange(person: Pick<Person, "id" | "program">): Promise<void> {
+    if (person.program) {
+      const key = seal("changes by a program", person.program.connectionId);
+      const wait = await secondsToWait(ai, key, limits.aiChangesPerHour, 60 * 60);
+      if (wait > 0) throw new Refusal("too_many", { params: { seconds: wait } });
+    }
     const seconds = await secondsToWait(web, seal("changes", person.id), limits.changesPerDay, 24 * 60 * 60);
     if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
   }

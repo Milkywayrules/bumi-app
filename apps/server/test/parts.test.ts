@@ -35,7 +35,8 @@ const run = (part: string, env: Record<string, string>) => {
   child.stderr.on("data", (text) => (output += text));
   return { child, output: () => output };
 };
-const signIn = (urls: { app_auth: string }) => ({
+const signIn = (urls: { app_auth: string; app_ai: string }) => ({
+  DATABASE_AI_URL: urls.app_ai,
   DATABASE_AUTH_URL: urls.app_auth,
   AUTH_SECRET: "only for tests ".repeat(3),
 });

@@ -10,7 +10,7 @@ import { readyCheck } from "./ready.ts";
 import { start } from "./process.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
-import { openLibrary } from "./sign-in/library.ts";
+import { openLibrary, storedKey } from "./sign-in/library.ts";
 import { sealWith } from "./sign-in/seal.ts";
 import { siteOpens } from "./site.ts";
 import { listen, openBot } from "./telegram/bot.ts";
@@ -18,6 +18,7 @@ import { listen, openBot } from "./telegram/bot.ts";
 await start("server", async () => {
   const settings = readSettings("server", process.env);
   const web = openPool(settings.DATABASE_WEB_URL, "web");
+  const ai = openPool(settings.DATABASE_AI_URL, "ai");
   const auth = openPool(settings.DATABASE_AUTH_URL, "auth");
   const { PUBLIC_URL: publicUrl, AUTH_SECRET: secret, SIGN_UP_EMAILS: mayJoin = ["*"] } = settings;
   const { inBackground, finished } = openBackground();
@@ -27,7 +28,9 @@ await start("server", async () => {
     isReady: readyCheck(web),
     publicUrl,
     web,
+    ai,
     auth,
+    storedKey: storedKey(secret),
     library: openLibrary(auth, { publicUrl, secret }),
     seal: sealWith(secret),
     sendMail: openMail(settings),
@@ -56,6 +59,6 @@ await start("server", async () => {
     void stopListening?.();
     await new Promise((resolve) => server.close(resolve));
     await finished();
-    await Promise.all([web.end(), auth.end()]);
+    await Promise.all([web.end(), ai.end(), auth.end()]);
   };
 });

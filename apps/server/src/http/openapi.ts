@@ -17,6 +17,8 @@ export function openapiText(): string {
     isReady: async () => true,
     publicUrl,
     web: pool,
+    ai: pool,
+    storedKey: () => "",
     auth: pool,
     library: openLibrary(pool, { publicUrl, secret: "x".repeat(32) }),
     seal: () => "",

@@ -12,6 +12,7 @@
   "dependencies": {
     "@app/contract": "workspace:*",
     "@app/messages": "workspace:*",
+    "@better-auth/oauth-provider": "catalog:",
     "@hono/node-server": "catalog:",
     "@hono/zod-openapi": "catalog:",
     "aws4fetch": "catalog:",

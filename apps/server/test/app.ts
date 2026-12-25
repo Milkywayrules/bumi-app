@@ -5,7 +5,7 @@ import { inMemory } from "../src/files/storage.ts";
 import { createApp, type Needs } from "../src/http/app.ts";
 import type { Mail } from "../src/mail.ts";
 import type { Bot, Button } from "../src/telegram/bot.ts";
-import { openLibrary } from "../src/sign-in/library.ts";
+import { openLibrary, storedKey } from "../src/sign-in/library.ts";
 import { sealWith } from "../src/sign-in/seal.ts";
 
 const secret = "only for tests, only for tests, only for tests";
@@ -31,6 +31,7 @@ export function standInBot() {
 /** The whole app on a ready database, with the emails it would send. */
 export function buildApp(urls: LoginUrls, publicUrl: string, changed: Partial<Needs> = {}) {
   const web = openPool(urls.app_web, "test web");
+  const ai = openPool(urls.app_ai, "test ai");
   const auth = openPool(urls.app_auth, "test auth");
   const mails: Mail[] = [];
   const files = inMemory();
@@ -41,7 +42,9 @@ export function buildApp(urls: LoginUrls, publicUrl: string, changed: Partial<Ne
     isReady: async () => true,
     publicUrl,
     web,
+    ai,
     auth,
+    storedKey: storedKey(secret),
     library: openLibrary(auth, { publicUrl, secret }),
     seal,
     sendMail: async (mail) => void mails.push(mail),
@@ -54,6 +57,6 @@ export function buildApp(urls: LoginUrls, publicUrl: string, changed: Partial<Ne
     ipHeader: "x-real-ip",
     ...changed,
   });
-  const close = async () => void (await Promise.all([web.end(), auth.end()]));
+  const close = async () => void (await Promise.all([web.end(), ai.end(), auth.end()]));
   return { app, seal, files, mails, finished, web, auth, close };
 }

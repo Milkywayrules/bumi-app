@@ -75,16 +75,18 @@ export function loginUrls(adminUrl: string, password: string): LoginUrls {
   };
 }
 
-export async function query(url: string, text: string): Promise<void> {
+/** Runs it as the administrator. Gives back the rows, of the last statement if there are several. */
+export async function query(url: string, text: string): Promise<Record<string, unknown>[]> {
   const db = new Client({ connectionString: url });
   await db.connect();
-  await db.query(text).finally(() => db.end());
+  const result = await db.query(text).finally(() => db.end());
+  return (Array.isArray(result) ? result.at(-1) : result).rows;
 }
 
 async function untilItAnswers(url: string) {
   for (let tries = 0; ; tries++) {
     try {
-      return await query(url, "select 1");
+      return void (await query(url, "select 1"));
     } catch (error) {
       if (tries > 100) throw error;
       await new Promise((resolve) => setTimeout(resolve, 200));

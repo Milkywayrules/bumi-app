@@ -4,6 +4,15 @@ import type { Pool } from "pg";
 export async function tidy(pool: Pool): Promise<void> {
   await pool.query("delete from auth.code where expires_at < now()");
   await pool.query("delete from auth.session where expires_at < now()");
+  await pool.query("delete from auth.verification where expires_at < now()");
+  // Keys of programs, with those of a connection that is off or went away with its home.
+  await pool.query(`
+    with alive as (select id from app.ai_connection where revoked_at is null),
+      some_keys as (delete from auth.oauth_access_token
+        where expires_at < now() or reference_id not in (select id from alive)),
+      answers as (delete from auth.oauth_consent where reference_id not in (select id from alive))
+    delete from auth.oauth_refresh_token where expires_at < now() or reference_id not in (select id from alive)
+  `);
   // The oldest backup is 35 days old, so nobody has to repeat these any more.
   await pool.query("delete from app.journal where copied_at < now() - interval '60 days'");
   await pool.query("delete from app.telegram_link where expires_at < now()");

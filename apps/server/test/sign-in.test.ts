@@ -380,9 +380,20 @@ test("these are all the addresses, and none of the sign-in library is open", asy
   const served = app.routes
     .filter(({ path }) => path !== "/*")
     .map(({ method, path }) => `${method.toLowerCase()} ${path.replaceAll(/:(\w+)/g, "{$1}")}`);
-  expect([...new Set(served)].toSorted()).toEqual(all.toSorted());
+  // Programs know these two from OAuth, and the library answers them.
+  const oauth = ["get /api/auth/oauth2/authorize", "post /api/auth/oauth2/token"];
+  expect([...new Set(served)].toSorted()).toEqual([...all, ...oauth].toSorted());
   const browser = newBrowser();
-  for (const path of ["/api/auth/get-session", "/api/auth/sign-in/email", "/api/auth/ok", "/get-session"]) {
+  const closed = [
+    "get-session",
+    "sign-in/email",
+    "ok",
+    "admin/oauth2/create-client",
+    "admin/oauth2/resources",
+  ];
+  for (const one of ["register", "consent", "continue", "introspect", "revoke", "userinfo", "create-client"])
+    closed.push(`oauth2/${one}`);
+  for (const path of ["/get-session", ...closed.map((one) => `/api/auth/${one}`)]) {
     expect((await browser.send("GET", path)).status, path).toBe(404);
     expect((await browser.send("POST", path, {})).status, path).toBe(404);
   }
