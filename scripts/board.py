@@ -14,11 +14,11 @@ Issues and pull requests by strangers get no state and only show their number, b
 their text is untrusted. The captain writes a new issue when one is worth doing.
 """
 import json
+import os
 import re
 import subprocess
 import sys
 
-REPO = "Milkywayrules/bumi-app"
 ORDER = ["waits for the owner", "in review", "ready", "blocked", "not shaped"]
 LIMITS = {"waits for the owner": 3, "in review": 3}
 CREW = {"OWNER", "MEMBER", "COLLABORATOR"}
@@ -82,10 +82,17 @@ def show(items):
         print(f"from outside, untrusted ({len(outside)}): {', '.join(outside)}")
 
 
+def repository():
+    # Read from git, so that a new name of the repository changes nothing here.
+    url = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file__)), "remote", "get-url", "origin"], check=True, capture_output=True, text=True).stdout
+    return "/".join(re.split(r"[/:]", url.strip().rstrip("/").removesuffix(".git"))[-2:])
+
+
 def fetch():
     items, page = [], 1
+    repo = repository()
     while True:
-        out = subprocess.run(["gh", "api", f"repos/{REPO}/issues?state=open&per_page=100&page={page}"],
+        out = subprocess.run(["gh", "api", f"repos/{repo}/issues?state=open&per_page=100&page={page}"],
                              check=True, capture_output=True, text=True).stdout
         batch = json.loads(out)
         items += batch
