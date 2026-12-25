@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { changeRule, dateAt, fixedDays, giveDate, plan, settle, undo } from "./index.ts";
+import { changeRule, dateAt, giveDate, plan, settle, undo } from "./index.ts";
 import type { How, PlannedDate, Rule, StoredDate } from "./index.ts";
 
 const rule = (changes: Partial<Rule>): Rule => ({
@@ -504,12 +504,6 @@ test("a new interval after early work counts from that work", () => {
     { status: "done", settledOn: "2027-01-03" },
   );
   expect(days(plan(filter, [closed], "2027-01-05"))).toEqual(["2027-01-10"]);
-});
-
-test("the calendar can show later fixed dates that are not stored", () => {
-  expect(fixedDays(rule({}), "2027-02-28", "2027-04-30")).toEqual(["2027-02-28", "2027-03-31", "2027-04-30"]);
-  expect(fixedDays(oil, "2027-01-01", "2027-12-31")).toEqual([]);
-  expect(() => fixedDays(rule({}), "2027-01-01", "2030-01-01")).toThrow(RangeError);
 });
 
 test("a changed bill does not ask again for a day that was paid early", () => {

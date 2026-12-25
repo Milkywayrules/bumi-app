@@ -2,7 +2,7 @@
 // The cases are explained in docs/plan/data-model.md.
 import type { FieldCode } from "../errors.ts";
 import { limits } from "../limits.ts";
-import { addDays, addInterval, daysBetween, intervalsUntil, lastDay } from "./day.ts";
+import { addDays, addInterval, intervalsUntil, lastDay } from "./day.ts";
 import type { Day, Every, EveryUnit } from "./day.ts";
 import { usualGap } from "./estimates.ts";
 
@@ -302,20 +302,4 @@ export function changeRule<Stored extends StoredDate>(
     replace: future.filter((date) => latest === null || date.dueOn === null || date.dueOn > latest),
     move: null,
   };
-}
-
-/**
- * The days of a `fixed` rule in a period, for a calendar. The other modes depend on what people do.
- * The period is limited, because a rule of one day has a day for each of them.
- */
-export function fixedDays(rule: Rule, from: Day, to: Day): Day[] {
-  if (daysBetween(from, to) > limits.periodDays) throw new RangeError("a period that is too long");
-  const every = everyOf(rule);
-  if (rule.mode !== "fixed" || !every || rule.anchorDate === null) return [];
-  const days: Day[] = [];
-  for (let seq = intervalsUntil(rule.anchorDate, every, from); ; seq++) {
-    const day = dateAt(rule, seq)?.dueOn;
-    if (!day || day > to) return days;
-    days.push(day);
-  }
 }

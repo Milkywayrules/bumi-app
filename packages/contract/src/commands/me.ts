@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { logoColorNames, logoExtraNames, logoFaceNames, logoRoofNames, logoStyles } from "../logo.ts";
-import { id, locale, moment, shortText, timeZone } from "../values.ts";
+import { id, locale, shortText, timeZone } from "../values.ts";
 
 export const iconPacks = ["3d", "sticker"] as const;
 
@@ -56,16 +56,3 @@ export const goingAway = z.object({
 export type GoingAway = z.infer<typeof goingAway>;
 
 export const consentTopics = ["privacy", "adult", "telegram", "proof"] as const;
-/** The name of a text that we published. The server refuses one that it does not know. */
-const textVersion = z.string().regex(/^[a-z0-9.-]{1,40}$/);
-
-export const consent = z.object({
-  id,
-  topic: z.enum(consentTopics),
-  textVersion,
-  givenAt: moment,
-  withdrawnAt: moment.nullable(),
-});
-
-/** What somebody agrees to, with the version of the text that they saw. */
-export const giveConsent = z.strictObject({ topic: z.enum(consentTopics), textVersion });
