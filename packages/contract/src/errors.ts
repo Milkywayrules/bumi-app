@@ -11,7 +11,6 @@ export const errorStatus = {
   wrong_origin: 403,
   not_found: 404,
   stale: 409,
-  changed_since: 409,
   already_closed: 409,
   bin_not_empty: 409,
   last_owner: 409,
