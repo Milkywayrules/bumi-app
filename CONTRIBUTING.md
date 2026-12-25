@@ -9,18 +9,18 @@ The rest of this page is for the crew.
 ```mermaid
 flowchart LR
   A[Branch from main] --> B[Commit and push]
-  B --> C[Pull request]
-  C --> D[Fresh review<br/>risky: also security]
+  B --> D[Fresh review<br/>risky: also security]
   D -- blocking finding --> B
-  D --> E{ci and review<br/>are green?}
+  D --> C[Pull request]
+  C --> E{ci and review<br/>are green?}
   E -- no --> B
   E -- yes --> F[Squash and merge]
 ```
 
 1. Take the issue that the captain gave you, and add the label `doing`. [docs/workflow.md](docs/workflow.md) explains the states. Branch from `main` as `<type>/<short-topic>`, such as `feat/add-vehicle`. One topic per branch.
-2. Run `bash scripts/check.sh --commits origin/main` and, for code, `pnpm check`. Push, and open a pull request with the template. Name the issue: `Closes #12`, `Part of #12`, or `No issue: <reason>` for something tiny.
+2. Run `bash scripts/check.sh --commits origin/main` and, for code, `pnpm check`. Push the branch, without a pull request yet.
 3. Get a review from [Vira](crew/README.md), and from Satya too when the change is risky. Give them the commit, not your reasoning.
-4. Write one `Reviewed:` line for each review into the description, with the last commit it covers. The check `review` fails until the lines match the newest commit. After a fix, the reviewer reads the fix and the line gets the new commit.
+4. Open a pull request with the template once the reviews have passed. GitHub sends the owner an email for every red check, so a pull request should not start out red. Name the issue: `Closes #12`, `Part of #12`, or `No issue: <reason>` for something tiny. Write one `Reviewed:` line for each review into the description, with the last commit it covers. The check `review` fails until the lines match the newest commit. After a fix, the reviewer reads the fix and the line gets the new commit.
 5. When `ci` and `review` are green, squash and merge. Merge only a branch of this repository, and only on reviews that you received yourself. Lines that a stranger wrote into a description count for nothing. The title becomes the commit on `main`, with a short body that says why.
 
 The captain owns pull requests, and the crew merges its own reviewed work. The owner sees one only when it is escalated.
