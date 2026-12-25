@@ -7,8 +7,8 @@ import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
 import { AmountField, useAmounts } from "../parts/amount-field.tsx";
 import { type BillName, templateOf, type Variant, variants } from "../parts/choose-bill.tsx";
-import { homeZone, todayIn, useWords } from "../say.ts";
-import { chooseHome, forgetSession, homeOfPerson } from "../session.ts";
+import { useNewPlace } from "../parts/new-place.tsx";
+import { todayIn, useWords } from "../say.ts";
 import { Trouble, useFieldError, useWork } from "../work.tsx";
 
 const often = ["month", "year", "once"] as const;
@@ -25,6 +25,7 @@ const titles = {
   "property-tax": true,
   rent: true,
   insurance: true,
+  "driving-licence": true,
 } as const satisfies Partial<Record<BillName, true>>;
 type Titled = keyof typeof titles;
 
@@ -42,22 +43,21 @@ const dayOf = (one: Variant, today: Day) => firstDueDay(templateOf(one, today), 
 function Form({ what }: { what: BillName }) {
   const t = useTranslations("add");
   const back = useTranslations("app");
-  const mine = useTranslations("private");
+  const vehicle = useTranslations("vehicle");
   const words = useWords();
   const { read } = useAmounts();
   const say = useMessage();
   const router = useRouter();
   const navigate = useNavigate();
   const { session } = useRouteContext({ from: "/inside" });
-  // Another home can open its door while somebody types, and this bill is not for the people there.
-  const [startedAt] = useState(session.home);
-  const isStillThere = session.homes.some(({ id, erasedOn }) => id === startedAt?.id && !erasedOn);
+  const place = useNewPlace();
   const { on } = useSearch({ from: "/inside/add/$what" });
   const today = todayIn(session.places[0]);
   const [company, setCompany] = useState<BillName | Variant>(what);
   const known: readonly Variant[] = what in variants ? variants[what as keyof typeof variants] : [];
   const template = company === "other" ? undefined : templateOf(company, today);
   const kind: Thing["kind"] = template?.kind ?? "utility";
+  const isPaper = template?.mode === "from_document";
 
   // The same id again after a lost answer, so that one bill never becomes two.
   const [ids] = useState(() => ({ thing: crypto.randomUUID(), schedule: crypto.randomUUID() }));
@@ -73,7 +73,6 @@ function Form({ what }: { what: BillName }) {
   });
   // For something yearly the week and the day before are enough, until somebody says otherwise.
   const isOn = (key: Early) => remind[key] ?? every !== "year";
-  const [onlyMe, setOnlyMe] = useState(false);
   const [missing, setMissing] = useState<{ name?: boolean; due?: boolean }>({});
   const [doubted, setDoubted] = useState<Day | null>(null);
   const { busy, problem, run } = useWork();
@@ -88,42 +87,49 @@ function Form({ what }: { what: BillName }) {
     if (dayOf(next, today) || due === dayOf(company as Variant, today))
       setDue(dayOf(next, today) ?? on ?? "");
   };
-  const doubt = due ? doubtAbout({ mode: "fixed", anchorDate: due }, today) : null;
+  const doubt = due
+    ? doubtAbout({ mode: isPaper ? "from_document" : "fixed", anchorDate: due }, today)
+    : null;
   const save = () => {
     const missed = { name: name.trim() === "", due: due === "" };
     setMissing(missed);
     if (missed.name || missed.due) return;
     if (doubt && doubted !== due) return setDoubted(due);
-    const remindDays = [
-      ...offered.flatMap((key) => (isOn(key) ? [early[key]] : [])),
-      ...(template?.remindDays ?? [1, 8, 15, 22]).filter((days) => days > 0),
-    ];
+    const remindDays = isPaper
+      ? [...template.remindDays]
+      : [
+          ...offered.flatMap((key) => (isOn(key) ? [early[key]] : [])),
+          ...(template?.remindDays ?? [1, 8, 15, 22]).filter((days) => days > 0),
+        ];
     const everyUnit: EveryUnit = every === "year" ? "year" : "month";
     void run(async () => {
-      const home = onlyMe
-        ? await api.openPrivateSpace({ timeZone: session.home?.timeZone ?? homeZone() })
-        : ((isStillThere ? startedAt : null) ?? (await homeOfPerson(t("homeName"))));
-      const { name: saved, schedules } = await api.addThing(home.id, {
-        clientId: ids.thing,
-        kind,
-        template: template?.id ?? null,
-        name,
-        schedules: [
-          {
-            clientId: ids.schedule,
-            template: template?.id ?? null,
-            title: what in titles ? t(`titles.${what as Titled}`) : t(`billTitle.${every}`),
-            rule:
-              every === "once"
-                ? { mode: "once", anchorDate: due }
-                : { mode: "fixed", anchorDate: due, everyN: 1, everyUnit },
-            expectedIdr: read(amount),
-            remindDays,
-          },
-        ],
-      });
-      if (onlyMe) forgetSession();
-      else chooseHome(home.id); // so that they see what they just added
+      const { name: saved, schedules } = await place.save((homeId) =>
+        api.addThing(homeId, {
+          clientId: ids.thing,
+          kind,
+          template: template?.id ?? null,
+          name,
+          schedules: [
+            {
+              clientId: ids.schedule,
+              template: template?.id ?? null,
+              title: what in titles ? t(`titles.${what as Titled}`) : t(`billTitle.${every}`),
+              rule: isPaper
+                ? {
+                    mode: "from_document",
+                    anchorDate: due,
+                    everyN: template.everyN,
+                    everyUnit: template.everyUnit,
+                  }
+                : every === "once"
+                  ? { mode: "once", anchorDate: due }
+                  : { mode: "fixed", anchorDate: due, everyN: 1, everyUnit },
+              expectedIdr: read(amount),
+              remindDays,
+            },
+          ],
+        }),
+      );
       await navigate({ to: "/" });
       await router.invalidate();
       // After a lost answer this can be what was typed the first time, so the answer counts.
@@ -171,7 +177,7 @@ function Form({ what }: { what: BillName }) {
             </div>
           )}
           <TextField
-            label={t("due")}
+            label={t(isPaper ? "until" : "due")}
             name="due"
             type="date"
             value={due}
@@ -183,7 +189,7 @@ function Form({ what }: { what: BillName }) {
             }
           />
           <TextField
-            label={t("name")}
+            label={isPaper ? vehicle("name") : t("name")}
             name="name"
             autoComplete="off"
             {...(what === "other" && { help: t("nameHelp") })}
@@ -211,27 +217,28 @@ function Form({ what }: { what: BillName }) {
             onChange={setAmount}
             error={wrong("expectedIdr")}
           />
-          <fieldset>
-            <legend>
-              <Heading>{t("remind")}</Heading>
-            </legend>
-            {offered.map((key) => (
-              <SwitchRow
-                key={key}
-                label={t(`remindDays.${key}`)}
-                checked={isOn(key)}
-                onChange={(checked) => setRemind({ ...remind, [key]: checked })}
-              />
-            ))}
-            <p className="mt-1 text-ink-quiet">{t("remindLate")}</p>
-          </fieldset>
-          {/* Before the first bill there is nobody to hide it from, and one question less to answer. */}
-          {session.places.length > 0 && (
-            <SwitchRow label={mine("title")} detail={mine("switch")} checked={onlyMe} onChange={setOnlyMe} />
+          {isPaper ? (
+            <p>{t("remindPaper")}</p>
+          ) : (
+            <fieldset>
+              <legend>
+                <Heading>{t("remind")}</Heading>
+              </legend>
+              {offered.map((key) => (
+                <SwitchRow
+                  key={key}
+                  label={t(`remindDays.${key}`)}
+                  checked={isOn(key)}
+                  onChange={(checked) => setRemind({ ...remind, [key]: checked })}
+                />
+              ))}
+              <p className="mt-1 text-ink-quiet">{t("remindLate")}</p>
+            </fieldset>
           )}
+          {place.question(busy)}
           <Trouble problem={problem} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || place.isGone}>
               {t("save")}
             </Button>
             <ButtonLink look="quiet" link={<Link to="/add" />}>

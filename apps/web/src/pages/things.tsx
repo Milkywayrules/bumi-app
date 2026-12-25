@@ -4,6 +4,7 @@ import { Link, useLoaderData } from "@tanstack/react-router";
 import { useFormatter, useTranslations } from "use-intl";
 import type { Placed } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
+import { isWork, useDateName, useFinishLabel } from "../parts/date-name.ts";
 import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { usePrivate } from "../parts/private.ts";
@@ -69,6 +70,7 @@ function List({ all, overview, dates, members }: Data) {
   const pay = usePay({ days, householdOf: useHouseholds(members) });
   const { labelOf } = usePrivate();
   const linkTo = useToThing();
+  const finishLabel = useFinishLabel();
 
   // The earliest date of each thing. What is far beyond the first dates has none here, which is rare.
   const first = new Map<string, HomeDate>();
@@ -90,7 +92,13 @@ function List({ all, overview, dates, members }: Data) {
               key={thing.id}
               item={itemOf(thing)}
               name={thing.name}
-              detail={date ? words.when(date.day, today) : t("noDate")}
+              detail={
+                date
+                  ? thing.kind === "vehicle"
+                    ? `${date.schedule.title}, ${words.when(date.day, today)}`
+                    : words.when(date.day, today)
+                  : t("noDate")
+              }
               state={date && isLate(date, today) ? "late" : undefined}
               {...(amount !== null && { amount: words.money(amount) })}
               onlyMe={labelOf(thing.homeId)}
@@ -99,7 +107,7 @@ function List({ all, overview, dates, members }: Data) {
                 date &&
                 isLate(date, today) && (
                   <Button look="quiet" wide onClick={() => pay.ask(date)}>
-                    <Paid />
+                    {finishLabel(date)}
                   </Button>
                 )
               }
@@ -112,7 +120,6 @@ function List({ all, overview, dates, members }: Data) {
   );
 }
 
-const Paid = () => useTranslations("overview")("paid");
 const mostParts = 6;
 const mostNames = 3;
 const sum = (parts: { share: number }[]) => parts.reduce((total, { share }) => total + share, 0);
@@ -122,6 +129,7 @@ function Money({ dates }: { dates: DueDate[] }) {
   const t = useTranslations("things");
   const words = useWords();
   const format = useFormatter();
+  const nameOf = useDateName();
   const known = new Map<
     string,
     { key: string; name: string; times: number; share: number; item: ReturnType<typeof itemOf> }
@@ -129,9 +137,11 @@ function Money({ dates }: { dates: DueDate[] }) {
   const unknown = new Map<string, string>();
   for (const date of dates) {
     const amount = askedFor(date);
-    if (amount === null) unknown.set(date.thing.id, date.thing.name);
+    // Nobody can say before what new oil will cost, so that is no bill without an amount.
+    if (amount === null && !isWork(date)) unknown.set(date.schedule.id, nameOf(date));
     if (!amount) continue;
-    const { id, name } = date.thing;
+    const { id } = date.schedule;
+    const name = nameOf(date);
     const before = known.get(id) ?? { share: 0, times: 0 };
     const [share, times] = [before.share + amount, before.times + 1];
     known.set(id, { key: id, name, times, share, item: itemOf(date.thing) });

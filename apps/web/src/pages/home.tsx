@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
 import { ChooseBill } from "../parts/choose-bill.tsx";
 import { Claim } from "../parts/claim.tsx";
+import { useDateName, useFinishLabel } from "../parts/date-name.ts";
 import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { useToThing } from "../parts/to-thing.tsx";
@@ -86,9 +87,12 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const isNear = nearest.day !== null && daysBetween(today, nearest.day) <= soonDays;
   const coming = [...late, ...soon].filter((date) => date !== nearest);
   // Not the same bill again, one month later.
-  const far = next && ![nearest, ...coming].some(({ thing: { id } }) => id === next.thing.id) ? next : null;
+  const far =
+    next && ![nearest, ...coming].some(({ schedule: { id } }) => id === next.schedule.id) ? next : null;
   const amount = askedFor(nearest);
-  const thing = nearest.thing.name;
+  const nameOf = useDateName();
+  const finishLabel = useFinishLabel();
+  const thing = nameOf(nearest);
   const lead =
     isNear || nearest.day === null ? t("lead", { thing, when: words.when(nearest.day, today) }) : t("clear");
   const toThing = linkTo(nearest.homeId, nearest.thing.id);
@@ -103,7 +107,8 @@ function Attention({ overview, members, unread }: { overview: Together; members:
           !isNear && nearest.day !== null
             ? t("clearText", { thing, day: words.day(nearest.day) })
             : amount === null
-              ? nearest.schedule.title
+              ? // The name of a vehicle's date says it already.
+                nearest.thing.kind !== "vehicle" && nearest.schedule.title
               : t("asks", { title: nearest.schedule.title, amount: words.money(amount) }),
           isNear && household.several && household.whoFor(nearest),
           isPrivate(nearest.homeId) && onlyMe,
@@ -114,7 +119,7 @@ function Attention({ overview, members, unread }: { overview: Together; members:
           isNear ? (
             <>
               <Button look="scene" onClick={() => pay.ask(nearest)}>
-                {t("paid")}
+                {finishLabel(nearest)}
               </Button>
               <Claim homeId={nearest.homeId} date={nearest} household={household} look="scene-quiet" />
               <ButtonLink look="scene-quiet" link={toThing}>
@@ -148,7 +153,7 @@ function Attention({ overview, members, unread }: { overview: Together; members:
             <ul className="grid list-none grid-cols-2 gap-3 md:grid-cols-4">
               <SoftCard
                 item={itemOf(far.thing)}
-                name={far.thing.name}
+                name={nameOf(far)}
                 detail={words.shortDay(far.day!)}
                 link={linkTo(far.homeId, far.thing.id)}
               />
@@ -166,13 +171,15 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   );
 }
 
-function ShelfCard({ date: { homeId, thing, day }, late }: { date: HomeDate; late: boolean }) {
+function ShelfCard({ date, late }: { date: HomeDate; late: boolean }) {
+  const { homeId, thing, day } = date;
+  const nameOf = useDateName();
   const t = useTranslations("overview");
   const words = useWords();
   return (
     <DateCard
       item={itemOf(thing)}
-      name={thing.name}
+      name={nameOf(date)}
       number={Number(day!.slice(8))}
       unit={late ? `${words.month(day!)}, ${t("late").toLowerCase()}` : words.month(day!)}
       link={useToThing()(homeId, thing.id)}

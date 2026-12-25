@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
+import { useDateName } from "../parts/date-name.ts";
 import { usePrivate } from "../parts/private.ts";
 import { homeZone, isLate, phoneZone, todayAt, todayIn, useWords } from "../say.ts";
 import { chooseHome } from "../session.ts";
@@ -13,6 +14,7 @@ import { chooseHome } from "../session.ts";
 export function Reminders() {
   const t = useTranslations("reminders");
   const words = useWords();
+  const nameOf = useDateName();
   const { session } = useRouteContext({ from: "/inside" });
   const { items, notices } = useLoaderData({ from: "/inside/reminders" });
   const today = todayIn(session.places[0]);
@@ -48,7 +50,7 @@ export function Reminders() {
                 <BillRow
                   key={date.id}
                   item={itemOf(date.thing)}
-                  name={date.thing.name}
+                  name={nameOf(date)}
                   detail={detailOf(date)}
                   state={isLate(date, today) ? "late" : undefined}
                   onlyMe={labelOf(date.homeId)}

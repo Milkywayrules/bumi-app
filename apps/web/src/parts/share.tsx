@@ -49,7 +49,7 @@ function useArrive() {
 /** Nobody can take this back, so it says first what the others will see. */
 function ShareDialog({
   homeId,
-  thing: { id, name: thing, version },
+  thing: { id, name: thing, version, details },
   partPaid,
   homes,
   onClose,
@@ -107,7 +107,9 @@ function ShareDialog({
           value={keep}
           onChange={setKeep}
         />
-        <p className="text-ink-quiet">{t(`texts.${keep}`)}</p>
+        <p className="text-ink-quiet">
+          {t(keep === "everything" && details.plate ? "texts.everythingWithPlate" : `texts.${keep}`)}
+        </p>
         {partPaid && keep === "fresh_start" && <p>{t("partPaid", { home })}</p>}
       </div>
       {isBinFull ? (

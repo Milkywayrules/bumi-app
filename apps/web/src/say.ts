@@ -73,6 +73,17 @@ export const isLate = ({ day, status }: Pick<DueDate, "day" | "status">, today: 
   status === "open" && day !== null && day < today;
 
 /**
+ * Kilometres or months. An odometer can show a tenth, and it does not count: "12.345,6" and "12345.6" are 12,345.
+ * As with an amount, "109.00" is "109.000" with one zero just deleted, so that stays 10,900.
+ */
+export function readWhole(typed: string, locale: Locale): number | null {
+  const tenth =
+    locale === "id" ? /^([\d.]*),\d{1,2}$|^(\d{4,})\.\d{1,2}$/ : /^([\d,]*)\.\d{1,2}$|^(\d{4,}),\d{1,2}$/;
+  const digits = typed.trim().replace(tenth, "$1$2").replace(/\D/g, "");
+  return digits === "" ? null : Number(digits);
+}
+
+/**
  * Reads "450.000", "Rp 450.000" and "450000". Null is an empty field. Two digits behind the decimal sign of
  * the language are sen, and they do not count. The other sign only groups, so "4.500.00", with one zero just
  * deleted, stays 450.000.

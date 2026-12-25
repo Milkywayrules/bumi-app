@@ -10,7 +10,7 @@ import { api, ApiError } from "./api.ts";
 import { Frame } from "./frame.tsx";
 import { Home } from "./pages/home.tsx";
 import { StopEmail } from "./pages/stop-email.tsx";
-import { billNames } from "./parts/choose-bill.tsx";
+import { billNames, vehicles } from "./parts/choose-bill.tsx";
 import { byDay, fromAll, overviewOfAll } from "./parts/together.ts";
 import { todayIn } from "./say.ts";
 import { forgetSession, type Session, session } from "./session.ts";
@@ -120,6 +120,14 @@ const addOne = createRoute({
   },
   component: lazyRouteComponent(() => import("./pages/add-one.tsx"), "AddOne"),
 });
+const addVehicle = createRoute({
+  getParentRoute: () => inside,
+  path: "/add/vehicle/$what",
+  beforeLoad: ({ params }) => {
+    if (!vehicles.some((one) => one === params.what)) throw notFound();
+  },
+  component: lazyRouteComponent(() => import("./pages/add-vehicle.tsx"), "AddVehicle"),
+});
 /** The same page, for what only this person sees. */
 const ofWhom = ({ private: mine }: Record<string, unknown>): { private?: true | undefined } => ({
   private: mine === true ? true : undefined,
@@ -182,14 +190,16 @@ const thing = createRoute({
     const today = todayIn(here);
     const open = (from: Day, to: Day) => api.dates(id, { from, to, status: "open", thingId });
     try {
-      const [whole, late, coming, history, members] = await Promise.all([
+      const [whole, late, coming, { needsDate }, history, members] = await Promise.all([
         api.thing(id, thingId),
         open(addDays(today, -farAway), addDays(today, -1)),
         open(today, addDays(today, farAway)),
+        api.overview(id), // only it has the dates without a day
         api.entries(id, thingId),
         api.members(id),
       ]);
-      return { homeId: id, today, whole, dates: [...late, ...coming], history, members: members.items };
+      const dates = [...late, ...coming, ...needsDate.filter((date) => date.thing.id === thingId)];
+      return { homeId: id, today, whole, dates, history, members: members.items };
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_found") throw notFound();
       throw error;
@@ -281,5 +291,18 @@ export const routeTree = root.addChildren([
   signIn,
   join,
   stopEmail,
-  inside.addChildren([add, addOne, calendar, things, thing, reminders, settings, people, history, bin, logo]),
+  inside.addChildren([
+    add,
+    addOne,
+    addVehicle,
+    calendar,
+    things,
+    thing,
+    reminders,
+    settings,
+    people,
+    history,
+    bin,
+    logo,
+  ]),
 ]);
