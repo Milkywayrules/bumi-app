@@ -7,6 +7,7 @@ const good = {
   PUBLIC_URL: "https://example.com/",
   DATABASE_WEB_URL: "postgres://app_web:secret@db:5432/app",
   HEALTHCHECKS_PING_KEY: "key",
+  DATABASE_AI_URL: "postgres://app_ai:secret@db:5432/app",
   DATABASE_AUTH_URL: "postgres://app_auth:secret@db:5432/app",
   AUTH_SECRET: "a1".repeat(32),
   SIGN_UP_EMAILS: "sari@example.com, Bagas@example.com",

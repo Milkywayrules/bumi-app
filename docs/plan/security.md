@@ -48,7 +48,7 @@ What a caller must not choose is filled in by the database: who added or decided
 - The link that ends the emails holds a signed token for one channel of one person. It needs no session, works without an end date and can do nothing else. The worker signs it, and the server has only the public key. In the email it stands behind the `#`, and opening it changes nothing. A mail program sends it in the address, so the proxy in front must not write addresses into a log. That is how Traefik comes.
 - A name that somebody at home typed never brings a web address or a line of its own into an email from us. Numbers stay as they are, so a mail program can still make a link out of a phone number or an address that is only numbers.
 - Session cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, new after sign-in, 30 days. A list of devices, with "keluar dari semua".
-- A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, connecting Telegram, an AI connection that can edit, and deletion requests with more than 10 items.
+- A fresh code for: closing a home, deleting an account, changing the address, passing on or claiming ownership, a download, connecting Telegram, connecting a program, and deletion requests with more than 10 items.
 - The secret of an invitation stands after `#` in the link, so it reaches no log.
 - better-auth keeps the sessions, but none of its own paths are open. Our commands call it, and a test lists every path.
 
@@ -88,8 +88,10 @@ sequenceDiagram
   B->>B: Into the bin, 30 days to restore
 ```
 
-- **One authorization server** with OAuth 2.1 for MCP and CLI. AI apps identify themselves with a metadata document, and open registration is off. The CLI is a known client.
-- **The usual OAuth traps:** PKCE with S256 for everyone, the return address must match exactly (on the same computer any port), each key fits one address (`/mcp` or `/api`), renewing gives a new key and a second use of the old one ends the connection. The description of a client is fetched only over HTTPS from public addresses, without redirects, with limits on time and size.
+- **One authorization server** with OAuth 2.1 for MCP and CLI. AI apps identify themselves with a metadata document, and open registration is off. The CLI is a known client. Only two addresses of the library are open, `authorize` and `token`.
+- **Keys are random texts,** and the database holds only a seal of them. The one exception is the last answer to a program that renews. It stays for up to an hour, and longer in a backup from that hour, encrypted, so that it can be repeated. [Why they are not signed](../decisions/2026-12-25-keys-of-programs-are-random.md)
+- **The usual OAuth traps:** PKCE with S256 for everyone, the return address must match exactly (on the same computer any port), each key fits one address (`/mcp` or `/api`), renewing gives a new key and a second use of the old one ends the connection. Within 30 seconds the second use gets the same answer again, because a line can break and two commands can start at once. The description of a client is fetched only over HTTPS from public addresses, without redirects, with limits on time and size.
+- **Connecting a program** needs a fresh code, also when it may only look, and sends an email. A person can do it 10 times a day, so that nobody uses up the emails of everybody. Otherwise somebody with an unlocked phone could read private things for months.
 - **Every call checks** that the connection is on and the person is still a member. A key that is still valid does not help after "putuskan".
 - **The permission page** shows the home, read or edit, a warning when the person picks "Hanya saya", the address the program comes from and where the answer goes. The name a program gives itself is marked as not checked. A program on the same computer gets an extra warning.
 - **A deletion request** counts only from a signed-in page, not with a key. If an item changed in between, the request is void and has to be asked again. The page shows the items from the database, and the reason as a quote.

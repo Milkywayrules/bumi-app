@@ -37,6 +37,7 @@ export function entriesCommands(atHome: HomeCommands) {
       method: "get",
       path: "/entries",
       name: "listEntries",
+      programs: true,
       params: inHome,
       search: entryQuery,
       answer: page(entry),
@@ -73,6 +74,7 @@ export function entriesCommands(atHome: HomeCommands) {
       method: "post",
       path: "/entries",
       name: "addEntry",
+      programs: true,
       params: inHome,
       body: addEntry,
       answer: entry,
@@ -89,6 +91,7 @@ export function entriesCommands(atHome: HomeCommands) {
       method: "patch",
       path: "/entries/{entryId}",
       name: "changeEntry",
+      programs: true,
       params: inEntry,
       body: changeEntry,
       answer: entry,
@@ -156,7 +159,12 @@ export async function saveEntry(
     .values({ ...columns, clientId, thingId, occurrenceId, householdId: home.id })
     .onConflictDoNothing({ target: [entries.householdId, entries.clientId] })
     .returning();
-  if (!added) return (await entryOfClient(at, clientId))!;
+  if (!added) {
+    const before = await entryOfClient(at, clientId);
+    // It is in the bin, where a program does not see it.
+    if (!before) throw new Refusal("not_found");
+    return before;
+  }
   await mustFit(at, entries, limits.entries);
   return added;
 }
@@ -211,22 +219,25 @@ function contentOf(row: EntryRow): EntryContent {
   }
 }
 
-export async function toEntries({ db }: AtHome, rows: EntryRow[]): Promise<z.input<typeof entry>[]> {
+export async function toEntries({ db, person }: AtHome, rows: EntryRow[]): Promise<z.input<typeof entry>[]> {
   if (rows.length === 0) return [];
-  const proofs = await db
-    .select()
-    .from(files)
-    .where(
-      and(
-        eq(files.status, "ready"),
-        inArray(
-          files.entryId,
-          rows.map((row) => row.id),
-        ),
-        isNull(files.deletedAt),
-      ),
-    )
-    .orderBy(files.id);
+  // A program gets no proofs, not even their names.
+  const proofs = person.program
+    ? []
+    : await db
+        .select()
+        .from(files)
+        .where(
+          and(
+            eq(files.status, "ready"),
+            inArray(
+              files.entryId,
+              rows.map((row) => row.id),
+            ),
+            isNull(files.deletedAt),
+          ),
+        )
+        .orderBy(files.id);
   return rows.map((row) => ({
     id: row.id,
     thingId: row.thingId,

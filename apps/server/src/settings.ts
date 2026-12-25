@@ -56,6 +56,7 @@ const parts = {
   server: everyPart.extend({
     PORT: z.coerce.number().int().min(0).max(65535).default(3000),
     DATABASE_WEB_URL: databaseUrlOf("app_web"),
+    DATABASE_AI_URL: databaseUrlOf("app_ai"),
     DATABASE_AUTH_URL: databaseUrlOf("app_auth"),
     // Signs cookies and hides what we count. A new one signs everybody out.
     AUTH_SECRET: z.string().min(32),

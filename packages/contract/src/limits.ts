@@ -36,6 +36,7 @@ export const limits = {
   uploadsWaiting: 20, // announced by one person in one home, and not here yet
   homeFilesBytes: 1024 * 1024 * 1024, // about 2,000 photos
   aiChangesPerHour: 60,
+  connections: 20, // programs of one person that are on
   bodyBytes: 100 * 1024,
 } as const;
 

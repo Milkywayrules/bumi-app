@@ -40,12 +40,12 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | --- | --- | --- | --- | --- |
 | Sign in, sign out | `POST /sign-in/code`, `POST /sign-in`, `POST /sign-out` | ✓ | | |
 | Where I am signed in | `GET /devices`, `POST /devices/{id}/off`, `POST /devices/all-off` | ✓ | | |
-| Who am I, language, time, tour | `GET PATCH /me` | ✓ | id and name | |
+| Who am I, language, time, tour | `GET PATCH /me` | ✓ | | |
 | Show a code again before a big step | `POST /me/code`, `POST /me/prove` | ✓ | | |
 | Agreements | `GET POST /consents`, `POST /consents/{id}/withdraw` | ✓ | | |
-| Homes | `GET POST /homes`, `PATCH /homes/{homeId}` | ✓ | read | read |
+| Homes | `GET POST /homes`, `PATCH /homes/{homeId}` | ✓ | | |
 | Close, reopen | `POST …/close`, `POST …/reopen` | ✓ | | |
-| People, approve, roles | `GET …/members`, `POST …/members/{id}/approve`, `PATCH …/members/{id}` | ✓ | | read |
+| People, approve, roles | `GET …/members`, `POST …/members/{id}/approve`, `PATCH …/members/{id}` | ✓ | read | read |
 | Leave, remove | `POST …/members/{id}/leave` | ✓ | | |
 | Invite, take back, accept | `GET POST …/invitations`, `POST …/invitations/{id}/revoke`, `POST /invitations/look`, `POST /invitations/accept` | ✓ | | |
 | Claim a home | `POST …/claim`, `…/claim/cancel`, `…/claim/take-back` | ✓ | | |
@@ -67,7 +67,9 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Decide on it | `GET …/deletion-requests/{id}`, `POST …/{id}/confirm`, `…/refuse` | ✓ | | |
 | Messages in the app | `GET /messages`, `GET /notices`, `POST /messages/{id}/read` | ✓ | | |
 | Channels, Telegram link | `GET /channels`, `PATCH /channels/{id}`, `POST /channels/{id}/disconnect`, `POST /channels/telegram-link`. With browser push also `POST /channels` and `POST /channels/{id}/test` | ✓ | | |
-| Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |
+| Let a program in, or not | `POST /connections`, `POST /connections/refuse` | ✓ | | |
+| Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | off, its own |
+| What a program is connected to: its home, its person, look or edit | `GET /connection` | | ✓ | ✓ |
 | Downloads | `GET /downloads`, `POST /homes/{id}/downloads`, `GET /downloads/{id}/link` and `/file` | ✓ | | |
 | Delete account, and what goes with it | `GET POST /me/delete` | ✓ | | |
 
@@ -124,8 +126,8 @@ The answer holds the closed date, the next date and the entry, so that the page 
 - No tool takes a household id, because the connection already belongs to one.
 - Text that people typed comes back in fields marked as data from the household, never mixed into our own sentences.
 - `readOnlyHint` and `destructiveHint` are set, but nothing depends on them.
-- 60 changes an hour for each connection, then `429`.
-- An AI sees that a proof exists. It does not get the file or its name.
+- 60 changes an hour for each connection, also of the command line tool, then `429`.
+- A program gets no proofs. Its answers leave them out.
 
 ## Command line tool
 

@@ -19,6 +19,7 @@ export function historyCommands(atHome: HomeCommands) {
       method: "get",
       path: "/history",
       name: "listHistory",
+      programs: true,
       params: inHome,
       search: changeQuery,
       answer: page(change),
@@ -59,7 +60,8 @@ export function historyCommands(atHome: HomeCommands) {
       );
       // A change that says nothing to people is left out, so a page can be shorter.
       return {
-        items: told.map(({ answer }) => answer),
+        // A program cannot take anything back, so it does not hear that it could.
+        items: told.map(({ answer }) => (at.person.program ? { ...answer, canUndo: false } : answer)),
         next: isMore ? (shown.at(-1)?.last ?? newest.at(-1)!.id) : null,
       };
     },
@@ -193,16 +195,19 @@ async function contextOf({ db, home, person }: AtHome, rows: (typeof events.$inf
         inArray(occurrences.id, [...idsOf("occurrence"), ...paidDates]),
       ),
     );
-  const proofs = await db
-    .select({
-      id: files.id,
-      thingId: files.thingId,
-      entryId: files.entryId,
-      status: files.status,
-      isGone: isGone(files),
-    })
-    .from(files)
-    .where(and(eq(files.householdId, home.id), inArray(files.id, idsOf("file"))));
+  // The history of a program holds nothing about proofs.
+  const proofs = person.program
+    ? []
+    : await db
+        .select({
+          id: files.id,
+          thingId: files.thingId,
+          entryId: files.entryId,
+          status: files.status,
+          isGone: isGone(files),
+        })
+        .from(files)
+        .where(and(eq(files.householdId, home.id), inArray(files.id, idsOf("file"))));
   const logged = await db
     .select({ id: entries.id, thingId: entries.thingId, isGone: isGone(entries) })
     .from(entries)

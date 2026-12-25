@@ -7,6 +7,7 @@ export const errorStatus = {
   sign_in_needed: 401,
   fresh_code_needed: 401,
   not_allowed: 403,
+  only_reads: 403,
   wrong_origin: 403,
   not_found: 404,
   stale: 409,

@@ -6,7 +6,10 @@ import { bytesOut } from "./bytes.ts";
 import { Refusal } from "./refusal.ts";
 import { inTurn } from "./turns.ts";
 
-export type Person = { id: string; email: string; sessionId: string };
+/** A program that a person let into one home, such as the command line tool. */
+export type Program = { connectionId: string; homeId: string; canWrite: boolean; isClosing: boolean };
+/** With a program there is no browser, so it has neither a session nor an address. */
+export type Person = { id: string; email: string; sessionId: string; program?: Program };
 export type Env = { Variables: { requestId: string } };
 export type App = OpenAPIHono<Env>;
 
@@ -32,6 +35,8 @@ export type Command<Params, Search, Body, Answer> = {
   answer?: Answer;
   /** What it can refuse, beside what every command refuses. */
   refuses?: ErrorCode[];
+  /** Whether a program may call it too. `"off"` also works for one that may only read. */
+  programs?: true | "off";
   /** Files can take minutes, so they wait apart from everything else that the person does. */
   line?: "uploads" | "opens" | "downloads";
 };
@@ -63,6 +68,7 @@ export function commands(app: App, whoAsks: WhoAsks) {
       body,
       answer,
       takesBytes,
+      programs,
       refuses = [],
     } = command as Command<Shape | undefined, Shape | undefined, Schema | undefined, Schema | undefined>;
     const status = answer ? 200 : 204;
@@ -70,6 +76,10 @@ export function commands(app: App, whoAsks: WhoAsks) {
       ...(params || search || body ? (["invalid"] as const) : []),
       ...(findPerson ? (["sign_in_needed", "too_many"] as const) : []),
       ...(method === "get" ? [] : (["wrong_origin"] as const)),
+      ...(programs === true && method !== "get" ? (["only_reads"] as const) : []),
+      // Of a program, which hears it for every command that is not for programs.
+      ...(findPerson && !programs ? (["not_allowed"] as const) : []),
+      ...(programs === true ? (["home_is_closing"] as const) : []),
       ...(body || takesBytes ? (["wrong_type", "too_large"] as const) : []),
       ...refuses,
       "broken",
@@ -105,6 +115,13 @@ export function commands(app: App, whoAsks: WhoAsks) {
     app.on(method.toUpperCase(), path.replaceAll(/\{(\w+)\}/g, ":$1"), async (c) => {
       // First of all, so that a stranger learns nothing about what a command expects.
       const person = findPerson && (await findPerson(c));
+      if (person?.program) {
+        if (!programs) throw new Refusal("not_allowed");
+        // The database shows a program nothing of such a home. It can still say goodbye.
+        if (person.program.isClosing && programs !== "off") throw new Refusal("home_is_closing");
+        if (method !== "get" && programs !== "off" && !person.program.canWrite)
+          throw new Refusal("only_reads");
+      }
       const asked = {
         params: params && readOrRefuse(params, c.req.param()),
         search: search && readOrRefuse(search, c.req.query()),

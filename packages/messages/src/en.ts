@@ -1021,6 +1021,7 @@ export const en = {
     sign_in_needed: "Sign in first.",
     fresh_code_needed: "This step needs a new code from your email.",
     not_allowed: "You are not allowed to do this.",
+    only_reads: "This program may look, but not change anything.",
     wrong_origin: "This request did not come from our page, so we refused it.",
     not_found: "This does not exist, or you have no access to it.",
     stale: "Somebody just changed this. Look at the newest version, then try again.",

@@ -1024,6 +1024,7 @@ export const id = {
     sign_in_needed: "Masuk dulu untuk melanjutkan.",
     fresh_code_needed: "Untuk langkah ini, masukkan kode baru dari email.",
     not_allowed: "Kamu tidak punya izin untuk ini.",
+    only_reads: "Program ini cuma boleh melihat, bukan mengubah.",
     wrong_origin: "Permintaan ini tidak datang dari halaman kami, jadi kami tolak.",
     not_found: "Ini tidak ada, atau kamu tidak punya akses.",
     stale: "Baru saja ada yang mengubah ini. Lihat dulu isinya yang terbaru, lalu ulangi.",

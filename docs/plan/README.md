@@ -45,7 +45,7 @@ flowchart LR
 | Packages | pnpm 12 |
 | Server | Hono 4 with `@hono/zod-openapi`, Zod 4 |
 | Database | PostgreSQL 18, Drizzle 0.45 with `pg` |
-| Sign-in and OAuth | better-auth 1.7 with its `mcp`, `cimd` and `jwt` plugins |
+| Sign-in and OAuth | better-auth 1.7 with its `oauth-provider` plugin, and `cimd` for AI apps |
 | Web | React 19, Vite 8, TanStack Router, Tailwind CSS 4, shadcn/ui on Base UI |
 | Client | [One small file by hand](../decisions/2026-12-24-client-by-hand.md), with the types of the contract |
 | Texts | use-intl, in Indonesian and English |

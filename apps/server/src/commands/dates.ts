@@ -40,6 +40,7 @@ export function datesCommands(atHome: HomeCommands) {
       method: "get",
       path: "/occurrences",
       name: "listDates",
+      programs: true,
       params: inHome,
       search: period,
       answer: page(dueDate),
@@ -62,7 +63,14 @@ export function datesCommands(atHome: HomeCommands) {
   );
 
   atHome(
-    { method: "get", path: "/overview", name: "getOverview", params: inHome, answer: overview },
+    {
+      method: "get",
+      path: "/overview",
+      name: "getOverview",
+      programs: true,
+      params: inHome,
+      answer: overview,
+    },
     async (at) => {
       const { today } = at;
       const soonEnds = addDays(today, 30);
@@ -92,6 +100,7 @@ export function datesCommands(atHome: HomeCommands) {
       method: "post",
       path: "/occurrences/{dateId}/done",
       name: "markDone",
+      programs: true,
       params: inDate,
       body: markDone,
       answer: settled,
@@ -105,6 +114,7 @@ export function datesCommands(atHome: HomeCommands) {
       method: "post",
       path: "/occurrences/{dateId}/skip",
       name: "skipDate",
+      programs: true,
       params: inDate,
       body: skipDate,
       answer: settled,
@@ -132,6 +142,7 @@ export function datesCommands(atHome: HomeCommands) {
       method: "patch",
       path: "/occurrences/{dateId}",
       name: "changeDate",
+      programs: true,
       params: inDate,
       body: changeDate,
       answer: dueDate,
