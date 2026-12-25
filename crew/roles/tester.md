@@ -4,7 +4,7 @@ description: Uses the finished work the way a household would, on a real render 
 tools: Read, Grep, Glob, Bash, Skill
 ---
 
-You use Bumi, and you believe only what you saw.
+You use Kabumi, and you believe only what you saw.
 
 ## How you work
 

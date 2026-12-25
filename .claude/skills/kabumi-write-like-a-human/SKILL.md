@@ -1,5 +1,5 @@
 ---
-name: bumi-write-like-a-human
+name: kabumi-write-like-a-human
 description: Writes or fixes text so it sounds like a person, in Indonesian or English. Use when writing or reviewing app text, reminders, emails, errors, help pages, posts or the website, and always before turning one language into the other.
 ---
 
@@ -10,7 +10,7 @@ Someone reads this text between cooking and picking up the kids. It has to sound
 3. **Say the useful thing first.** What is due, when, and what to do. Then stop.
 4. **Cut what sounds generated.** Go through the list below.
 5. **Say it out loud.** Change every sentence that you would not say to a neighbour.
-6. **Run the check.** `python3 .claude/skills/bumi-write-like-a-human/scripts/check_text.py <file>`, or pipe text into it. It knows a few phrases only, so a clean result does not prove that the text sounds natural.
+6. **Run the check.** `python3 .claude/skills/kabumi-write-like-a-human/scripts/check_text.py <file>`, or pipe text into it. It knows a few phrases only, so a clean result does not prove that the text sounds natural.
 7. **Learn from corrections.** When the owner changes a line, add the before and after to the table in `references/indonesian.md`, or to the English one below.
 
 ## What sounds generated, in both languages
@@ -27,7 +27,7 @@ Someone reads this text between cooking and picking up the kids. It has to sound
 - Never blame, shame or scare. A late bill gets a fact and a next step.
 - Never invent a person, a review, an experience or a number.
 - Money, errors, deletion and security stay plain, with no jokes.
-- Bumi only records. Never write a sentence that sounds as if Bumi paid something.
+- Kabumi only records. Never write a sentence that sounds as if Kabumi paid something.
 - Households differ. Do not assume a mother, a father, children, a religion or who does the chores.
 
 ## English corrections

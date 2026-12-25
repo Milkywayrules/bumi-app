@@ -7,13 +7,13 @@ New items are visible to everyone in the household. Any member can add an item a
 
 - nobody else can open it, and that includes the owner of the household
 - other people never learn that it exists, not from totals, search, reminders, the history or an export
-- it has no backup person, and reminders outside the app only say that something is due in Bumi
+- it has no backup person, and reminders outside the app only say that something is due in Kabumi
 - an AI connection sees it only when its own person made that connection and allowed private items, and it can never change who sees an item
 - it goes with its person when they leave or when the household is deleted
 
-A shared item stays shared, because others may already have seen it. Any member can make a private copy of it, and the shared one stays. Only the person a private item belongs to can share it, and Bumi asks whether earlier history goes along.
+A shared item stays shared, because others may already have seen it. Any member can make a private copy of it, and the shared one stays. Only the person a private item belongs to can share it, and Kabumi asks whether earlier history goes along.
 
-Whoever runs the server can still reach the data. Bumi says so instead of promising more.
+Whoever runs the server can still reach the data. Kabumi says so instead of promising more.
 
 This narrows one default in the [founding decisions](2026-12-24-founding-decisions.md), where everyone sees everything.
 
@@ -25,7 +25,7 @@ This narrows one default in the [founding decisions](2026-12-24-founding-decisio
 
 ## What we rejected
 
-- **Everyone sees everything.** It is simpler, and totals always add up, but personal bills would stay out of Bumi.
+- **Everyone sees everything.** It is simpler, and totals always add up, but personal bills would stay out of Kabumi.
 - **Letting the owner open private items.** Then they are not private from the person who may matter most.
 
 ## What would make us reopen this

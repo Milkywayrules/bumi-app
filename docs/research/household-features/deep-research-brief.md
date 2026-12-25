@@ -28,7 +28,7 @@ One recurring engine can carry bills, vehicles and appliances. It must keep the 
 | Kilometres or months, whichever first | Honda BeAT, 4,000 km or 4 months [S17]. Toyota, 10,000 km or 6 months [S18] |
 | Interval from last done | AC: 2 months in dusty areas, otherwise 3 to 4, at most 4 to 6 [S19] |
 | Estimated run-out | Electricity token, gas cylinder (design choice) |
-| Due on the 31st | The calendar standard skips short months [S20], so Bumi needs its own rule |
+| Due on the 31st | The calendar standard skips short months [S20], so Kabumi needs its own rule |
 
 ### Tests to write before the date engine
 

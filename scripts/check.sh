@@ -81,8 +81,8 @@ for name in sorted(os.listdir(skills)) if os.path.isdir(skills) else []:
         continue
     path = os.path.join(folder, "SKILL.md")
     copied = os.path.isfile(os.path.join(folder, "LICENSE"))
-    if not name.startswith("bumi-") and not copied:
-        errors.append(f"{folder} must start with bumi-, or hold the LICENSE of the skill it was copied from")
+    if not name.startswith("kabumi-") and not copied:
+        errors.append(f"{folder} must start with kabumi-, or hold the LICENSE of the skill it was copied from")
     if os.path.islink(folder):
         errors.append(f"{folder} must be a folder, not a link")
     if copied:
@@ -180,14 +180,14 @@ check_shell
 check_files
 python3 scripts/check_private.py --self-test || failed=1
 python3 scripts/check_private.py "$base" || failed=1
-python3 .claude/skills/bumi-write-like-a-human/scripts/check_text.py --self-test >/dev/null || fail "the self-test of check_text.py fails"
+python3 .claude/skills/kabumi-write-like-a-human/scripts/check_text.py --self-test >/dev/null || fail "the self-test of check_text.py fails"
 python3 scripts/board.py --self-test || failed=1
 if command -v node >/dev/null; then
   node scripts/build-crew.mjs --check || failed=1
   node --test scripts/build-crew.test.mjs >/dev/null || fail "the tests of build-crew.mjs fail. Run: node --test scripts/build-crew.test.mjs"
   node scripts/check-layout.mjs >/dev/null || fail "the layout check fails. Run: node scripts/check-layout.mjs"
   # What it said is shown, because on a slow computer it can fail once and then never again.
-  said="$(node --test .claude/skills/bumi-check-design/scripts/look.test.mjs 2>&1)" || { echo "$said" >&2; fail "the tests of look.mjs fail. Run: node --test .claude/skills/bumi-check-design/scripts/look.test.mjs"; }
+  said="$(node --test .claude/skills/kabumi-check-design/scripts/look.test.mjs 2>&1)" || { echo "$said" >&2; fail "the tests of look.mjs fail. Run: node --test .claude/skills/kabumi-check-design/scripts/look.test.mjs"; }
 else
   fail "node is needed to check the crew files and the design tool"
 fi

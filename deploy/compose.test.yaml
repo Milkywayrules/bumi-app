@@ -1,15 +1,15 @@
 # What the server has around the app, for deploy/test.sh: a database, a storage and an alarm service.
 services:
-  bumi-web:
+  kabumi-web:
     ports: ["127.0.0.1::8080"]
 
-  bumi-server:
+  kabumi-server:
     environment: &quick
       HEALTHCHECKS_URL: http://alarm:3000
       SIGN_EVERY_SECONDS: "2"
-  bumi-worker:
+  kabumi-worker:
     environment: *quick
-  bumi-ops:
+  kabumi-ops:
     environment: *quick
 
   database:

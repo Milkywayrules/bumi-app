@@ -1,10 +1,10 @@
 # Topic tree
 
-Everything Bumi has to decide or build. It starts from the founding brief and adds what the brief did not mention, marked ➕.
+Everything Kabumi has to decide or build. It starts from the founding brief and adds what the brief did not mention, marked ➕.
 
 ```mermaid
 mindmap
-  root((Bumi))
+  root((Kabumi))
     1 Product
       Household and people
       Things with a next date
@@ -126,7 +126,7 @@ A label covers everything below it until another label replaces it. Update the l
   - 1.9.4 Empty states and a sample household ➕
   - 1.9.5 Import from a spreadsheet or notes ➕ `open`
 - **1.10 Measures** ➕ `product`
-  - 1.10.1 One number that says Bumi helps, such as things marked done in week four
+  - 1.10.1 One number that says Kabumi helps, such as things marked done in week four
   - 1.10.2 Measuring without watching people
 - **1.11 Mobile app** `settled`: not planned, not ruled out. An installable web app is not a mobile app, and browser reminders on an iPhone need it ➕ `settled`
 
@@ -138,7 +138,7 @@ A label covers everything below it until another label replaces it. Update the l
   - 2.3.1 One household per connection, a switch to turn it off, a history
   - 2.3.2 A person confirms every deletion, in the app and not in the chat
   - 2.3.3 Hostile text inside a bill or a note that tries to instruct the AI ➕
-- **2.4 AI inside Bumi** ➕ `open`: typing "paid electricity 450 thousand" in plain words, its cost and its privacy
+- **2.4 AI inside Kabumi** ➕ `open`: typing "paid electricity 450 thousand" in plain words, its cost and its privacy
 
 ## 3. Engineering
 
@@ -164,7 +164,7 @@ A label covers everything below it until another label replaces it. Update the l
 - **4.3 Watching** ➕ `settled`: logs, errors, uptime, and an alarm from outside when reminders stop
 - **4.4 Continuity** ➕ `settled`: backups away from the server, a restore that we have tried, a lost server
 - **4.5 Cost and abuse** ➕ `open`: limits for free accounts, bots, a warning before a service costs money
-- **4.6 Hosting Bumi yourself** ➕ `open`: one guide, upgrades, without our providers
+- **4.6 Hosting Kabumi yourself** ➕ `open`: one guide, upgrades, without our providers
 
 ## 5. Security and privacy
 
@@ -187,7 +187,7 @@ A label covers everything below it until another label replaces it. Update the l
 - **6.1 System** `design`: theme options for the owner, light and dark, shadcn/ui with Base UI and Tailwind CSS, component playground
 - **6.2 Interaction** `design`: keyboard first, command palette, motion and reduced motion, undo instead of "are you sure" ➕, loading and error states ➕
 - **6.3 Accessibility** `design`: WCAG level, screen readers, large text for older people ➕
-- **6.4 Words** ➕: [writing skill](../.claude/skills/bumi-write-like-a-human/SKILL.md) `settled`, one glossary for app, CLI and help `open`
+- **6.4 Words** ➕: [writing skill](../.claude/skills/kabumi-write-like-a-human/SKILL.md) `settled`, one glossary for app, CLI and help `open`
 - **6.5 Pictures and sound** ➕ `design`: icons, illustration, sources and licenses
 - **6.6 Watching real people use it** ➕ `open`
 
@@ -226,5 +226,5 @@ A label covers everything below it until another label replaces it. Update the l
 | **A second household uses it** | Privacy law (8.2), policy and terms (8.3), incidents (5.5) |
 | **Public sign-up** | Cost and abuse (4.5), help pages (7.6), licenses (8.5) |
 | **Outside code** | Contributor terms (8.1) |
-| **When someone asks** | Calendar feed (1.8.6), import (1.9.5), AI inside Bumi (2.4), hosting yourself (4.6), community (7.5) |
+| **When someone asks** | Calendar feed (1.8.6), import (1.9.5), AI inside Kabumi (2.4), hosting yourself (4.6), community (7.5) |
 | **The first release** | Release tool (3.7) |

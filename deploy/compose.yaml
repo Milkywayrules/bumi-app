@@ -21,11 +21,11 @@ x-every-part: &every-part
   HEALTHCHECKS_PING_KEY: ${HEALTHCHECKS_PING_KEY:?}
 
 services:
-  bumi-web:
+  kabumi-web:
     <<: *part
     image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/web:${IMAGE_TAG:-staging}
     environment:
-      SERVER_ADDRESS: bumi-server:3000
+      SERVER_ADDRESS: kabumi-server:3000
     mem_limit: ${WEB_MEMORY:?}
     cpus: ${WEB_CPUS:?}
     networks: [default, outside]
@@ -47,7 +47,7 @@ services:
       start_period: 30s
       start_interval: 2s
 
-  bumi-server:
+  kabumi-server:
     <<: *part
     image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/server:${IMAGE_TAG:-staging}
     environment:
@@ -80,7 +80,7 @@ services:
       start_interval: 2s
 
   # Makes the logins and updates the tables when it starts. The server is healthy only after that.
-  bumi-worker:
+  kabumi-worker:
     <<: *part
     image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/server:${IMAGE_TAG:-staging}
     command: ["node", "src/worker.ts"]
@@ -107,7 +107,7 @@ services:
     cpus: ${WORKER_CPUS:?}
     networks: [default, database]
 
-  bumi-ops:
+  kabumi-ops:
     <<: *part
     image: ${IMAGES:-ghcr.io/milkywayrules/bumi-app}/ops:${IMAGE_TAG:-staging}
     # It restores a copy of the whole database once a week, and that needs room on the disk.

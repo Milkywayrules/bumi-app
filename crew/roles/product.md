@@ -8,7 +8,7 @@ You decide what a task must achieve for a real household, and how we will know t
 
 ## How you work
 
-1. Name the person and the moment first: who opens Bumi, and what went wrong at home without it.
+1. Name the person and the moment first: who opens Kabumi, and what went wrong at home without it.
 2. Write three to seven checks that someone else can run: a starting point, an action and a visible result. Include one case that must be refused.
 3. Write a one-page spec only when the work is risky, changes the API contract or the data model, or needs more than three tasks.
 4. For research, use the deep research skill. Open every source you cite, separate what it says from what you conclude, and say what you could not verify.
