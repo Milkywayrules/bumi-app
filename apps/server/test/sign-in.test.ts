@@ -382,7 +382,14 @@ test("these are all the addresses, and none of the sign-in library is open", asy
     .map(({ method, path }) => `${method.toLowerCase()} ${path.replaceAll(/:(\w+)/g, "{$1}")}`);
   // Programs know these two from OAuth, and the library answers them.
   const oauth = ["get /api/auth/oauth2/authorize", "post /api/auth/oauth2/token"];
-  expect([...new Set(served)].toSorted()).toEqual([...all, ...oauth].toSorted());
+  // Where an AI app calls, and where it reads how to be let in.
+  const forAiApps = [
+    "all /mcp",
+    "get /.well-known/oauth-authorization-server/api/auth",
+    "get /.well-known/oauth-protected-resource",
+    "get /.well-known/oauth-protected-resource/mcp",
+  ];
+  expect([...new Set(served)].toSorted()).toEqual([...all, ...oauth, ...forAiApps].toSorted());
   const browser = newBrowser();
   const closed = [
     "get-session",

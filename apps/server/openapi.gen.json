@@ -71796,14 +71796,17 @@
                             "mcp"
                           ]
                         },
-                        "name": {
-                          "type": "string"
+                        "from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "personId",
                         "kind",
-                        "name"
+                        "from"
                       ]
                     },
                     "reason": {
@@ -72683,14 +72686,17 @@
                             "mcp"
                           ]
                         },
-                        "name": {
-                          "type": "string"
+                        "from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "personId",
                         "kind",
-                        "name"
+                        "from"
                       ]
                     },
                     "reason": {
@@ -73679,14 +73685,17 @@
                             "mcp"
                           ]
                         },
-                        "name": {
-                          "type": "string"
+                        "from": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "personId",
                         "kind",
-                        "name"
+                        "from"
                       ]
                     },
                     "reason": {
