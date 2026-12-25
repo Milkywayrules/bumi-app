@@ -50,9 +50,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       // The download failed. The language before stays, and the next click tries again.
       if (!messages && (shown || wanted !== "id")) return want(shown?.locale ?? "id");
       // Without any language there is nothing to show yet, so it goes on trying. Some browsers remember that a
-      // download failed, and forget it only with the page.
+      // download failed, and forget it only with the page. That can repeat for hours, so it is not quick.
       if (!messages)
-        return void (again = setTimeout(() => (isSecond ? location.reload() : void load(true)), 2_000));
+        return void (again = isSecond
+          ? setTimeout(() => location.reload(), 10_000)
+          : setTimeout(() => void load(true), 2_000));
       document.documentElement.lang = wanted;
       show({ locale: wanted, messages });
     };

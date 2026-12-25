@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { Refusal } from "../http/refusal.ts";
 import type { Seal } from "./seal.ts";
 
+// In seconds.
 const minute = 60;
 export const hour = 60 * minute;
 export const day = 24 * hour;

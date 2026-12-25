@@ -11,7 +11,8 @@ export const test = base.extend<{ noMistakes: void; mistakes: string[] }>({
   mistakes: async ({}, use) => use([]),
   noMistakes: [
     async ({ page, mistakes }, use) => {
-      // What the browser notes about a refused request holds neither what was sent nor the reason.
+      // What the browser notes about a refused request holds neither what was sent nor the reason. Everybody can
+      // read it in CI, so these tests only ever run against made-up people.
       const refused: Promise<string>[] = [];
       page.on("response", (answer) => {
         if (answer.status() < 400 || !answer.url().includes("/api/v1/")) return;
