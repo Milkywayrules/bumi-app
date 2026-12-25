@@ -57,6 +57,49 @@ export const id = {
     signIn: "Masuk",
     notYet: "Aplikasinya masih diuji coba. Kode masuk hanya sampai ke email yang sudah kami daftarkan.",
     vehicleTax: "Cek jatuh tempo dan denda pajak kendaraan",
+    example: "Lihat contohnya dulu",
+  },
+  example: {
+    notice:
+      "Ini rumah contoh dan isinya karangan. Kamu boleh pencet-pencet, tidak ada yang masuk ke catatanmu.",
+    pressed: "Ini cuma contoh. Di rumahmu sendiri, tombol ini langsung jalan.",
+    own: "Catat tagihan pertamamu",
+  },
+  tour: {
+    offer: "Mau diajak keliling sebentar?",
+    offerText: "Paling banyak empat langkah, dan bisa kamu lewati kapan saja.",
+    yes: "Ayo",
+    later: "Nanti saja",
+    again: "Keliling aplikasi",
+    againText: "Kami tunjukkan lagi bagian-bagian pentingnya.",
+    start: "Ajak keliling",
+    next: "Lanjut",
+    back: "Kembali",
+    skip: "Lewati",
+    finish: "Selesai",
+    progress: "{step} dari {of}",
+    steps: {
+      first: {
+        title: "Yang paling mendesak dulu",
+        text: "Kartu besar ini selalu berisi satu hal yang perlu kamu urus duluan.",
+      },
+      next: {
+        title: "Lalu yang berikutnya",
+        text: "Angka besarnya itu tanggal. Geser ke samping untuk lihat yang lain.",
+      },
+      calendar: {
+        title: "Lihat sebulan penuh",
+        text: "Di kalender, semua tanggal penting kelihatan sekaligus.",
+      },
+      add: {
+        title: "Catat apa saja dari sini",
+        text: "Tagihan, kendaraan, sampai servis AC. Mau keliling lagi? Buka menu Rumah.",
+      },
+      own: {
+        title: "Sekarang giliran rumahmu",
+        text: "Mulai dari satu tagihan saja. Sebelum jatuh tempo, kami ingatkan.",
+      },
+    },
   },
   vehicleTax: {
     title: "Kapan pajak motor atau mobilmu jatuh tempo?",

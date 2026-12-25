@@ -40,6 +40,7 @@ test("a code by email signs a person in, and the second time it is the same pers
     iconPack: "3d",
     logo: { color: "forest", face: "happy", roof: "sunda", style: "flat" },
     logoExtra: null,
+    tour: null,
   });
   const laptop = await newBrowser().signIn("sari@example.com");
   expect((await laptop.send("GET", "/api/v1/me")).body.id).toBe(sari.id);
@@ -303,6 +304,24 @@ test("a person changes their name and settings, and nobody else's", async () => 
       { path: "", code: "unknown_field" },
     ]),
   );
+});
+
+test("what somebody answered about the tour is kept for that person alone", async () => {
+  const [ayu, dewi] = [
+    await newBrowser().signIn("ayu@example.com"),
+    await newBrowser().signIn("dewi@example.com"),
+  ];
+  const tour = { version: 1, status: "skipped", step: 2 };
+  expect((await ayu.send("PATCH", "/api/v1/me", { tour })).body.tour).toEqual(tour);
+  for (const wrong of [
+    { status: "done" },
+    { ...tour, step: 4 },
+    { ...tour, status: "seen" },
+    { ...tour, note: "a" },
+  ])
+    expect((await ayu.send("PATCH", "/api/v1/me", { tour: wrong })).status).toBe(400);
+  expect((await ayu.send("GET", "/api/v1/me")).body.tour).toEqual(tour);
+  expect((await dewi.send("GET", "/api/v1/me")).body.tour).toBe(null);
 });
 
 test("the logo changes for one person, and an extra only in the days around its event", async () => {

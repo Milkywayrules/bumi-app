@@ -15,6 +15,17 @@ export const logoLook = z.strictObject({
   style: z.enum(logoStyles),
 });
 
+/** Goes up only when a step of the tour really changed, because everybody is then asked once more. */
+export const tourVersion = 1;
+/** What somebody answered when we offered the tour. Whatever it was, we do not ask again. */
+export const tourAnswer = z.strictObject({
+  version: z.int().min(1).max(1000),
+  status: z.enum(["done", "skipped", "later"]),
+  /** Where they stopped, from 0, among the steps that they saw. A home with one bill has only three. */
+  step: z.int().min(0).max(3),
+});
+export type TourAnswer = z.infer<typeof tourAnswer>;
+
 /** The person who is signed in. Only they see this. */
 export const me = z.object({
   id,
@@ -28,6 +39,8 @@ export const me = z.object({
   logo: logoLook,
   /** For the days around an event. After them it is null again by itself. */
   logoExtra: z.enum(logoExtraNames).nullable(),
+  /** Null while nobody asked them. */
+  tour: tourAnswer.nullable(),
 });
 export type Me = z.infer<typeof me>;
 
@@ -38,6 +51,7 @@ export const changeMe = z.strictObject({
   remindAt: remindAt.optional(),
   iconPack: z.enum(iconPacks).optional(),
   logo: logoLook.optional(),
+  tour: tourAnswer.optional(),
   /** Only one that `logoExtrasOn` offers today. */
   logoExtra: z.enum(logoExtraNames).nullable().optional(),
 });

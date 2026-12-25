@@ -1,6 +1,6 @@
 import { daysBetween, type Member } from "@app/contract";
 import { Button, ButtonLink, DateCard, DateShelf, itemOf, Scene, SoftCard } from "@app/ui";
-import { Link, useLoaderData, useRouteContext } from "@tanstack/react-router";
+import { Link, Navigate, useLoaderData, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
 import { ChooseBill } from "../parts/choose-bill.tsx";
@@ -8,6 +8,7 @@ import { Claim } from "../parts/claim.tsx";
 import { hasRules, useDateName, useFinishLabel } from "../parts/date-name.ts";
 import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
+import { TourOffer, useTour } from "../parts/tour.tsx";
 import { useToThing } from "../parts/to-thing.tsx";
 import type { HomeDate, Together } from "../parts/together.ts";
 import { usePrivate } from "../parts/private.ts";
@@ -18,6 +19,7 @@ export function Home() {
   const waitingTitle = useTranslations("join")("waiting");
   const { session } = useRouteContext({ from: "__root__" });
   const data = useLoaderData({ from: "/" });
+  const { tour } = useSearch({ from: "/" });
   if (!session) return null; // signed out in this moment, and the next page is on its way
   const { waiting, me } = session;
   if (!data?.overview) {
@@ -29,10 +31,11 @@ export function Home() {
           </div>
         </Page>
       );
-    return <FirstBill isFirst />;
+    return tour ? example : <FirstBill isFirst />;
   }
   const { late, needsDate, soon, next } = data.overview;
-  if (!next && late.length + needsDate.length + soon.length === 0) return <FirstBill isFirst={false} />;
+  if (!next && late.length + needsDate.length + soon.length === 0)
+    return tour ? example : <FirstBill isFirst={false} />;
   return (
     <div className="grid gap-8">
       {!session.home && waiting.length > 0 && <Waiting personId={me.id} homes={waiting} />}
@@ -41,11 +44,20 @@ export function Home() {
   );
 }
 
+// The tour needs something to point at.
+const example = <Navigate to="/contoh" search={{ tour: true }} replace />;
+
 function FirstBill({ isFirst }: { isFirst: boolean }) {
   const t = useTranslations("overview");
+  const start = useTranslations("start");
   return (
     <Page title={t(isFirst ? "first" : "empty")}>
       <p className="mt-3 text-lg text-ink-quiet">{t(isFirst ? "firstText" : "emptyText")}</p>
+      {isFirst && (
+        <Link to="/contoh" className="mt-2 inline-flex min-h-11 items-center font-bold underline">
+          {start("example")}
+        </Link>
+      )}
       <ChooseBill />
     </Page>
   );
@@ -60,6 +72,7 @@ function Attention({ overview, members }: { overview: Together; members: Member[
   const pay = usePay({ days, householdOf });
   const { isPrivate, onlyMe } = usePrivate();
   const linkTo = useToThing();
+  const { tour, start, later, isOffered } = useTour("home");
 
   const waiting = [...late, ...soon];
   const nearest =
@@ -81,45 +94,47 @@ function Attention({ overview, members }: { overview: Together; members: Member[
 
   return (
     <div className="grid gap-6 md:gap-8">
-      <Scene
-        item={itemOf(nearest.thing)}
-        title={<PageTitle title={lead} tab={menu("home")} />}
-        detail={[
-          !isNear && nearest.day !== null
-            ? t("clearText", { thing, day: words.day(nearest.day) })
-            : amount === null
-              ? // The name of a date with its own rule says it already.
-                !hasRules(nearest.thing) && nearest.schedule.title
-              : t("asks", { title: nearest.schedule.title, amount: words.money(amount) }),
-          isNear && household.several && household.whoFor(nearest),
-          isPrivate(nearest.homeId) && onlyMe,
-        ]
-          .filter(Boolean)
-          .join(". ")}
-        // A third button would push the next dates off the screen of a small phone. A wide one follows, so that both are the same.
-        more={isNear && household.several ? { label: t("details"), link: toThing } : undefined}
-        actions={
-          isNear ? (
-            <>
-              <Button look="scene" onClick={() => pay.ask(nearest)}>
-                {finishLabel(nearest)}
-              </Button>
-              <Claim homeId={nearest.homeId} date={nearest} household={household} look="scene-quiet" />
-              {!household.several && (
-                <ButtonLink look="scene-quiet" link={toThing}>
-                  {t("details")}
-                </ButtonLink>
-              )}
-            </>
-          ) : (
-            <ButtonLink look="scene" link={toThing}>
-              {t("details")}
-            </ButtonLink>
-          )
-        }
-      />
+      <div data-tour="first">
+        <Scene
+          item={itemOf(nearest.thing)}
+          title={<PageTitle title={lead} tab={menu("home")} />}
+          detail={[
+            !isNear && nearest.day !== null
+              ? t("clearText", { thing, day: words.day(nearest.day) })
+              : amount === null
+                ? // The name of a date with its own rule says it already.
+                  !hasRules(nearest.thing) && nearest.schedule.title
+                : t("asks", { title: nearest.schedule.title, amount: words.money(amount) }),
+            isNear && household.several && household.whoFor(nearest),
+            isPrivate(nearest.homeId) && onlyMe,
+          ]
+            .filter(Boolean)
+            .join(". ")}
+          // A third button would push the next dates off the screen of a small phone. A wide one follows, so that both are the same.
+          more={isNear && household.several ? { label: t("details"), link: toThing } : undefined}
+          actions={
+            isNear ? (
+              <>
+                <Button look="scene" onClick={() => pay.ask(nearest)}>
+                  {finishLabel(nearest)}
+                </Button>
+                <Claim homeId={nearest.homeId} date={nearest} household={household} look="scene-quiet" />
+                {!household.several && (
+                  <ButtonLink look="scene-quiet" link={toThing}>
+                    {t("details")}
+                  </ButtonLink>
+                )}
+              </>
+            ) : (
+              <ButtonLink look="scene" link={toThing}>
+                {t("details")}
+              </ButtonLink>
+            )
+          }
+        />
+      </div>
       {coming.length > 0 && (
-        <section className="grid gap-3">
+        <section data-tour="next" className="grid gap-3">
           <Heading>{t("next")}</Heading>
           <DateShelf label={t("next")}>
             {coming.map((date) => (
@@ -128,6 +143,7 @@ function Attention({ overview, members }: { overview: Together; members: Member[
           </DateShelf>
         </section>
       )}
+      {isOffered && <TourOffer start={start} later={later} />}
       <section className="grid gap-3">
         {far && (
           <>
@@ -149,6 +165,7 @@ function Attention({ overview, members }: { overview: Together; members: Member[
         </div>
       </section>
       {pay.dialog}
+      {tour}
     </div>
   );
 }

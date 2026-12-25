@@ -56,6 +56,48 @@ export const en = {
     signIn: "Sign in",
     notYet: "We are still trying it out. A code only arrives at an email address that we have added.",
     vehicleTax: "Check when vehicle tax is due and what being late costs",
+    example: "See an example first",
+  },
+  example: {
+    notice: "This is a made-up home. Press anything you like. Nothing gets added to your own home.",
+    pressed: "This is only an example. In your own home, this button really works.",
+    own: "Add your first bill",
+  },
+  tour: {
+    offer: "Want a quick look around?",
+    offerText: "It has four steps at most, and you can stop at any time.",
+    yes: "Show me",
+    later: "Not now",
+    again: "A look around",
+    againText: "We show you the main parts again.",
+    start: "Look around",
+    next: "Next",
+    back: "Back",
+    skip: "Skip",
+    finish: "Finish",
+    progress: "{step} of {of}",
+    steps: {
+      first: {
+        title: "The most urgent comes first",
+        text: "This big card always has the one thing to take care of now.",
+      },
+      next: {
+        title: "Then whatever is next",
+        text: "The big number is the day of the month. Swipe sideways to see more.",
+      },
+      calendar: {
+        title: "See the whole month",
+        text: "The calendar shows all your dates at once.",
+      },
+      add: {
+        title: "Add anything from here",
+        text: "Bills, vehicles, even cleaning the AC. To look around again, open House.",
+      },
+      own: {
+        title: "Now for your own home",
+        text: "Start with just one bill. We remind you before it is due.",
+      },
+    },
   },
   vehicleTax: {
     title: "When is your vehicle tax due?",

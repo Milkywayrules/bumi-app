@@ -108,7 +108,7 @@ flowchart TD
 | **3c. OAuth and CLI** | Built | Authorization server, choosing a household, connections page, CLI | The CLI can do nothing that its person cannot. Switching a connection off works on the next call |
 | **4a. MCP** | Built. Real AI apps connect once staging runs | The [AI tools](contract.md#ai-tools), deletion requests | Two AI apps connect. A hostile note inside a bill changes nothing without a person |
 | **4b. Push** | Built. Real phones try it once staging runs | Service worker, permission after the first reminder, test button | Works on a real Android phone and on an iPhone Home Screen |
-| **4c. Tour** | Only the tour component | Four steps, example home | Keyboard only, and with reduced motion |
+| **4c. Tour** | Built | Four steps, example home | Keyboard only, and with reduced motion |
 | **4d. Going separate ways** | Built | A copy of the shared home into a new one | Two people split, and neither can erase what the other has |
 | **5. Real homes** | Later | The [gate before outside families](security.md#gate-before-outside-families), then fixes | About ten homes for eight weeks |
 | **6. Public** | Later | [Gate before public sign-up](security.md#gate-before-public-sign-up), production | The owner approves the launch |

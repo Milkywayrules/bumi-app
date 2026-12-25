@@ -74,7 +74,7 @@ Change the state in the pull request that changes the topic.
 | 1.8.5 Calendar feed for the phone | open | |
 | **1.9 First minutes** | | |
 | 1.9.1 Start that ends with one real reminder, empty states | built | |
-| 1.9.2 Short tour and example home | part | Only the component exists, stage 4c |
+| 1.9.2 Short tour and example home | built | |
 | 1.9.3 Import from a spreadsheet | open | |
 | **1.10 Measures**, without watching people | open | |
 | **1.11 Mobile app** | settled | Not planned, not ruled out. An installable web app comes with 1.8.2 |
