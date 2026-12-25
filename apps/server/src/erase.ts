@@ -15,11 +15,40 @@ const filesOf = {
 type Type = keyof typeof filesOf;
 const types = Object.keys(filesOf) as Type[];
 /** What the journal says about a row of `t`. */
-const line = (type: Type) => sql`jsonb_build_object('type', ${type}::text, 'id', t.id)`;
+const line = (type: Type | "household") => sql`jsonb_build_object('type', ${type}::text, 'id', t.id)`;
 const tableOf = (type: Type) => sql`app.${sql.identifier(type)}`;
 
 /** Thrown away 30 days ago, or erased by an owner, which is `-infinity`. */
 const isOver = sql`t.deleted_at < now() - interval '30 days'`;
+
+/**
+ * Erases the homes whose 30 days are over, in the same two steps as `emptyBins`. Whoever asked for a copy before
+ * the end still gets it, so those are made first.
+ */
+export async function eraseHomes(pool: Pool, storage: FileStorage, stopped?: AbortSignal): Promise<void> {
+  const db = drizzle(pool);
+  await db.execute(sql`
+    insert into app.journal (kind, object)
+    select 'erase', ${line("household")} from app.household t
+    where t.erase_after <= now() and not exists (select from app.journal j where j.kind = 'erase' and j.object = ${line("household")})
+  `);
+  const { rows } = await db.execute<{ id: string }>(sql`
+    select t.id from app.household t join app.journal j on j.kind = 'erase' and j.object = ${line("household")}
+    where t.erase_after <= now() and j.copied_at is not null
+      and not exists (select from app.file f where f.household_id = t.id and f.status = 'waiting')
+      and not exists (select from app.export e where e.household_id = t.id and e.status = 'waiting' and e.expires_at > now())
+    limit 1000
+  `);
+  for (const { id } of rows) {
+    if (stopped?.aborted) return;
+    try {
+      await eraseFiles(db, storage, sql`f.household_id = ${id}`);
+      await db.execute(sql`delete from app.household where id = ${id} and erase_after <= now()`);
+    } catch (error) {
+      log("a closed home stays", errorKind(error));
+    }
+  }
+}
 
 /**
  * Erases what nobody can bring back any more, with its files and its history. First the journal says so, and
@@ -56,9 +85,13 @@ export async function emptyBins(pool: Pool, storage: FileStorage, stopped?: Abor
   }
 }
 
-/** The stored file goes before its row, so that we never forget where one is. */
 async function erase(db: NodePgDatabase, storage: FileStorage, type: Type, id: string): Promise<void> {
-  const its = filesOf[type](sql`${id}::uuid`);
+  await eraseFiles(db, storage, filesOf[type](sql`${id}::uuid`));
+  await db.execute(sql`delete from ${tableOf(type)} t where t.id = ${id} and ${isOver}`);
+}
+
+/** The stored file goes before its row, so that we never forget where one is. */
+async function eraseFiles(db: NodePgDatabase, storage: FileStorage, its: SQL): Promise<void> {
   const { rows } = await db.execute<{ id: string; storage_key: string }>(
     sql`select f.id, f.storage_key from app.file f where ${its}`,
   );
@@ -66,5 +99,4 @@ async function erase(db: NodePgDatabase, storage: FileStorage, type: Type, id: s
     await storage.remove(file.storage_key);
     await db.execute(sql`delete from app.file where id = ${file.id}`);
   }
-  await db.execute(sql`delete from ${tableOf(type)} t where t.id = ${id} and ${isOver}`);
 }

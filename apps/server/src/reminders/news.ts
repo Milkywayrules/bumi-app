@@ -1,10 +1,15 @@
 import { brand, type Locale, type noticeCodes } from "@app/contract";
 import { loadMessages } from "@app/messages";
 import type { PoolClient } from "pg";
-import { createTranslator } from "use-intl/core";
+import { createFormatter, createTranslator } from "use-intl/core";
 import { harmless } from "./text.ts";
 
-type News = { code: (typeof noticeCodes)[number]; home: string; person: string | null };
+type News = {
+  code: Exclude<(typeof noticeCodes)[number], "home_stays_open">;
+  home: string;
+  person: string | null;
+  on: Date | null;
+};
 
 /**
  * The news of this row, or nothing when it is not true any more, or when this version has no words for it. An
@@ -13,7 +18,7 @@ type News = { code: (typeof noticeCodes)[number]; home: string; person: string |
 export async function newsOf(db: PoolClient, id: string): Promise<News | undefined> {
   // `mine` is the reader at that home, and `theirs` is whom the news is about.
   const { rows } = await db.query<News>(
-    `select n.notice ->> 'code' as code, h.name as home, p.name as person
+    `select n.notice ->> 'code' as code, h.name as home, p.name as person, h.erase_after as "on"
      from app.delivery n
        join app.household h on h.id = (n.notice ->> 'home')::uuid
        join app.membership mine on mine.household_id = h.id and mine.person_id = n.person_id
@@ -25,6 +30,7 @@ export async function newsOf(db: PoolClient, id: string): Promise<News | undefin
        when 'welcome_home' then lives
        when 'no_longer_in_home' then mine.left_at is not null
        when 'new_owner' then lives and theirs.role = 'owner' and theirs.left_at is null
+       when 'home_is_closing' then mine.approved_at is not null and mine.left_at is null and h.erase_after > now()
        when 'you_are_owner' then lives and mine.role = 'owner'
        else false end`,
     [id],
@@ -32,18 +38,25 @@ export async function newsOf(db: PoolClient, id: string): Promise<News | undefin
   return rows[0];
 }
 
+// That a home stays open is news only inside the app. As an email it could be the last word about a home that
+// closes again after it.
+
 /** An email with one piece of news. The names stand only inside, because a locked phone may show the subject. */
 export async function textOfNews(
-  { code, home, person }: News,
-  { locale, url, stopUrl }: { locale: Locale; url: string; stopUrl: string },
+  { code, home, person, on }: News,
+  { locale, timeZone, url, stopUrl }: { locale: Locale; timeZone: string; url: string; stopUrl: string },
 ): Promise<{ subject: string; text: string }> {
   const messages = await loadMessages[locale]();
   const t = createTranslator({ locale, messages, namespace: "mail.news" });
-  const names = { home: harmless(home), person: person ? harmless(person) : t("somebody") };
+  const values = {
+    home: harmless(home),
+    person: person ? harmless(person) : t("somebody"),
+    day: on ? createFormatter({ locale }).dateTime(on, { dateStyle: "long", timeZone }) : "",
+  };
   return {
     subject: t(`${code}.subject`),
     text: [
-      t(`${code}.text`, names),
+      t(`${code}.text`, values),
       t("open", { name: brand.name, url: `${url}/reminders` }),
       t("stop", { url: stopUrl }),
     ].join("\n\n"),

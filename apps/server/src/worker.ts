@@ -2,7 +2,7 @@ import { signOfLife } from "./alarm.ts";
 import { migrate } from "./db/migrate.ts";
 import { openPool } from "./db/pool.ts";
 import { openDownloads } from "./downloads/make.ts";
-import { emptyBins } from "./erase.ts";
+import { emptyBins, eraseHomes } from "./erase.ts";
 import { openFiles } from "./files/storage.ts";
 import { forgetUploads } from "./files/uploads.ts";
 import { log } from "./log.ts";
@@ -76,6 +76,7 @@ await start("worker", async () => {
     repeat("downloads", 30_000, downloads.make),
     repeat("old downloads", hour, downloads.clear),
     repeat("tidy", hour, () => tidy(pool)),
+    repeat("closed homes", hour, (stopped) => eraseHomes(pool, files, stopped)),
     repeat("bin", hour, (stopped) => emptyBins(pool, files, stopped)),
     repeat("uploads", hour, (stopped) => forgetUploads(pool, files, stopped)),
   ];

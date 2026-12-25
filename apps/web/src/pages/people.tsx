@@ -11,6 +11,7 @@ import { homeZone, phoneZone, todayAt, useWords } from "../say.ts";
 import { Trouble, useSave } from "../work.tsx";
 
 type Step = "makeOwner" | "stepDown" | "remove" | "leave";
+type Ending = "close" | "closeNow";
 
 /** Who lives in a home. Everybody sees the names, and an owner opens and closes the door. */
 export function People() {
@@ -33,7 +34,8 @@ function List({
 }) {
   const t = useTranslations("people");
   const [asked, setAsked] = useState<{ step: Step; member: Member } | null>(null);
-  const iOwn = home.role === "owner";
+  // A home that is closing can only be read, so nobody comes in and no role changes.
+  const iOwn = home.role === "owner" && !home.erasedOn;
   const waiting = members.filter(({ state }) => state === "waiting");
   const atHome = members.filter(({ state }) => state === "at_home");
   const owners = atHome.filter(({ role }) => role === "owner").length;
@@ -72,15 +74,16 @@ function List({
                       {button("remove", member)}
                     </>
                   )}
-                  {isMe && member.role === "owner" && owners > 1 && button("stepDown", member)}
+                  {iOwn && isMe && owners > 1 && button("stepDown", member)}
                   {isMe && atHome.length > 1 && button("leave", member)}
                 </Row>
               );
             })}
           </ul>
-          {!iOwn && <p className="text-ink-quiet">{t("ownerInvites")}</p>}
+          {home.role !== "owner" && !home.erasedOn && <p className="text-ink-quiet">{t("ownerInvites")}</p>}
         </section>
         {iOwn && <Invitations home={home} invitations={invitations} />}
+        {home.role === "owner" && <End home={home} isAlone={members.length === 1} />}
       </div>
       {asked && <Sure {...asked} name={nameOf(asked.member)} home={home} onClose={() => setAsked(null)} />}
     </Page>
@@ -210,6 +213,55 @@ function Invitations({
       )}
       <Trouble problem={problem} full={t("full")} />
       {token && <InviteDialog home={home} token={token} onClose={() => setToken(null)} />}
+    </section>
+  );
+}
+
+/** Closing the home, and opening it again. */
+function End({ home, isAlone }: { home: Home; isAlone: boolean }) {
+  const t = useTranslations("closing");
+  const [asked, setAsked] = useState<Ending | null>(null);
+  const { busy, problem, save } = useSave();
+  const values = { home: home.name };
+  if (home.erasedOn)
+    return (
+      <section className="grid gap-3">
+        <Heading>{t("title")}</Heading>
+        <p>{t("reopenText")}</p>
+        <div>
+          <Button
+            disabled={busy}
+            onClick={() => void save(() => api.reopenHome(home.id), t("reopened", values))}
+          >
+            {t("reopen")}
+          </Button>
+        </div>
+        <Trouble problem={problem} />
+      </section>
+    );
+  // Nobody else ever lived here, so nobody needs the 30 days.
+  const endings: Ending[] = isAlone ? ["close", "closeNow"] : ["close"];
+  return (
+    <section className="grid gap-3">
+      <Heading>{t("title")}</Heading>
+      <p>{t("text")}</p>
+      <div className="flex flex-wrap gap-2">
+        {endings.map((ending) => (
+          <Button key={ending} look="quiet" onClick={() => setAsked(ending)}>
+            {t(`${ending}.action`)}
+          </Button>
+        ))}
+      </div>
+      {asked && (
+        <SureDialog
+          title={t(`${asked}.title`, values)}
+          text={t(`${asked}.text`)}
+          action={t(`${asked}.action`)}
+          done={t(`${asked}.done`, values)}
+          work={() => api.closeHome(home.id, asked === "closeNow")}
+          onClose={() => setAsked(null)}
+        />
+      )}
     </section>
   );
 }

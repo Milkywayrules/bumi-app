@@ -132,6 +132,27 @@ export const en = {
       done: "You left {home}.",
     },
   },
+  closing: {
+    banner: "This home is closing. You can read everything until {day}, and then it is deleted.",
+    copy: "Get a copy",
+    title: "Close this home",
+    text: "When nobody needs the records of this home any more, you can close it.",
+    reopenText: "Changed your mind? Until the time is up, you can open this home again just as it was.",
+    reopen: "Open it again",
+    reopened: "{home} is open again.",
+    close: {
+      action: "Close this home",
+      title: "Close {home}?",
+      text: "For 30 days everybody here can still read and copy everything, but not change it. Reminders stop right away. After that all of it is deleted for good, receipts and photos included. Private things stay where they are.",
+      done: "{home} is closing. You can open it again within 30 days.",
+    },
+    closeNow: {
+      action: "Delete it now",
+      title: "Delete {home} now?",
+      text: "All records, receipts and photos of this home disappear right away, and nobody can bring them back. What is in your private space stays.",
+      done: "{home} is deleted.",
+    },
+  },
   charge: {
     me: "You",
     somebody: "Somebody",
@@ -244,11 +265,14 @@ export const en = {
       no_longer_in_home: "You were removed from {home}.",
       new_owner: "{person} is now an owner of {home} too.",
       you_are_owner: "You are now an owner of {home} too.",
+      home_is_closing: "{home} is closing. You can still read everything until {day}.",
+      home_stays_open: "{home} stays open after all.",
     },
     somebody: "Somebody",
     thatHome: "a home",
     who: "See who is here",
     openHome: "Open this home",
+    takeCopy: "Get a copy",
   },
   things: {
     title: "Everything",
@@ -697,6 +721,10 @@ export const en = {
       you_are_owner: {
         subject: "You are now an owner",
         text: "You are now an owner of {home} too. You can decide who lives there, and you can close the home.",
+      },
+      home_is_closing: {
+        subject: "A home is closing",
+        text: "The owner is closing {home}. You can still read everything and download a copy until {day}. After that it is all deleted.",
       },
       somebody: "Somebody",
       open: "See it in {name}: {url}",

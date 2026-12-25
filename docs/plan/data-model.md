@@ -160,7 +160,7 @@ A broken channel shows a notice in the app, and the message goes to the next wor
 | --- | --- | --- |
 | A thing, schedule, entry or proof in the bin | 30 days. An owner can empty the bin earlier | Files first, then the row and its history |
 | A person leaves or is removed | Nothing | Access, AI connections and messages stop in the same transaction. A copy, frozen at that moment, waits as a download for 30 days, see below |
-| A household | 30 days, read-only, and everybody is told. At once only if nobody else was at home in the last 30 days | Everything is erased, after all downloads are made |
+| A household | 30 days, read-only, and everybody is told, also by email. An owner can open it again until then. At once only if nobody else was at home in the last 30 days | Nobody sees it from that moment. The worker erases everything, after all downloads are made |
 | The extra on a logo | Two days after its event | Cleared, so that it says nothing about somebody's belief for longer |
 | An account | Nothing | Everything stops at once, see below. An owner first passes the home on or closes it |
 
@@ -169,7 +169,7 @@ Rules for the worker that erases:
 - The stored file goes first, then its row, then the thing. The database refuses another order.
 - A refused upload counts as thrown away until the worker clears it after a day. `share_thing` erases such a file instead of taking it along.
 - What is erased also leaves `event`, with everything under it. A trigger does this.
-- `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. `ops` copies each row to the storage for backups, and the worker erases only after that copy exists. A restore reads the list **from there** and repeats it before the server starts: what was erased goes to the bin as erased, and the worker does the rest. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
+- `journal` lists every erasure, leaving, switched-off connection and withdrawn agreement, with ids only. `ops` copies each row to the storage for backups, and the worker erases only after that copy exists. A restore reads the list **from there** and repeats it before the server starts: what was erased goes to the bin as erased, and the worker does the rest. A closed home whose time was over is over again. A leaving counts only if `joined_at` is older than the entry, because the person may have come back. Repeating makes no notices, downloads or new entries.
 - Backups end after 35 days, and the privacy text says so.
 
 **A download** is one ZIP with `index.html` for people, `data.json` for programs and the proofs. Everybody at home can ask for one, also while the home is closing, and of their private space too. The worker makes it within a minute or a few and sends it to the storage for proofs while it is made. It waits 30 days, a newer one of the same home takes its place, and opening it asks for a fresh code. What is in the bin is not in it, and neither is anybody who was never let in. A home holds 20,000 entries and 10,000 files at most, so that a copy and the memory of the worker stay small enough. Above 20 MB of text the copy fails and says so. What somebody erases later stays in the copies that others already have.

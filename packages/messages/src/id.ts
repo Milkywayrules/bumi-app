@@ -137,6 +137,27 @@ export const id = {
       done: "Kamu sudah keluar dari {home}.",
     },
   },
+  closing: {
+    banner: "Rumah ini ditutup. Isinya masih bisa dibaca sampai {day}, lalu dihapus.",
+    copy: "Ambil salinan",
+    title: "Tutup rumah",
+    text: "Kalau catatan rumah ini tidak dipakai lagi, kamu bisa menutupnya.",
+    reopenText: "Berubah pikiran? Sebelum waktunya habis, rumah ini masih bisa dibuka lagi seperti semula.",
+    reopen: "Buka lagi rumah ini",
+    reopened: "{home} dibuka lagi.",
+    close: {
+      action: "Tutup rumah ini",
+      title: "Tutup {home}?",
+      text: "Selama 30 hari isinya masih bisa dibaca dan disalin semua penghuni, tapi tidak bisa diubah. Pengingatnya langsung berhenti. Setelah itu semuanya dihapus selamanya, termasuk struk dan foto. Yang ada di ruang pribadi tidak ikut terhapus.",
+      done: "{home} ditutup. Kamu masih bisa membukanya lagi dalam 30 hari.",
+    },
+    closeNow: {
+      action: "Hapus sekarang",
+      title: "Hapus {home} sekarang?",
+      text: "Semua catatan, struk dan foto di rumah ini langsung hilang dan tidak bisa dikembalikan. Yang ada di ruang pribadimu tidak ikut terhapus.",
+      done: "{home} sudah dihapus.",
+    },
+  },
   charge: {
     me: "Kamu",
     somebody: "Seseorang",
@@ -249,11 +270,14 @@ export const id = {
       no_longer_in_home: "Kamu sudah dikeluarkan dari {home}.",
       new_owner: "{person} sekarang juga pemilik {home}.",
       you_are_owner: "Kamu sekarang juga pemilik {home}.",
+      home_is_closing: "{home} ditutup. Isinya masih bisa dibaca sampai {day}.",
+      home_stays_open: "{home} tidak jadi ditutup.",
     },
     somebody: "Seseorang",
     thatHome: "salah satu rumah",
     who: "Lihat penghuni",
     openHome: "Buka rumahnya",
+    takeCopy: "Ambil salinan",
   },
   things: {
     title: "Semua",
@@ -699,6 +723,10 @@ export const id = {
       you_are_owner: {
         subject: "Kamu sekarang pemilik rumah",
         text: "Kamu sekarang juga pemilik {home}. Kamu bisa mengatur siapa yang tinggal di sana, dan bisa menutup rumahnya.",
+      },
+      home_is_closing: {
+        subject: "Sebuah rumah akan ditutup",
+        text: "{home} ditutup oleh pemiliknya. Kamu masih bisa membaca isinya dan mengunduh salinannya sampai {day}. Setelah itu semuanya dihapus.",
       },
       somebody: "Seseorang",
       open: "Lihat di {name}: {url}",

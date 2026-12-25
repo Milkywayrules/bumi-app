@@ -6,6 +6,7 @@ import { bodyLimit } from "hono/body-limit";
 import { binCommands } from "../commands/bin.ts";
 import { historyCommands } from "../commands/history.ts";
 import { homeCommands } from "../commands/at-home.ts";
+import { closingCommands } from "../commands/closing.ts";
 import { datesCommands } from "../commands/dates.ts";
 import { entriesCommands } from "../commands/entries.ts";
 import { downloadsCommands } from "../commands/downloads.ts";
@@ -106,6 +107,7 @@ export function createApp(needs: Needs): OpenAPIHono<Env> {
   historyCommands(atHome);
   binCommands(atHome);
   shareCommands(homes);
+  closingCommands(atHome, mustBeFresh);
 
   app.notFound((c) => refuse(c, new Refusal("not_found")));
   app.onError((error, c) => {

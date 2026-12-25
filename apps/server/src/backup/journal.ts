@@ -17,7 +17,7 @@ const row = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("erase"),
     at,
-    object: z.object({ type: z.enum(["thing", "schedule", "entry", "file"]), id: z.uuid() }),
+    object: z.object({ type: z.enum(["thing", "schedule", "entry", "file", "household"]), id: z.uuid() }),
   }),
   z.object({ kind: z.literal("leave"), at, object: z.object({ home: z.uuid(), person: z.uuid() }) }),
   z.object({ kind: z.enum(["disconnect", "withdraw"]), at, object: z.object({ id: z.uuid() }) }),
@@ -128,6 +128,9 @@ ${["thing", "schedule", "entry", "file"]
   where said.kind = 'erase' and said.object ->> 'type' = '${type}' and t.id = (said.object ->> 'id')::uuid;`,
   )
   .join("\n")}
+-- Its time was over, so nobody sees it from the first moment, and the worker does the rest.
+update app.household h set deleted_at = coalesce(deleted_at, now()), erase_after = '-infinity' from said
+  where said.kind = 'erase' and said.object ->> 'type' = 'household' and h.id = (said.object ->> 'id')::uuid;
 -- Somebody can have come back later.
 update app.membership m set left_at = said.at, was_home_until = case when approved_at is null then was_home_until else said.at end
   from said where said.kind = 'leave' and household_id = (said.object ->> 'home')::uuid and person_id = (said.object ->> 'person')::uuid

@@ -23,7 +23,7 @@ const oneMember = inHome.extend({ personId: id });
 const oneInvitation = inHome.extend({ invitationId: id });
 
 const hashOf = (token: string) => createHash("sha256").update(Buffer.from(token, "base64url")).digest();
-const mustOwn = ({ home }: AtHome) => {
+export const mustOwn = ({ home }: AtHome) => {
   if (home.role !== "owner") throw new Refusal("not_allowed");
 };
 
@@ -262,7 +262,7 @@ async function mustChange(
 }
 
 /** The rules about owners live in the database, where nobody can go around them. This gives them a code. */
-async function notForMe<T>(work: PromiseLike<T>): Promise<T> {
+export async function notForMe<T>(work: PromiseLike<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {

@@ -230,7 +230,11 @@ async function takeInside(
           .where(eq(deliveries.id, row.id));
         return "skipped";
       }
-      payload = { to: reader.email, ...(await textOfNews(news, words)), stopUrl };
+      payload = {
+        to: reader.email,
+        ...(await textOfNews(news, { ...words, timeZone: reader.timeZone })),
+        stopUrl,
+      };
     }
   } else if (payload) {
     // These words are from an earlier try and cannot change any more. On another day they would be wrong, and
