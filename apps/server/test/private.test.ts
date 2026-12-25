@@ -242,7 +242,7 @@ test("anybody can keep a private copy, and the shared one stays as it is", async
 test("two people go separate ways, and neither can touch what the other has", async () => {
   const { sari, bagas, home, shared, add, open, pay } = await start();
   const listrik = await add(shared);
-  const [air, kos] = [await add(shared), await add(shared)];
+  const [air, kos] = [await add(shared, monthly, { title: "Air bulanan" }), await add(shared)];
   await pay(
     shared,
     (await open(sari, shared)).find((date: Dated) => date.thing.id === listrik.id),
@@ -270,6 +270,12 @@ test("two people go separate ways, and neither can touch what the other has", as
   const his = `/homes/${made.id}`;
   const { items } = await ok(bagas, "GET", `${his}/things`);
   expect(items).toMatchObject([{ note: "nomor 77" }, { note: "nomor 77" }]);
+  const titles = items.map(async (one: { id: string }) =>
+    (await ok(bagas, "GET", `${his}/things/${one.id}`)).schedules.map(
+      ({ title }: { title: string }) => title,
+    ),
+  );
+  expect((await Promise.all(titles)).toSorted()).toEqual([["Air bulanan"], ["Tagihan"]]);
   // Each goes on where it stood: one month is paid already, and the payment itself stays behind.
   expect(daysOf(await open(bagas, his))).toEqual(daysOf(await open(bagas, shared)));
   expect((await ok(bagas, "GET", `${his}/entries`)).items).toEqual([]);
@@ -288,6 +294,20 @@ test("two people go separate ways, and neither can touch what the other has", as
   await ok(bagas, "POST", `/homes/${home.id}/members/${bagasId}/leave`);
   expect(await codeOf(bagas, "POST", `${shared}/copy`, { ...make, clientId: uuid() })).toBe("not_found");
   expect((await ok(bagas, "GET", "/homes")).items).toHaveLength(2);
+});
+
+test("a copy with far too many open dates is refused before it holds anybody up", async () => {
+  const { sari, shared, add } = await start();
+  const thing = await add(shared);
+  await query(
+    adminUrl,
+    `insert into app.occurrence (household_id, schedule_id, rule_version, seq, due_on)
+     select household_id, id, 1, 1000 + nr, date '2020-01-01' + nr from app.schedule, generate_series(1, ${limits.datesCopied}) nr
+     where thing_id = '${thing.id}'`,
+  );
+  expect(await codeOf(sari, "POST", `${shared}/copy`, homeWith(thing.id))).toBe("full");
+  expect(await codeOf(sari, "POST", `${shared}/things/${thing.id}/copy`, { clientId: uuid() })).toBe("full");
+  expect((await ok(sari, "GET", "/homes")).items).toHaveLength(2);
 });
 
 test("a private space makes no home, and nobody has more than 20", async () => {

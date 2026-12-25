@@ -230,7 +230,7 @@ export const en = {
     none: "There is nothing to copy from {home} yet.",
     needsOne: "Turn on at least one.",
     go: "Make the new home",
-    full: "You already have 20 homes. Leave one first, or close one you don't use.",
+    full: "This doesn't fit: you have 20 homes already, or too many dates are still open. Close a home you don't use, or copy fewer things.",
     done: "{home} is ready, and it is the one you see now.",
   },
   closing: {

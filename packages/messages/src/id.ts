@@ -232,7 +232,7 @@ export const id = {
     none: "Belum ada yang bisa disalin dari {home}.",
     needsOne: "Nyalakan paling sedikit satu.",
     go: "Buat rumah baru",
-    full: "Rumahmu sudah 20. Keluar dulu dari salah satunya, atau tutup yang tidak dipakai.",
+    full: "Belum bisa, karena rumahmu sudah 20 atau tanggal yang belum beres terlalu banyak. Tutup rumah yang tidak dipakai, atau kurangi yang disalin.",
     done: "{home} sudah jadi dan sekarang terbuka di sini.",
   },
   closing: {

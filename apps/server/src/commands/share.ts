@@ -1,5 +1,6 @@
 import { copyHome, copyThing, home as homeAnswer, id, limits, placeOfThing, shareThing } from "@app/contract";
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import type { Db } from "../db/as-person.ts";
 import { entries, events, files, households, occurrences, schedules, things } from "../db/tables.ts";
 import { Refusal } from "../http/refusal.ts";
 import type { DateRow, ScheduleRow } from "../planning.ts";
@@ -203,14 +204,7 @@ async function copyTo({ db }: AtHome, to: AtHome, copies: Copy[]): Promise<Map<s
     .from(schedules)
     .where(and(inArray(schedules.thingId, [...newId.keys()]), isNull(schedules.deletedAt)))
     .orderBy(asc(schedules.id));
-  const old = before.map((schedule) => schedule.id);
-  const dates = Map.groupBy(
-    await db
-      .select(columnsToCopy)
-      .from(occurrences)
-      .where(and(inArray(occurrences.scheduleId, old), ne(occurrences.status, "replaced"))),
-    ({ scheduleId }) => scheduleId,
-  );
+  const dates = Map.groupBy(await datesToCopy(db, before), ({ scheduleId }) => scheduleId);
   // Without an open date it is paid for good, and a copy would ask for it once more.
   const going = before
     .filter((schedule) => dates.get(schedule.id)?.some(isOpen))
@@ -249,7 +243,7 @@ async function copyTo({ db }: AtHome, to: AtHome, copies: Copy[]): Promise<Map<s
       status: "open" as const,
     }));
     const scheduleId = scheduleIds.get(clientId)!;
-    return [...lastClosed(schedule.mode, all), ...ahead].map((date) => ({
+    return [...all.filter((date) => !isOpen(date)).map(closedDay(schedule.mode)), ...ahead].map((date) => ({
       ...date,
       householdId,
       scheduleId,
@@ -257,6 +251,30 @@ async function copyTo({ db }: AtHome, to: AtHome, copies: Copy[]): Promise<Map<s
   });
   for (const part of inParts(goingOn)) await db.insert(occurrences).values(part);
   return newId;
+}
+
+/** The open dates and the last closed one of each schedule. Old ones are not read, because there can be many. */
+async function datesToCopy(db: Db, from: ScheduleRow[]): Promise<CopiedDate[]> {
+  const ids = from.map((schedule) => schedule.id);
+  const open = and(inArray(occurrences.scheduleId, ids), eq(occurrences.status, "open"));
+  // Counted first. A bill for every day that nobody pays has hundreds.
+  if ((await db.$count(occurrences, open)) > limits.datesCopied)
+    throw new Refusal("full", { params: { most: limits.datesCopied } });
+  const day = sql`case when ${schedules.mode} in ('from_completion', 'estimated')
+    then coalesce(${occurrences.settledOn}, ${occurrences.dueOn}) else ${occurrences.dueOn} end`;
+  const closed = await db
+    .selectDistinctOn([occurrences.scheduleId], columnsToCopy)
+    .from(occurrences)
+    .innerJoin(schedules, eq(schedules.id, occurrences.scheduleId))
+    .where(
+      and(
+        inArray(occurrences.scheduleId, ids),
+        inArray(occurrences.status, ["done", "skipped"]),
+        sql`${day} is not null`,
+      ),
+    )
+    .orderBy(occurrences.scheduleId, sql`${day} desc`, desc(occurrences.id));
+  return [...closed, ...(await db.select(columnsToCopy).from(occurrences).where(open))];
 }
 
 const columnsToCopy = {
@@ -294,15 +312,12 @@ const planned = ({
  * says nothing about a payment, because that stays behind. Upkeep counts from the day of the work, as `plan`
  * does, so there it is that day.
  */
-function lastClosed(mode: ScheduleRow["mode"], dates: CopiedDate[]) {
-  const fromTheWork = mode === "from_completion" || mode === "estimated";
-  const closed = dates
-    .filter(({ status }) => status === "done" || status === "skipped")
-    .map((date) => (fromTheWork ? { ...date, dueOn: date.settledOn ?? date.dueOn } : date))
-    .filter(({ dueOn }) => dueOn !== null)
-    .toSorted((a, b) => a.dueOn!.localeCompare(b.dueOn!));
-  return closed.slice(-1).map((date) => ({ ...planned(date), needsDate: false, status: "skipped" as const }));
-}
+const closedDay = (mode: ScheduleRow["mode"]) => (date: CopiedDate) => ({
+  ...planned(date),
+  dueOn: mode === "from_completion" || mode === "estimated" ? (date.settledOn ?? date.dueOn) : date.dueOn,
+  needsDate: false,
+  status: "skipped" as const,
+});
 
 /** Erases what somebody threw away under this thing, as "Hapus selamanya" does. */
 async function eraseBinOf({ db }: AtHome, thingId: string): Promise<void> {
