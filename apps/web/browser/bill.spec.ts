@@ -41,7 +41,7 @@ test("an electricity bill is added, reminded and paid with its photo", async ({ 
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mau diingatkan soal apa dulu?");
   await looksRight(page);
-  await page.getByRole("link", { name: "Listrik" }).click();
+  await page.getByRole("link", { name: "Listrik", exact: true }).click();
   await expect(page.getByLabel("Jatuh tempo berikutnya")).toHaveValue("2027-01-20");
   await page.getByLabel("Biasanya berapa?").fill("450000");
   await looksRight(page);

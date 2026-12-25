@@ -2,7 +2,7 @@
 import type { Locale } from "@app/contract";
 import { id } from "./id.ts";
 
-type Sentences<T> = { readonly [Key in keyof T]: T[Key] extends string ? string : Sentences<T[Key]> };
+export type Sentences<T> = { readonly [Key in keyof T]: T[Key] extends string ? string : Sentences<T[Key]> };
 
 /** The shape that every language has to fill. A missing sentence is a type error. */
 export type Messages = Sentences<typeof id>;

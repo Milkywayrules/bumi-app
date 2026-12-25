@@ -1,18 +1,10 @@
-import {
-  type Day,
-  doubtAbout,
-  type Doubt,
-  provinceRules,
-  type ScheduleRule,
-  templateOn,
-  vehicleTaxDates,
-} from "@app/contract";
+import { type Day, provinceRules, templateOn, vehicleTaxDates } from "@app/contract";
 import { Choice, TextField } from "@app/ui";
-import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { useWords } from "../say.ts";
 import { NumberField, useAmounts } from "./amount-field.tsx";
 import type { VehicleName } from "./choose-bill.tsx";
+import { useRules } from "./rules.ts";
 
 const work = ["oil", "service"] as const;
 type Work = (typeof work)[number];
@@ -48,86 +40,18 @@ export function ProvinceField({ value, onChange }: { value: Province; onChange: 
   );
 }
 
-type Typed = { day: Day; km: string; everyN: string; everyKm: string };
-
-/** What somebody types about the rules of one vehicle, and what the server gets of it. */
+/** What somebody types about the rules of one vehicle. */
 export function useVehicleRules(what: VehicleName, today: Day, province: Province) {
   const t = useTranslations("vehicle");
-  const { readWhole: read, write } = useAmounts();
-  const templateOf = (name: RuleName) => templateOn(templateIdOf(what, name), today)!;
-  // The same ids again after a lost answer.
-  const [ids] = useState(() => Object.fromEntries(ruleNames.map((name) => [name, crypto.randomUUID()])));
-  const [typed, setTyped] = useState(
-    () =>
-      Object.fromEntries(
-        ruleNames.map((name) => {
-          const { everyN, everyKm } = templateOf(name);
-          return [name, { day: "", km: "", everyN: write(everyN), everyKm: write(everyKm) }];
-        }),
-      ) as Record<RuleName, Typed>,
-  );
-  const [tried, setTried] = useState(false);
-  const [doubted, setDoubted] = useState<string | null>(null);
-
-  const doubtOf = (name: RuleName): Doubt | null => {
-    const { day } = typed[name];
-    return day ? doubtAbout({ mode: templateOf(name).mode, anchorDate: day }, today) : null;
-  };
-  // What somebody confirmed is confirmed for these days only.
-  const daysOf = (chosen: readonly RuleName[]) => chosen.map((name) => typed[name].day).join(" ");
-  const isWhole = (name: RuleName) => {
-    const { day, km, everyN, everyKm } = typed[name];
-    return (
-      day !== "" &&
-      (!isWork(name) || (read(everyN) !== null && (read(km) === null || read(everyKm) !== null)))
-    );
-  };
-  const ruleOf = (name: RuleName): ScheduleRule => {
-    const { day, km, everyN, everyKm } = typed[name];
-    const { mode, ...template } = templateOf(name);
-    if (isWork(name)) {
-      const anchorKm = read(km);
-      return {
-        mode: "from_completion",
-        anchorDate: day,
-        everyN: read(everyN),
-        everyUnit: "month",
-        // Without a start there is nothing to count the kilometres from.
-        ...(anchorKm === null ? { anchorKm: null, everyKm: null } : { anchorKm, everyKm: read(everyKm) }),
-      };
-    }
-    const every = { everyN: template.everyN, everyUnit: template.everyUnit };
-    if (mode === "from_document") return { mode, anchorDate: day, ...every };
-    const anchorDate = name === "vehicle-tax" ? vehicleTaxDates(day, provinceCode(province)).dueOn : day;
-    return { mode: "fixed", anchorDate, ...every, endsOn: null };
-  };
-
-  return {
-    typed,
-    tried,
+  const rules = useRules<RuleName>({
+    names: ruleNames,
     today,
-    province,
-    change: (name: RuleName, values: Partial<Typed>) =>
-      setTyped((before) => ({ ...before, [name]: { ...before[name], ...values } })),
-    /** Whether these can be saved. The first time with a strange day, the page asks again. */
-    canSave: (chosen: readonly RuleName[]) => {
-      setTried(true);
-      if (!chosen.every(isWhole)) return false;
-      if (!chosen.some(doubtOf) || doubted === daysOf(chosen)) return true;
-      setDoubted(daysOf(chosen));
-      return false;
-    },
-    doubtOf: (name: RuleName, chosen: readonly RuleName[]) =>
-      doubted === daysOf(chosen) ? doubtOf(name) : null,
-    scheduleOf: (name: RuleName) => ({
-      clientId: ids[name]!,
-      template: templateOf(name).id,
-      title: t(`rules.${name}`),
-      rule: ruleOf(name),
-      remindDays: [...templateOf(name).remindDays],
-      thenWeekly: templateOf(name).thenWeekly,
-    }),
-  };
+    templateOf: (name) => templateOn(templateIdOf(what, name), today)!,
+    titleOf: (name) => t(`rules.${name}`),
+    anchorOf: (name, day) =>
+      name === "vehicle-tax" ? vehicleTaxDates(day, provinceCode(province)).dueOn : day,
+  });
+  return { ...rules, province };
 }
 
 type Props = {

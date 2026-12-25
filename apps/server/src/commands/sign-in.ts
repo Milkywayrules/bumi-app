@@ -10,7 +10,7 @@ import {
   signIn,
   timeZone as knownZone,
 } from "@app/contract";
-import { loadMessages } from "@app/messages";
+import { allMessages } from "@app/messages/server";
 import { isAPIError } from "better-auth/api";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { eq } from "drizzle-orm";
@@ -142,7 +142,7 @@ export function signInCommands(
     if (!(await takeEmail(auth, "code", mailPerDay))) {
       return log("code not sent", { why: "no emails left for today" });
     }
-    const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.code" });
+    const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.code" });
     const values = { code, name: brand.name };
     await sendMail({ to: email, subject: t("subject", values), text: t("text", values), key: randomUUID() });
   }

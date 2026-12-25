@@ -1,4 +1,13 @@
-import { addDays, type Day, type DueDate, daysBetween, type Home, type Locale } from "@app/contract";
+import {
+  addDays,
+  type Day,
+  dayMeans,
+  type DueDate,
+  daysBetween,
+  type Home,
+  type Locale,
+  type Message,
+} from "@app/contract";
 import { useFormatter, useTranslations } from "use-intl";
 
 const at = (day: Day) => new Date(`${day}T00:00:00Z`);
@@ -54,21 +63,28 @@ export function useWords() {
     shortDay: (day: Day) =>
       format.dateTime(at(day), { ...utc, day: "numeric", month: "short", year: "numeric" }),
     month: (day: Day) => format.dateTime(at(day), { ...utc, month: "long" }),
-    /** Such as "besok" or "telat 4 hari". */
-    when: (day: Day | null, today: Day) => {
+    /** Such as "jatuh tempo besok", "telat 4 hari" or "kira-kira habis besok". */
+    when: (date: SomeDate, today: Day) => {
+      const { day } = date;
       if (day === null) return t("unknown");
+      const means = meaningOf(date);
       const left = daysBetween(today, day);
-      if (left < 0) return t("late", { days: -left });
-      if (left === 0) return t("today");
-      if (left === 1) return t("tomorrow");
+      if (left < 0) return t(`${means}.late`, { days: -left });
+      if (left === 0) return t(`${means}.today`);
+      if (left === 1) return t(`${means}.tomorrow`);
       return left <= 30
-        ? t("soon", { days: left })
-        : t("later", {
+        ? t(`${means}.soon`, { days: left })
+        : t(`${means}.later`, {
             day: format.dateTime(at(day), { ...utc, day: "numeric", month: "long", ...year(day) }),
           });
     },
   };
 }
+
+/** A date with its schedule, or one in an old reminder, which has only the parts that say what it means. */
+type SomeDate = Pick<DueDate, "day"> &
+  (Pick<DueDate, "schedule"> | Pick<Message["dates"][number], "mode" | "template">);
+const meaningOf = (date: SomeDate) => dayMeans("schedule" in date ? date.schedule : date);
 
 /** What a date asks for: what stands on the bill, else the usual amount, without what is paid already. */
 export function askedFor({ billedIdr, schedule, paidIdr }: DueDate): number | null {
@@ -79,8 +95,11 @@ export function askedFor({ billedIdr, schedule, paidIdr }: DueDate): number | nu
 /** From here on a bill is something to do now, and before it is only good to know. */
 export const soonDays = 7;
 
-export const isLate = ({ day, status }: Pick<DueDate, "day" | "status">, today: Day) =>
+export const isOver = ({ day, status }: Pick<DueDate, "day" | "status">, today: Day) =>
   status === "open" && day !== null && day < today;
+/** Nobody is late because a warranty ended or a token ran out. */
+export const isLate = (date: SomeDate & Pick<DueDate, "status">, today: Day) =>
+  isOver(date, today) && meaningOf(date) === "due";
 
 /**
  * Kilometres or months. An odometer can show a tenth, and it does not count: "12.345,6" and "12345.6" are 12,345.

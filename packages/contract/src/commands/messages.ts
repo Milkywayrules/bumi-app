@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { telegramText } from "../agreements.ts";
+import { scheduleModes } from "../dates/index.ts";
 import { id, listOf, localDate, moment, shortText, templateId } from "../values.ts";
 import { thingKinds } from "./things.ts";
 
@@ -16,6 +17,8 @@ export const message = z.object({
       homeId: id,
       thing: z.object({ id, name: shortText, kind: z.enum(thingKinds), template: templateId.nullable() }),
       title: shortText,
+      mode: z.enum(scheduleModes),
+      template: templateId.nullable(),
       day: localDate.nullable(),
       status: z.enum(["open", "done", "skipped"]),
     }),

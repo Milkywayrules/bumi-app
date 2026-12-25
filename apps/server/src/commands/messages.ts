@@ -273,6 +273,8 @@ async function datesIn(db: Db, messageIds: string[]) {
       homeId: occurrences.householdId,
       thing: { id: things.id, name: things.name, kind: things.kind, template: things.template },
       title: schedules.title,
+      mode: schedules.mode,
+      template: schedules.template,
       day: theDay,
       status: occurrences.status,
     })

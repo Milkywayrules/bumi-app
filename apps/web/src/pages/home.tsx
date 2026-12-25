@@ -5,7 +5,7 @@ import { useTranslations } from "use-intl";
 import { Heading, Page, PageTitle } from "../page.tsx";
 import { ChooseBill } from "../parts/choose-bill.tsx";
 import { Claim } from "../parts/claim.tsx";
-import { useDateName, useFinishLabel } from "../parts/date-name.ts";
+import { hasRules, useDateName, useFinishLabel } from "../parts/date-name.ts";
 import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { useToThing } from "../parts/to-thing.tsx";
@@ -94,7 +94,7 @@ function Attention({ overview, members, unread }: { overview: Together; members:
   const finishLabel = useFinishLabel();
   const thing = nameOf(nearest);
   const lead =
-    isNear || nearest.day === null ? t("lead", { thing, when: words.when(nearest.day, today) }) : t("clear");
+    isNear || nearest.day === null ? t("lead", { thing, when: words.when(nearest, today) }) : t("clear");
   const toThing = linkTo(nearest.homeId, nearest.thing.id);
   const household = householdOf(nearest.homeId);
 
@@ -107,8 +107,8 @@ function Attention({ overview, members, unread }: { overview: Together; members:
           !isNear && nearest.day !== null
             ? t("clearText", { thing, day: words.day(nearest.day) })
             : amount === null
-              ? // The name of a vehicle's date says it already.
-                nearest.thing.kind !== "vehicle" && nearest.schedule.title
+              ? // The name of a date with its own rule says it already.
+                !hasRules(nearest.thing) && nearest.schedule.title
               : t("asks", { title: nearest.schedule.title, amount: words.money(amount) }),
           isNear && household.several && household.whoFor(nearest),
           isPrivate(nearest.homeId) && onlyMe,

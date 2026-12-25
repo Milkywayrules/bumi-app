@@ -108,7 +108,15 @@ function ShareDialog({
           onChange={setKeep}
         />
         <p className="text-ink-quiet">
-          {t(keep === "everything" && details.plate ? "texts.everythingWithPlate" : `texts.${keep}`)}
+          {t(
+            keep !== "everything"
+              ? `texts.${keep}`
+              : details.plate
+                ? "texts.everythingWithPlate"
+                : details.brand || details.room || details.boughtOn
+                  ? "texts.everythingWithDetails"
+                  : "texts.everything",
+          )}
         </p>
         {partPaid && keep === "fresh_start" && <p>{t("partPaid", { home })}</p>}
       </div>

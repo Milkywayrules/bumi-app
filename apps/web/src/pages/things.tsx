@@ -4,13 +4,13 @@ import { Link, useLoaderData } from "@tanstack/react-router";
 import { useFormatter, useTranslations } from "use-intl";
 import type { Placed } from "../api.ts";
 import { Heading, Page } from "../page.tsx";
-import { isWork, useDateName, useFinishLabel } from "../parts/date-name.ts";
+import { hasRules, useDateName, useFinishLabel, wayOf } from "../parts/date-name.ts";
 import { useHouseholds } from "../parts/household.ts";
 import { usePay } from "../parts/pay.tsx";
 import { usePrivate } from "../parts/private.ts";
 import { useToThing } from "../parts/to-thing.tsx";
 import type { HomeDate, Together } from "../parts/together.ts";
-import { askedFor, isLate, useWords } from "../say.ts";
+import { askedFor, isLate, isOver, useWords } from "../say.ts";
 
 export function Things() {
   const t = useTranslations("things");
@@ -94,9 +94,9 @@ function List({ all, overview, dates, members }: Data) {
               name={thing.name}
               detail={
                 date
-                  ? thing.kind === "vehicle"
-                    ? `${date.schedule.title}, ${words.when(date.day, today)}`
-                    : words.when(date.day, today)
+                  ? hasRules(thing)
+                    ? `${date.schedule.title}, ${words.when(date, today)}`
+                    : words.when(date, today)
                   : t("noDate")
               }
               state={date && isLate(date, today) ? "late" : undefined}
@@ -105,7 +105,7 @@ function List({ all, overview, dates, members }: Data) {
               link={linkTo(thing.homeId, thing.id)}
               action={
                 date &&
-                isLate(date, today) && (
+                isOver(date, today) && (
                   <Button look="quiet" wide onClick={() => pay.ask(date)}>
                     {finishLabel(date)}
                   </Button>
@@ -138,7 +138,8 @@ function Money({ dates }: { dates: DueDate[] }) {
   for (const date of dates) {
     const amount = askedFor(date);
     // Nobody can say before what new oil will cost, so that is no bill without an amount.
-    if (amount === null && !isWork(date)) unknown.set(date.schedule.id, nameOf(date));
+    if (amount === null && !["work", "ends"].includes(wayOf(date.schedule)))
+      unknown.set(date.schedule.id, nameOf(date));
     if (!amount) continue;
     const { id } = date.schedule;
     const name = nameOf(date);

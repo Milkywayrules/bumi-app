@@ -24,17 +24,8 @@ type Props = {
   onAsk: (date: DueDate, what: Ask) => void;
 };
 
-/** The next date of each rule: the tax, the oil, the service. */
-export function VehicleDates({
-  homeId,
-  today,
-  dates,
-  province,
-  household,
-  canShare,
-  onFinish,
-  onAsk,
-}: Props) {
+/** The next date of each rule: the tax and the oil, or the cleaning and the warranty. */
+export function RuleDates({ homeId, today, dates, province, household, canShare, onFinish, onAsk }: Props) {
   const t = useTranslations("vehicle");
   const thing = useTranslations("thing");
   const pay = useTranslations("pay");
@@ -55,7 +46,7 @@ export function VehicleDates({
         return (
           <li key={id} className="grid gap-2 rounded-card bg-raised p-4">
             <h3 className="text-lg font-bold">{schedule.title}</h3>
-            {day && <Status state={isLate(date, today) ? "late" : "soon"}>{words.when(day, today)}</Status>}
+            {day && <Status state={isLate(date, today) ? "late" : "soon"}>{words.when(date, today)}</Status>}
             {needsDate && <p>{pay("newDueMissing")}</p>}
             {day && (
               <p>

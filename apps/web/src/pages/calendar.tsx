@@ -24,7 +24,7 @@ export function Calendar() {
   const linkTo = useToThing();
   const nameOf = useDateName();
 
-  const say = (date: DueDate) => (date.status === "open" ? words.when(date.day, today) : t("paid"));
+  const say = (date: DueDate) => (date.status === "open" ? words.when(date, today) : t("paid"));
   const marks: Record<Day, DayMark[]> = {};
   for (const date of dates) {
     const state: State = date.status !== "open" ? "done" : isLate(date, today) ? "late" : "soon";

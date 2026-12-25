@@ -179,7 +179,7 @@ export async function finishDate(
     // and one from years ago is more likely a slip than a cylinder that lasted that long.
     const { anchorDate } = schedule;
     const isFirst = purchases.length === 0 && !dates.some((each) => each.status === "skipped");
-    if (isFirst && anchorDate !== null && daysBetween(anchorDate, settledOn) <= 365)
+    if (isFirst && anchorDate !== null && Math.abs(daysBetween(anchorDate, settledOn)) < 365)
       purchases.push(anchorDate);
     await close(at, schedule, date, "done", settledOn, {
       type: "done",

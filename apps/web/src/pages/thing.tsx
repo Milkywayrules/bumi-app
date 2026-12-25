@@ -7,8 +7,9 @@ import { addressOfProof, api, lastChange } from "../api.ts";
 import { Heading, PageTitle } from "../page.tsx";
 import { AddRuleDialog, missingRules } from "../parts/add-rule-dialog.tsx";
 import { CardDialog } from "../parts/card-dialog.tsx";
+import { DetailLine } from "../parts/detail-fields.tsx";
 import { Claim } from "../parts/claim.tsx";
-import { useDateName, useFinishLabel } from "../parts/date-name.ts";
+import { hasRules, useDateName, useFinishLabel } from "../parts/date-name.ts";
 import { type Household, useHouseholds } from "../parts/household.ts";
 import { EditDialog } from "../parts/edit-dialog.tsx";
 import { NewDayDialog } from "../parts/new-day-dialog.tsx";
@@ -19,7 +20,7 @@ import { usePrivate } from "../parts/private.ts";
 import { Share } from "../parts/share.tsx";
 import { ShiftDialog } from "../parts/shift-dialog.tsx";
 import { useUndo } from "../parts/undo.ts";
-import { VehicleDates } from "../parts/vehicle-dates.tsx";
+import { RuleDates } from "../parts/rule-dates.tsx";
 import { askedFor, isLate, soonDays, useWords } from "../say.ts";
 import { Trouble, useSave, useWork } from "../work.tsx";
 
@@ -38,13 +39,14 @@ export function ThingPage() {
   const nameOf = useDateName();
   const finishLabel = useFinishLabel();
   const isVehicle = whole.kind === "vehicle";
+  const several = hasRules(whole);
   const [asking, setAsking] = useState<"edit" | "delete" | "shift" | "card" | "note" | "day" | "rule" | null>(
     null,
   );
-  // Which date a dialog is about. A vehicle has one of each kind, and a bill only its next one.
+  // Which date a dialog is about. A bill has only its next one.
   const [aboutId, setAboutId] = useState<string | null>(null);
-  // Which rule the form changes. Null is the vehicle itself.
-  const [ruleId, setRuleId] = useState(isVehicle ? null : (whole.schedules[0]?.id ?? null));
+  // Which rule the form changes. Null is the vehicle or the appliance itself.
+  const [ruleId, setRuleId] = useState(several ? null : (whole.schedules[0]?.id ?? null));
   // News can arrive while somebody types. The form goes on from what it showed when it was opened.
   const [opened, setOpened] = useState(shown);
   const edited = asking === "edit" ? opened : shown;
@@ -71,9 +73,9 @@ export function ThingPage() {
         </span>
         <div className="grid min-w-0 gap-1.5">
           <PageTitle title={whole.name} tab={things("title")} />
-          {whole.details.plate && <p className="text-ink-quiet">{whole.details.plate}</p>}
-          {next && !isVehicle && (
-            <Status state={isLate(next, today) ? "late" : "soon"}>{words.when(next.day, today)}</Status>
+          <DetailLine details={whole.details} />
+          {next && !several && (
+            <Status state={isLate(next, today) ? "late" : "soon"}>{words.when(next, today)}</Status>
           )}
           {onlyMe && (
             <p className="inline-flex items-center gap-1.5 text-ink-quiet">
@@ -85,8 +87,8 @@ export function ThingPage() {
       </header>
       <section className="grid content-start gap-3">
         <Heading>{t("next")}</Heading>
-        {next && isVehicle ? (
-          <VehicleDates
+        {next && several ? (
+          <RuleDates
             homeId={homeId}
             today={today}
             dates={dates}
@@ -113,6 +115,7 @@ export function ThingPage() {
               {amount === null && <span className="text-2xl text-ink-quiet">{t("unknownAmount")}</span>}
             </p>
             {next.day && <p>{words.day(next.day)}</p>}
+            {next.schedule.mode === "estimated" && <p className="text-ink-quiet">{t("estimate")}</p>}
             {next.paidIdr > 0 && <p>{t("paidPart", { amount: words.money(next.paidIdr) })}</p>}
             {household.several && household.whoFor(next) && <p>{household.whoFor(next)}</p>}
             {next.snoozedUntil && next.snoozedUntil > today && (
@@ -148,7 +151,7 @@ export function ThingPage() {
               key={schedule.id}
               schedule={schedule}
               household={household}
-              {...(isVehicle && { onEdit: () => edit(schedule.id) })}
+              {...(several && { onEdit: () => edit(schedule.id) })}
             />
           ))}
         </ul>
@@ -158,8 +161,8 @@ export function ThingPage() {
               {vehicle("addRule")}
             </Button>
           )}
-          <Button look="quiet" onClick={() => edit(isVehicle ? null : (whole.schedules[0]?.id ?? null))}>
-            {isVehicle ? t("editTitle", { thing: whole.name }) : t("edit")}
+          <Button look="quiet" onClick={() => edit(several ? null : (whole.schedules[0]?.id ?? null))}>
+            {several ? t("editTitle", { thing: whole.name }) : t("edit")}
           </Button>
         </div>
       </section>
@@ -282,9 +285,11 @@ function Rule({
   const km =
     rule.mode === "from_completion" && rule.everyKm !== null ? format.number(rule.everyKm) : undefined;
   const time =
-    rule.mode === "once" || rule.everyN === null || rule.everyUnit === null
-      ? undefined
-      : t(`rule.${rule.everyUnit}`, { count: rule.everyN });
+    rule.mode === "estimated"
+      ? t("rule.estimated", { count: rule.everyN! })
+      : rule.mode === "once" || rule.everyN === null || rule.everyUnit === null
+        ? undefined
+        : t(`rule.${rule.everyUnit}`, { count: rule.everyN });
   const often =
     time && km ? t("rule.orKm", { often: time, km }) : (time ?? (km ? t("rule.km", { km }) : t("rule.once")));
   return (
@@ -310,7 +315,7 @@ function Rule({
   );
 }
 
-/** What each date was for, for the history of a vehicle. Empty for a bill. */
+/** What each date was for, for a history with several rules. Empty for a bill. */
 type Titles = ReadonlyMap<string, string>;
 type HistoryPage = { items: Entry[]; next: string | null };
 

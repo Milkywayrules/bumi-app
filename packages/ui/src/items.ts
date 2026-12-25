@@ -24,6 +24,14 @@ const ofTemplate: [start: string, item: ItemName][] = [
   ["ipl", "gatehouse"],
   ["property-tax", "receipt"],
   ["helper-pay", "receipt"],
+  ["holiday-allowance", "receipt"],
+  // No picture of its own yet, and a gatehouse or a fridge would mislead.
+  ["gas", "receipt"],
+  ["other-appliance", "receipt"],
+  ["septic-tank", "water"],
+  ["air-conditioner", "air-conditioner"],
+  ["fridge", "fridge"],
+  ["washing-machine", "washing-machine"],
   ["motorcycle", "scooter"],
   ["car", "car"],
 ];

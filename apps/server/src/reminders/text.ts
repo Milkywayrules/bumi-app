@@ -1,5 +1,5 @@
 import { addDays, brand, type Day, dayMeans, type Locale } from "@app/contract";
-import { loadMessages } from "@app/messages";
+import { allMessages } from "@app/messages/server";
 import { createFormatter, createTranslator } from "use-intl/core";
 import type { Due } from "./due.ts";
 
@@ -22,7 +22,7 @@ export const harmless = (text: string) =>
 
 /** `when` says how a day is seen from today, and `nameOf` gives the day alone. */
 export async function wordsForDays(locale: Locale, today: Day) {
-  const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.day.when" });
+  const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.day.when" });
   const format = createFormatter({ locale });
   const nameOf = (day: Day) =>
     format.dateTime(new Date(`${day}T00:00:00Z`), {
@@ -47,7 +47,7 @@ export async function textOf(
   due: Due[],
   { locale, today, url, stopUrl }: { locale: Locale; today: Day; url: string; stopUrl: string },
 ): Promise<{ subject: string; text: string }> {
-  const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.day" });
+  const t = createTranslator({ locale, messages: allMessages[locale], namespace: "mail.day" });
   const { when } = await wordsForDays(locale, today);
   const shared = due.filter((one) => !one.personal);
   const hidden = due.length - shared.length;

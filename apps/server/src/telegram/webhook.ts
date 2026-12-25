@@ -1,6 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { brand, changeId, type ErrorCode, id, type Locale } from "@app/contract";
-import { loadMessages } from "@app/messages";
+import { allMessages } from "@app/messages/server";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { createTranslator } from "use-intl/core";
@@ -229,7 +229,7 @@ export function telegramWebhook(
     if (!rows[0]) return;
     // As a code, because it is about who gets into the account.
     if (!(await takeEmail(web, "code", mailPerDay))) return log("no emails left to say who connected");
-    const messages = await loadMessages[locale]();
+    const messages = allMessages[locale];
     const t = createTranslator({ locale, messages, namespace: "mail.telegram" });
     const values = { name: brand.name, person: plain(label), url: `${publicUrl}/settings` };
     await sendMail({
@@ -372,12 +372,12 @@ const localeOf = ({ language_code: code = "id" }: From): Locale =>
   /^(id|ms|jv|su)\b/.test(code) ? "id" : "en";
 
 async function wordsFor(locale: Locale) {
-  return createTranslator({ locale, messages: await loadMessages[locale](), namespace: "telegram" });
+  return createTranslator({ locale, messages: allMessages[locale], namespace: "telegram" });
 }
 type Words = Awaited<ReturnType<typeof wordsFor>>;
 
 async function whyNot(code: ErrorCode, locale: Locale): Promise<string> {
-  const messages = await loadMessages[locale]();
+  const messages = allMessages[locale];
   return createTranslator({ locale, messages, namespace: "errors" })(code);
 }
 
