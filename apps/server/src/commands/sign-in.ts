@@ -228,13 +228,14 @@ export function signInCommands(
     async (person, { params }) => {
       const { rowCount } = await endSession(person, params.deviceId);
       if (!rowCount) throw new Refusal("not_found");
+      await asPerson(web, person.id, endLinks);
     },
   );
 
   forPerson({ method: "post", path: "/api/v1/devices/all-off", name: "signOutAll" }, async (person) => {
-    // Also a link to Telegram that somebody made on one of them. What is connected stays.
-    await asPerson(web, person.id, (db) => endLinks(db));
     await auth.query("delete from auth.session where user_id = $1", [person.id]);
+    // Also a link to Telegram that somebody made on one of them. What is connected stays.
+    await asPerson(web, person.id, endLinks);
   });
 
   // Somebody who signed in just now has shown a code too.

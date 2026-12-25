@@ -396,6 +396,15 @@ test("the same bill in two homes is told apart, and an old press offers no old w
   await sql("set session_replication_role = replica; update app.event set at = at - interval '1 hour'");
   const [, late] = await mine.press(`done ${date.id} ${date.version}`, id);
   expect(late!.buttons.map(([text]) => text)).not.toContain("Batalkan yang barusan");
+
+  // Homes with the same name leave nothing to tell the bills apart, so only the page can answer.
+  await sql(
+    "update app.household set name = 'Rumah'; update app.occurrence set status = 'open', settled_on = null",
+  );
+  await bill(sari, paths[0]!, "Air");
+  const [, twins] = await mine.press("list", id);
+  expect(twins!.text).toMatch(/1\. Listrik: Tagihan.*\n2\. Listrik: Tagihan/);
+  expect(twins!.buttons).toEqual([]);
 });
 
 test("an old button does nothing for somebody who left, or for another account", async () => {

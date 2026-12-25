@@ -157,10 +157,19 @@ async function written(
   if (shared.length > most) lines.push(day("more", { count: shared.length - most }));
   if (hidden > 0) lines.push(`• ${day("personal", { count: hidden })}`);
 
+  // Two homes can have the same name and the same bill. Then nobody could know which one a button means, and
+  // only the page can tell them apart.
+  const hasTwin = (date: ToldDate) =>
+    shared.some(
+      (other) =>
+        other !== date &&
+        other.status === "open" &&
+        (["thing", "title", "home", "day"] as const).every((part) => other[part] === date[part]),
+    );
   const buttonsOf = (date: ToldDate): Button[] => {
     const press = (what: string) => `${what} ${date.id} ${date.version}`;
     const buttons: Button[] = [];
-    if (date.day === null) return buttons;
+    if (date.day === null || hasTwin(date)) return buttons;
     // The odometer has to be read first, and there is no field for it here.
     if (!date.countsKm) buttons.push({ text: t("markDone"), callback_data: press("done") });
     if (date.several)
