@@ -216,7 +216,7 @@ const settings = createRoute({
       api.downloads(),
       api.goingAway(),
     ]);
-    return { channels: channels.items, devices: devices.items, downloads: downloads.items, ends };
+    return { channels, devices: devices.items, downloads: downloads.items, ends };
   },
   component: lazyRouteComponent(() => import("./pages/settings.tsx"), "Settings"),
 });

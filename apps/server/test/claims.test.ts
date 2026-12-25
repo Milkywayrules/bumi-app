@@ -42,7 +42,14 @@ const mails = async () => {
   );
   const sent: Mail[] = [];
   const sendMail = async (mail: Mail) => void sent.push(mail);
-  await sendSummaries(worker, { sendMail, mailPerDay: 1000, publicUrl, tokenFor, now: () => new Date() });
+  await sendSummaries(worker, {
+    sendMail,
+    bot: null,
+    mailPerDay: 1000,
+    publicUrl,
+    tokenFor,
+    now: () => new Date(),
+  });
   return sent.map(({ to, subject }) => `${to.replace(/\d+@.*/, "")}: ${subject}`).toSorted();
 };
 

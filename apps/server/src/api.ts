@@ -13,6 +13,7 @@ import { readSettings } from "./settings.ts";
 import { openLibrary } from "./sign-in/library.ts";
 import { sealWith } from "./sign-in/seal.ts";
 import { siteOpens } from "./site.ts";
+import { listen, openBot } from "./telegram/bot.ts";
 
 await start("server", async () => {
   const settings = readSettings("server", process.env);
@@ -20,6 +21,7 @@ await start("server", async () => {
   const auth = openPool(settings.DATABASE_AUTH_URL, "auth");
   const { PUBLIC_URL: publicUrl, AUTH_SECRET: secret, SIGN_UP_EMAILS: mayJoin = ["*"] } = settings;
   const { inBackground, finished } = openBackground();
+  const bot = openBot(settings);
   const app = createApp({
     version: settings.APP_VERSION,
     isReady: readyCheck(web),
@@ -29,6 +31,7 @@ await start("server", async () => {
     library: openLibrary(auth, { publicUrl, secret }),
     seal: sealWith(secret),
     sendMail: openMail(settings),
+    bot,
     files: openFiles(settings),
     mailPerDay: settings.MAIL_PER_DAY,
     inBackground,
@@ -42,9 +45,15 @@ await start("server", async () => {
   const stopWatching = repeat("site", settings.SIGN_EVERY_SECONDS * 1000, async () => {
     if (await siteOpens(settings.PUBLIC_URL)) await signOfLife(settings, "site");
   });
+  // Telegram only comes to an address that everybody can reach.
+  const stopListening =
+    bot && publicUrl.startsWith("https:")
+      ? repeat("telegram", 60 * 60 * 1000, () => listen(bot, publicUrl))
+      : null;
   return async () => {
     // Not waiting for the site check, because the server is killed after a few seconds.
     void stopWatching();
+    void stopListening?.();
     await new Promise((resolve) => server.close(resolve));
     await finished();
     await Promise.all([web.end(), auth.end()]);

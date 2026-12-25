@@ -167,10 +167,11 @@ delete from auth."user" u using said
 delete from auth.code;
 commit;
 -- Somebody can have become an owner after this copy, and the one before has left. See deploy/README.md.
--- Where nobody lives, the worker closes the home within an hour and erases it after 30 days.
+-- Where nobody lives, the worker closes the home within an hour and erases it after 30 days. One that was
+-- closing in this copy can have been opened again after it.
 select id as home_without_owner, exists (
   select from app.membership m where m.household_id = h.id and m.approved_at is not null and m.left_at is null
-) as somebody_lives_there from app.household h where personal_of is null and deleted_at is null and not exists (
+) as somebody_lives_there, erase_after from app.household h where personal_of is null and not exists (
   select from app.membership m where m.household_id = h.id and m.role = 'owner' and m.left_at is null
 );
 `;

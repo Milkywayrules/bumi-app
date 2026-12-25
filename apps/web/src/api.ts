@@ -1,7 +1,9 @@
+import { telegramText } from "@app/contract";
 import type {
   BinItem,
   Change,
   Channel,
+  ChannelList,
   Device,
   Download,
   DueDate,
@@ -42,6 +44,7 @@ import type {
   shareThing,
   signIn,
   skipDate,
+  telegramLink,
 } from "@app/contract";
 
 // The only place that knows the addresses of the server. The types come from the schemas of the contract,
@@ -119,7 +122,10 @@ export const api = {
   notices: () => ask<List<Notice>>("/notices"),
   messages: () => ask<Page<Message>>("/messages?limit=30"),
   readMessage: (id: string) => send<void>("POST", `/messages/${id}/read`),
-  channels: () => ask<List<Channel>>("/channels"),
+  channels: () => ask<ChannelList>("/channels"),
+  linkTelegram: () =>
+    send<Output<typeof telegramLink>>("POST", "/channels/telegram-link", { agreed: telegramText }),
+  disconnect: (id: string) => send<void>("POST", `/channels/${id}/disconnect`),
   changeChannel: (id: string, on: boolean) => send<Channel>("PATCH", `/channels/${id}`, { on }),
   stopEmails: (token: string) => send<void>("POST", `/mail/unsubscribe?${search({ token })}`),
 

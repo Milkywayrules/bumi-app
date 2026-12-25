@@ -30,6 +30,7 @@ import { forgetCode, newBrowser, newCode, useCode } from "../sign-in/codes.ts";
 import type { Library } from "../sign-in/library.ts";
 import { limitCodes, networkOf } from "../sign-in/limit.ts";
 import type { Seal } from "../sign-in/seal.ts";
+import { endLinks } from "../telegram/link.ts";
 
 export type SignInNeeds = {
   /** The login app_auth. */
@@ -227,11 +228,14 @@ export function signInCommands(
     async (person, { params }) => {
       const { rowCount } = await endSession(person, params.deviceId);
       if (!rowCount) throw new Refusal("not_found");
+      await asPerson(web, person.id, endLinks);
     },
   );
 
   forPerson({ method: "post", path: "/api/v1/devices/all-off", name: "signOutAll" }, async (person) => {
     await auth.query("delete from auth.session where user_id = $1", [person.id]);
+    // Also a link to Telegram that somebody made on one of them. What is connected stays.
+    await asPerson(web, person.id, endLinks);
   });
 
   // Somebody who signed in just now has shown a code too.

@@ -322,6 +322,7 @@ export const telegramLinks = app.table("telegram_link", {
   tokenHash: bytea("token_hash").primaryKey(),
   personId: uuid("person_id").notNull(),
   expiresAt: moment("expires_at").notNull().default(ours),
+  textVersion: text("text_version"),
 });
 
 export const telegramUpdates = app.table("telegram_update", {

@@ -15,6 +15,7 @@ import { openSigner } from "./reminders/stop-link.ts";
 import { planSummaries, sendSummaries } from "./reminders/summaries.ts";
 import { repeat } from "./repeat.ts";
 import { readSettings } from "./settings.ts";
+import { openBot } from "./telegram/bot.ts";
 import { tidy } from "./tidy.ts";
 
 const hour = 60 * 60 * 1000;
@@ -37,6 +38,7 @@ await start("worker", async () => {
   const pool = openPool(settings.DATABASE_WORKER_URL, "worker");
   const sending = {
     sendMail: openMail(settings),
+    bot: openBot(settings),
     mailPerDay: settings.MAIL_PER_DAY,
     publicUrl: settings.PUBLIC_URL,
     tokenFor: await openSigner(pool),

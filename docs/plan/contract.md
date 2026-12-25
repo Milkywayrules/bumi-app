@@ -66,7 +66,7 @@ The columns say who may call each one. "Page" means a signed-in person in the we
 | Ask for a deletion | `POST …/deletion-requests` | | ✓ | ✓ |
 | Decide on it | `GET …/deletion-requests/{id}`, `POST …/{id}/confirm`, `…/refuse` | ✓ | | |
 | Messages in the app | `GET /messages`, `GET /notices`, `POST /messages/{id}/read` | ✓ | | |
-| Channels, test, Telegram link | `GET POST PATCH DELETE /channels`, `POST /channels/{id}/test`, `POST /channels/telegram-link` | ✓ | | |
+| Channels, Telegram link | `GET /channels`, `PATCH /channels/{id}`, `POST /channels/{id}/disconnect`, `POST /channels/telegram-link`. With browser push also `POST /channels` and `POST /channels/{id}/test` | ✓ | | |
 | Connections | `GET /connections`, `POST /connections/{id}/off` | ✓ | off, its own | |
 | Downloads | `GET /downloads`, `POST /homes/{id}/downloads`, `GET /downloads/{id}/link` and `/file` | ✓ | | |
 | Delete account, and what goes with it | `GET POST /me/delete` | ✓ | | |

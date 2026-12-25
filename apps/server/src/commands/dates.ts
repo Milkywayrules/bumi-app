@@ -95,58 +95,7 @@ export function datesCommands(atHome: HomeCommands) {
       answer: settled,
       refuses: ["stale", "already_closed", "full"],
     },
-    async (at, { params: { dateId }, body }) => {
-      const { clientId, version, settledOn, payment, odometerKm, newDueOn } = body;
-      const { schedule, date } = await findDate(at, dateId);
-
-      const before = await entryOfClient(at, clientId);
-      if (before) {
-        // The same id for something else is a mistake of the client.
-        if (before.occurrenceId !== date.id) throw new Refusal("already_closed");
-        // Somebody took it back since then, so it is no repeat, and nothing is noted.
-        if (before.deletedAt !== null) throw new Refusal("stale");
-        return answer(at, schedule, date.id, before);
-      }
-      const hasEntry = payment !== undefined || odometerKm !== undefined;
-      if (date.status !== "open") {
-        if (!hasEntry && date.status === "done" && date.settledOn === settledOn)
-          return answer(at, schedule, date.id, null);
-        throw new Refusal("already_closed");
-      }
-      sameVersion(date, version);
-      mustUse(schedule, newDueOn, payment?.partial);
-
-      const { partial = false, ...paid } = payment ?? { amountIdr: null, paidBy: null, note: null };
-      const content: EntryContent =
-        odometerKm === undefined
-          ? { kind: "payment", happenedOn: settledOn, ...paid, kwhMilli: null }
-          : { kind: "service", happenedOn: settledOn, ...paid, odometerKm };
-      if (!partial) {
-        const dates = await datesOf(at.db, schedule);
-        const purchases = dates.flatMap((each) => each.settledOn ?? []);
-        await close(at, schedule, date, "done", settledOn, {
-          type: "done",
-          today: at.today,
-          settledOn,
-          odometerKm,
-          newDueOn,
-          purchases,
-        });
-      } else if (settledOn > at.today) {
-        throw wrongField("settledOn", "date_in_future");
-      } else {
-        // A new version, so that somebody whose page is older looks again before they note the same part.
-        await at.db.update(occurrences).set({ status: "open" }).where(eq(occurrences.id, date.id));
-      }
-      const entry = hasEntry
-        ? await saveEntry(
-            at,
-            { clientId, thingId: schedule.thingId, occurrenceId: date.id, content },
-            "payment.paidBy",
-          )
-        : null;
-      return answer(at, schedule, date.id, entry);
-    },
+    (at, { params, body }) => finishDate(at, params.dateId, body),
   );
 
   atHome(
@@ -185,36 +134,107 @@ export function datesCommands(atHome: HomeCommands) {
       answer: dueDate,
       refuses: ["stale", "already_closed"],
     },
-    async (at, { params: { dateId }, body: { version, claimed, newDueOn, ...values } }) => {
-      const { db, person } = at;
-      const { schedule, date } = await findDate(at, dateId);
-      if (date.status !== "open") throw new Refusal("already_closed");
-      sameVersion(date, version);
-      // Until we know the day of the paper, there is nothing to move, and we go on asking for it.
-      if (date.needsDate && newDueOn === undefined && values.movedTo)
-        throw wrongField("movedTo", "not_an_option");
-      // Further away it is a typing mistake, and the bill would be out of sight or silent for everybody.
-      const latest = date.dueOn && date.dueOn > at.today ? date.dueOn : at.today;
-      if (values.movedTo && values.movedTo > addDays(latest, limits.shiftDays))
-        throw wrongField("movedTo", "date_too_far");
-      if (values.snoozedUntil && values.snoozedUntil > addDays(at.today, limits.shiftDays))
-        throw wrongField("snoozedUntil", "date_too_far");
-      let given: Partial<DateRow> = {};
-      if (newDueOn !== undefined) {
-        // Any other day comes from the rule, and `movedTo` changes one of them.
-        if (!date.needsDate) throw wrongField("newDueOn", "not_an_option");
-        const result = giveDate(schedule, date, newDueOn, await datesOf(db, schedule));
-        if (!result.ok) throw wrongField(result.path, result.code);
-        await db.update(schedules).set(columnsOf(result.rule)).where(eq(schedules.id, schedule.id));
-        given = { dueOn: result.date.dueOn, needsDate: false };
-      }
-      // Taking what somebody else took is fine, because people at home talk to each other.
-      const claimedBy = claimed === undefined ? undefined : claimed ? person.id : null;
-      const changes = changesOf(date, { ...values, ...given, claimedBy });
-      if (changes) await db.update(occurrences).set(changes).where(eq(occurrences.id, date.id));
-      return (await dueDates(at, 1, eq(occurrences.id, date.id))).items[0]!;
-    },
+    (at, { params, body }) => editDate(at, params.dateId, body),
   );
+}
+
+/** Everything that "done" does. A button in a chat calls it too. */
+export async function finishDate(
+  at: AtHome,
+  dateId: string,
+  body: z.output<typeof markDone>,
+): Promise<Settled> {
+  const { clientId, version, settledOn, payment, odometerKm, newDueOn } = body;
+  const { schedule, date } = await findDate(at, dateId);
+
+  const before = await entryOfClient(at, clientId);
+  if (before) {
+    // The same id for something else is a mistake of the client.
+    if (before.occurrenceId !== date.id) throw new Refusal("already_closed");
+    // Somebody took it back since then, so it is no repeat, and nothing is noted.
+    if (before.deletedAt !== null) throw new Refusal("stale");
+    return answer(at, schedule, date.id, before);
+  }
+  const hasEntry = payment !== undefined || odometerKm !== undefined;
+  if (date.status !== "open") {
+    if (!hasEntry && date.status === "done" && date.settledOn === settledOn)
+      return answer(at, schedule, date.id, null);
+    throw new Refusal("already_closed");
+  }
+  sameVersion(date, version);
+  mustUse(schedule, newDueOn, payment?.partial);
+
+  const { partial = false, ...paid } = payment ?? { amountIdr: null, paidBy: null, note: null };
+  const content: EntryContent =
+    odometerKm === undefined
+      ? { kind: "payment", happenedOn: settledOn, ...paid, kwhMilli: null }
+      : { kind: "service", happenedOn: settledOn, ...paid, odometerKm };
+  if (!partial) {
+    const dates = await datesOf(at.db, schedule);
+    const purchases = dates.flatMap((each) => each.settledOn ?? []);
+    await close(at, schedule, date, "done", settledOn, {
+      type: "done",
+      today: at.today,
+      settledOn,
+      odometerKm,
+      newDueOn,
+      purchases,
+    });
+  } else if (settledOn > at.today) {
+    throw wrongField("settledOn", "date_in_future");
+  } else {
+    // A new version, so that somebody whose page is older looks again before they note the same part.
+    await at.db.update(occurrences).set({ status: "open" }).where(eq(occurrences.id, date.id));
+  }
+  const entry = hasEntry
+    ? await saveEntry(
+        at,
+        { clientId, thingId: schedule.thingId, occurrenceId: date.id, content },
+        "payment.paidBy",
+      )
+    : null;
+  return answer(at, schedule, date.id, entry);
+}
+
+export async function editDate(
+  at: AtHome,
+  dateId: string,
+  { version, claimed, newDueOn, ...values }: z.output<typeof changeDate>,
+): Promise<DueDate> {
+  const { db, person } = at;
+  const { schedule, date } = await findDate(at, dateId);
+  if (date.status !== "open") throw new Refusal("already_closed");
+  sameVersion(date, version);
+  // Until we know the day of the paper, there is nothing to move, and we go on asking for it.
+  if (date.needsDate && newDueOn === undefined && values.movedTo)
+    throw wrongField("movedTo", "not_an_option");
+  // Further away it is a typing mistake, and the bill would be out of sight or silent for everybody.
+  const latest = date.dueOn && date.dueOn > at.today ? date.dueOn : at.today;
+  if (values.movedTo && values.movedTo > addDays(latest, limits.shiftDays))
+    throw wrongField("movedTo", "date_too_far");
+  if (values.snoozedUntil && values.snoozedUntil > addDays(at.today, limits.shiftDays))
+    throw wrongField("snoozedUntil", "date_too_far");
+  let given: Partial<DateRow> = {};
+  if (newDueOn !== undefined) {
+    // Any other day comes from the rule, and `movedTo` changes one of them.
+    if (!date.needsDate) throw wrongField("newDueOn", "not_an_option");
+    const result = giveDate(schedule, date, newDueOn, await datesOf(db, schedule));
+    if (!result.ok) throw wrongField(result.path, result.code);
+    await db.update(schedules).set(columnsOf(result.rule)).where(eq(schedules.id, schedule.id));
+    given = { dueOn: result.date.dueOn, needsDate: false };
+  }
+  // Taking what somebody else took is fine, because people at home talk to each other.
+  const claimedBy = claimed === undefined ? undefined : claimed ? person.id : null;
+  const changes = changesOf(date, { ...values, ...given, claimedBy });
+  if (changes) await db.update(occurrences).set(changes).where(eq(occurrences.id, date.id));
+  return (await dueDates(at, 1, eq(occurrences.id, date.id))).items[0]!;
+}
+
+/** One date with what a list shows beside it. */
+export async function dateOf(at: AtHome, dateId: string): Promise<DueDate> {
+  const [found] = (await dueDates(at, 1, eq(occurrences.id, dateId))).items;
+  if (!found) throw new Refusal("not_found");
+  return found;
 }
 
 const wrongField = (path: string, code: DateRefusal["code"] | "not_an_option" | "date_too_far") =>

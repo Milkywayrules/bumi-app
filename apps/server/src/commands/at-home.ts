@@ -13,7 +13,7 @@ import { dayIn } from "../time.ts";
 /** Everything that a command inside a home works with. */
 export type AtHome = {
   db: Db;
-  person: Person;
+  person: Pick<Person, "id">;
   home: { id: string; role: (typeof roles)[number]; isPrivate: boolean };
   /** The day at that home, which decides what is late. */
   today: Day;
@@ -33,7 +33,7 @@ export function homeCommands(
 ) {
   /** Opens one home for one step. A file needs two steps, so that it never holds the database. */
   function enter<T>(
-    person: Person,
+    person: Pick<Person, "id">,
     homeId: string,
     changes: boolean,
     work: (at: AtHome) => Promise<T>,
@@ -42,7 +42,7 @@ export function homeCommands(
   }
 
   /** The home itself, also a second one in the same step. */
-  async function open(db: Db, person: Person, homeId: string, changes: boolean): Promise<AtHome> {
+  async function open(db: Db, person: Pick<Person, "id">, homeId: string, changes: boolean): Promise<AtHome> {
     const [found] = await db
       .select({
         personalOf: households.personalOf,
@@ -66,7 +66,7 @@ export function homeCommands(
     return { db, person, home, today: dayIn(found.timeZone, now()) };
   }
 
-  async function countChange(person: Person): Promise<void> {
+  async function countChange(person: Pick<Person, "id">): Promise<void> {
     const seconds = await secondsToWait(web, seal("changes", person.id), limits.changesPerDay, 24 * 60 * 60);
     if (seconds > 0) throw new Refusal("too_many", { params: { seconds } });
   }
@@ -78,7 +78,7 @@ export function homeCommands(
       /** Changes nothing in this home, so it still works while the home is closing. */
       alsoWhileClosing?: boolean;
     },
-    work: (at: AtHome, asked: Asked<Params, Search, Body>) => Promise<In<Answer>>,
+    work: (at: AtHome, asked: Asked<Params, Search, Body> & { person: Person }) => Promise<In<Answer>>,
   ) {
     const { alsoWhileClosing = false, ...shown } = command;
     const refuses = [...(command.refuses ?? []), "not_found" as const];
@@ -89,7 +89,7 @@ export function homeCommands(
       if (changes) await countChange(person);
       const { homeId } = asked.params as z.output<typeof inHome>;
       return enter(person, homeId, changes && !alsoWhileClosing, async (at) => {
-        const answer = await work(at, asked);
+        const answer = await work(at, { ...asked, person });
         const change = changes && (await changeNow(at));
         if (change) asked.c.header("Change-Id", change);
         return answer;
@@ -102,7 +102,7 @@ export type Homes = ReturnType<typeof homeCommands>;
 export type HomeCommands = Homes["atHome"];
 
 /** What this command did, so that the page can take it back. Null when nothing is different. */
-async function changeNow({ db, home }: AtHome): Promise<string | null> {
+export async function changeNow({ db, home }: AtHome): Promise<string | null> {
   const [found] = await db
     .select({ id: events.changeId })
     .from(events)

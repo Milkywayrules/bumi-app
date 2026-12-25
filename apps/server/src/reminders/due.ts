@@ -13,7 +13,7 @@ import {
 import { dayIn } from "../time.ts";
 
 /** Whether they live in that home now, did not mute it, and it is not closing. */
-const atHome = (personId: string) =>
+export const atHome = (personId: string) =>
   and(
     isNull(households.deletedAt),
     eq(memberships.personId, personId),
@@ -124,14 +124,16 @@ export async function dueFor(db: Db, personId: string, channelId: string | null,
       };
     })
     .filter(({ remindOn }) => remindOn.length > 0)
-    .toSorted((a, b) => {
-      const [first, second] = [turnOf(a.day, today), turnOf(b.day, today)];
-      if (first !== second) return first - second;
-      return (a.day ?? "").localeCompare(b.day ?? "") * (first === 2 ? -1 : 1);
-    })
+    .toSorted((a, b) => inOrder(a.day, b.day, today))
     .slice(0, mostAtOnce);
 }
 
+/** What can still be done in time, then what has no day, then what is late with the newest first. */
+export function inOrder(a: Day | null, b: Day | null, today: Day): number {
+  const [first, second] = [turnOf(a, today), turnOf(b, today)];
+  if (first !== second) return first - second;
+  return (a ?? "").localeCompare(b ?? "") * (first === 2 ? -1 : 1);
+}
 const turnOf = (day: Day | null, today: Day) => (day === null ? 1 : day >= today ? 0 : 2);
 
 /** Remembers what a message covered, so that the next one says something new. */

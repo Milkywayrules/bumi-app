@@ -1,7 +1,7 @@
 import { brand, type Home } from "@app/contract";
 import { Button, Dialog, TextField, useMessage } from "@app/ui";
 import { useTranslations } from "use-intl";
-import { encode } from "uqr";
+import { QrCode } from "./qr-code.tsx";
 
 type Props = { home: Home; token: string; onClose: () => void };
 
@@ -49,23 +49,5 @@ export function InviteDialog({ home, token, onClose }: Props) {
         </Button>
       </div>
     </Dialog>
-  );
-}
-
-/** Dark on light in both themes, with the empty edge that cameras need. */
-function QrCode({ text, label }: { text: string; label: string }) {
-  const { size, data } = encode(text, { ecc: "M", border: 4 });
-  const squares = data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${x} ${y}h1v1h-1z`] : [])));
-  return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      role="img"
-      aria-label={label}
-      shapeRendering="crispEdges"
-      className="mx-auto w-full max-w-60 rounded-card forced-color-adjust-none"
-    >
-      <path fill="#fff" d={`M0 0h${size}v${size}H0z`} />
-      <path fill="#000" d={squares.join("")} />
-    </svg>
   );
 }

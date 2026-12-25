@@ -8,7 +8,9 @@ import { errorKind, log } from "../log.ts";
 import { type Mail, MailError, type SendMail } from "../mail.ts";
 import { takeEmail } from "../mail-of-today.ts";
 import { dayIn, timeIn } from "../time.ts";
-import { newsOf, textOfNews } from "./news.ts";
+import { type Bot, type ChatMessage, sendTo, TelegramError } from "../telegram/bot.ts";
+import { datesNow, messageOf } from "../telegram/dates.ts";
+import { chatOfNews, newsOf, textOfNews } from "./news.ts";
 import { cover, dueFor, stillAtHome } from "./due.ts";
 import { textOf } from "./text.ts";
 
@@ -61,11 +63,17 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
   if (!message) return;
   await cover(db, message.id, inApp);
 
-  const emails = await db
+  const outside = await db
     .select({ id: channels.id })
     .from(channels)
-    .where(and(eq(channels.personId, personId), eq(channels.kind, "email"), eq(channels.status, "on")));
-  for (const { id: channelId } of emails) {
+    .where(
+      and(
+        eq(channels.personId, personId),
+        inArray(channels.kind, ["email", "telegram"]),
+        eq(channels.status, "on"),
+      ),
+    );
+  for (const { id: channelId } of outside) {
     // What an older message still wanted to say is part of this one.
     await db
       .update(deliveries)
@@ -76,7 +84,7 @@ async function planSummary(db: Db, reader: Reader, today: Day): Promise<void> {
           eq(deliveries.kind, "day"),
           lt(deliveries.slot, today),
           or(
-            inArray(deliveries.status, ["waiting", "retry"]),
+            inArray(deliveries.status, ["waiting", "retry", "unknown"]),
             and(eq(deliveries.status, "sending"), lt(deliveries.leaseUntil, sql`now()`)),
           ),
         ),
@@ -96,6 +104,8 @@ const pauses = [1, 5, 15, 60]; // minutes
 
 export type Sending = {
   sendMail: SendMail;
+  /** Null when this environment has no bot. */
+  bot: Bot | null;
   mailPerDay: number;
   /** Where the page is. */
   publicUrl: string;
@@ -110,20 +120,8 @@ export async function sendSummaries(pool: Pool, how: Sending, stopped?: AbortSig
     const next = await take(pool, how);
     if (next === "nothing") return;
     if (next === "skipped") continue;
-    const { id, attempts, mail } = next;
-    let result: Partial<typeof deliveries.$inferInsert>;
-    try {
-      await how.sendMail(mail);
-      result = { status: "sent", sentAt: new Date(), payload: null };
-    } catch (error) {
-      log("email not sent", { attempts, ...errorKind(error) });
-      const code = error instanceof MailError ? error.code : null;
-      // The email company will say the same about this address and this text every time.
-      const hopeless = code === "400" || code === "422" || attempts >= mostTries;
-      result = hopeless
-        ? { status: "failed", errorCode: code, payload: null }
-        : { status: "retry", errorCode: code, sendAt: inMinutes(pauses[attempts - 1]!) };
-    }
+    const { id, attempts } = next;
+    const result = "mail" in next ? await sendMail(next, how) : await sendChat(pool, next, how.bot!);
     await drizzle(pool)
       .update(deliveries)
       .set({ ...result, leaseUntil: null })
@@ -132,11 +130,67 @@ export async function sendSummaries(pool: Pool, how: Sending, stopped?: AbortSig
   }
 }
 
+type Result = Partial<typeof deliveries.$inferInsert>;
+
+async function sendMail({ mail, attempts }: TakenMail, how: Sending): Promise<Result> {
+  try {
+    await how.sendMail(mail);
+    return { status: "sent", sentAt: new Date(), payload: null };
+  } catch (error) {
+    log("email not sent", { attempts, ...errorKind(error) });
+    const code = error instanceof MailError ? error.code : null;
+    // The email company will say the same about this address and this text every time.
+    return tryLater(attempts, code, code === "400" || code === "422");
+  }
+}
+
+/** What may have arrived is repeated once, because one message too many is better than a missed bill. */
+async function sendChat(pool: Pool, taken: TakenChat, bot: Bot): Promise<Result> {
+  const { attempts, chat, isRepeat, channelId } = taken;
+  try {
+    const providerId = await sendTo(bot, chat.to, chat);
+    return { status: "sent", sentAt: new Date(), payload: null, providerId, errorCode: null };
+  } catch (error) {
+    log("telegram message not sent", { attempts, ...errorKind(error) });
+    const { code, seconds, mayHaveArrived } =
+      error instanceof TelegramError ? error : new TelegramError("no_answer", true);
+    if (code === "403") {
+      // The person blocked the bot. That is their choice and no reason for an alarm.
+      await drizzle(pool).update(channels).set({ status: "broken" }).where(eq(channels.id, channelId));
+      return { status: "cancelled", errorCode: code, payload: null };
+    }
+    const errorCode = isRepeat ? repeated : code;
+    // It says how long, and nothing was tried.
+    if (seconds !== null)
+      return { status: "retry", errorCode, attempts: attempts - 1, sendAt: inMinutes(seconds / 60) };
+    if (!mayHaveArrived) return tryLater(attempts, errorCode, code === "400");
+    if (isRepeat) return { status: "failed", errorCode: code, payload: null };
+    return { status: "unknown", errorCode: code, sendAt: inMinutes(1) };
+  }
+}
+
+const repeated = "repeated";
+
+const tryLater = (attempts: number, errorCode: string | null, hopeless: boolean): Result =>
+  hopeless || attempts >= mostTries
+    ? { status: "failed", errorCode, payload: null }
+    : { status: "retry", errorCode, sendAt: inMinutes(pauses[attempts - 1]!) };
+
 const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 
 /** What was sent, word by word. The same key with other words would be refused. */
 type Payload = Pick<Mail, "to" | "subject" | "text" | "stopUrl">;
-type Taken = { id: string; attempts: number; mail: Mail };
+type ChatPayload = ChatMessage & { to: string };
+type TakenMail = { id: string; attempts: number; mail: Mail };
+type TakenChat = {
+  id: string;
+  attempts: number;
+  chat: ChatPayload;
+  channelId: string;
+  /** Whether an earlier try may have arrived. */
+  isRepeat: boolean;
+};
+type Taken = TakenMail | TakenChat;
 
 /**
  * Takes one message for two minutes. When this worker dies, another one sends the same words with the same
@@ -158,7 +212,12 @@ async function take(pool: Pool, how: Sending): Promise<Taken | "nothing" | "skip
     log("a message cannot be written", errorKind(error));
     await drizzle(client)
       .update(deliveries)
-      .set({ status: "retry", sendAt: inMinutes(5) })
+      .set({
+        status: "retry",
+        sendAt: inMinutes(5),
+        // What may have arrived before stays known.
+        errorCode: sql`case when ${deliveries.status} in ('unknown', 'sending') then ${repeated} else ${deliveries.errorCode} end`,
+      })
       .where(and(eq(deliveries.id, found), ne(deliveries.status, "sent")));
     return "skipped";
   } finally {
@@ -180,7 +239,10 @@ async function takeInside(
         inArray(deliveries.kind, ["day", "notice"]),
         sql`${deliveries.channelId} is not null`,
         or(
-          and(inArray(deliveries.status, ["waiting", "retry"]), lte(deliveries.sendAt, sql`now()`)),
+          and(
+            inArray(deliveries.status, ["waiting", "retry", "unknown"]),
+            lte(deliveries.sendAt, sql`now()`),
+          ),
           and(eq(deliveries.status, "sending"), lt(deliveries.leaseUntil, sql`now()`)),
         ),
         // The one of yesterday can still be in the air, and only after it we know what is new.
@@ -208,9 +270,9 @@ async function takeInside(
   if (row.attempts >= mostTries) return end("failed");
 
   const channelId = row.channelId!;
-  // Read again, because the person can have left or ended the emails since.
-  const { rows: readers } = await client.query<Reader & { email: string }>(
-    `select p.id as "personId", s.locale, s.time_zone as "timeZone", u.email
+  // Read again, because the person can have left or ended the messages since.
+  const { rows: readers } = await client.query<Reader & { email: string; kind: string; chat: string | null }>(
+    `select p.id as "personId", s.locale, s.time_zone as "timeZone", u.email, c.kind, c.address ->> 'id' as chat
      from app.person p join app.person_setting s on s.person_id = p.id
        join app.channel c on c.person_id = p.id join auth."user" u on u.id = p.id
      where c.id = $1 and c.status = 'on' and p.erased_at is null and s.erase_requested_at is null`,
@@ -218,6 +280,13 @@ async function takeInside(
   );
   const reader = readers[0];
   if (!reader) return end("cancelled");
+  const { chat, kind } = reader;
+  const isChat = kind === "telegram";
+  // A push message has a stage of its own, and a chat needs our bot.
+  if (isChat ? chat === null || how.bot === null : kind !== "email") return end("cancelled");
+  const isRepeat = row.errorCode === repeated || row.status === "unknown" || row.status === "sending";
+  // This worker died twice with it, so it may be there two times already.
+  if (isChat && row.status === "sending" && row.errorCode === repeated) return end("failed");
 
   const token = how.tokenFor(reader.personId, channelId);
   const words = {
@@ -229,20 +298,19 @@ async function takeInside(
   };
   const stopUrl = `${how.publicUrl}/api/v1/mail/unsubscribe?token=${token}`;
   const today = dayIn(reader.timeZone, how.now());
-  let payload = row.payload as Payload | null;
+  let payload = row.payload as Payload | ChatPayload | null;
   if (row.kind === "notice") {
     const news = await newsOf(client, row.id);
     if (!news) return end("cancelled");
     if (!payload) {
-      if (!(await takeEmail(client, partOf(news), how.mailPerDay))) {
+      if (!isChat && !(await takeEmail(client, partOf(news), how.mailPerDay))) {
         log("no emails left for news today");
         return putOff();
       }
-      payload = {
-        to: reader.email,
-        ...(await textOfNews(news, { ...words, timeZone: reader.timeZone })),
-        stopUrl,
-      };
+      const inWords = { ...words, timeZone: reader.timeZone };
+      payload = isChat
+        ? { to: chat!, ...(await chatOfNews(news, inWords)) }
+        : { to: reader.email, ...(await textOfNews(news, inWords)), stopUrl };
     }
   } else if (payload) {
     // These words are from an earlier try and cannot change any more. On another day they would be wrong, and
@@ -255,17 +323,31 @@ async function takeInside(
     if (due.length === 0) return end("cancelled");
     // The email company does not count what it refused, so only the first try takes one. Nothing is saved
     // before, because by the time there are emails again the list can be another one.
-    if (!(await takeEmail(client, "reminder", how.mailPerDay))) {
+    if (!isChat && !(await takeEmail(client, "reminder", how.mailPerDay))) {
       log("no emails left for reminders today");
       return putOff();
     }
     await cover(db, row.id, due);
-    payload = { to: reader.email, ...(await textOf(due, { ...words, today })), stopUrl };
+    payload = isChat
+      ? { to: chat!, ...(await chatOfDay(db, row.id, reader, today, how.publicUrl)) }
+      : { to: reader.email, ...(await textOf(due, { ...words, today })), stopUrl };
   }
   const attempts = row.attempts + 1;
   await db
     .update(deliveries)
-    .set({ status: "sending", attempts, payload, leaseUntil: inMinutes(2) })
+    .set({
+      status: "sending",
+      attempts,
+      payload,
+      leaseUntil: inMinutes(2),
+      ...(isChat && { errorCode: isRepeat ? repeated : null }),
+    })
     .where(eq(deliveries.id, row.id));
+  if ("buttons" in payload) return { id: row.id, attempts, chat: payload, channelId, isRepeat };
   return { id: row.id, attempts, mail: { ...payload, key: row.id } };
+}
+
+/** Made from the dates that the message covers, as after each press on a button. */
+async function chatOfDay(db: Db, messageId: string, { personId, locale }: Reader, today: Day, url: string) {
+  return messageOf(await datesNow(db, personId, { messageId }, today), { personId, locale, today, url });
 }

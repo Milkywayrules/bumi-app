@@ -4,10 +4,29 @@ import type { LoginUrls } from "../src/db/roles.ts";
 import { inMemory } from "../src/files/storage.ts";
 import { createApp, type Needs } from "../src/http/app.ts";
 import type { Mail } from "../src/mail.ts";
+import type { Bot, Button } from "../src/telegram/bot.ts";
 import { openLibrary } from "../src/sign-in/library.ts";
 import { sealWith } from "../src/sign-in/seal.ts";
 
 const secret = "only for tests, only for tests, only for tests";
+
+/** Telegram without Telegram: it keeps what the bot says. */
+export function standInBot() {
+  type Call = {
+    method: string;
+    body: { chat_id?: string; text?: string; reply_markup?: { inline_keyboard: Button[][] } };
+  };
+  const calls: Call[] = [];
+  const bot: Bot = {
+    secret: "a secret that only Telegram knows",
+    name: async () => "stand_in_bot",
+    call: async (method, body) => {
+      calls.push({ method, body });
+      return { message_id: 1000 + calls.length };
+    },
+  };
+  return { bot, calls };
+}
 
 /** The whole app on a ready database, with the emails it would send. */
 export function buildApp(urls: LoginUrls, publicUrl: string, changed: Partial<Needs> = {}) {
@@ -28,6 +47,7 @@ export function buildApp(urls: LoginUrls, publicUrl: string, changed: Partial<Ne
     sendMail: async (mail) => void mails.push(mail),
     mailPerDay: 1000,
     files,
+    bot: null,
     inBackground,
     mayJoin: () => true,
     secure: publicUrl.startsWith("https:"),

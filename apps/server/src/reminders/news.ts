@@ -2,6 +2,8 @@ import { brand, type Locale, type noticeCodes } from "@app/contract";
 import { loadMessages } from "@app/messages";
 import type { PoolClient } from "pg";
 import { createFormatter, createTranslator } from "use-intl/core";
+import type { ChatMessage } from "../telegram/bot.ts";
+import { plain } from "../telegram/dates.ts";
 import { harmless } from "./text.ts";
 
 type News = {
@@ -54,23 +56,41 @@ export async function newsOf(db: PoolClient, id: string): Promise<News | undefin
 // That a home stays open is news only inside the app. As an email it could be the last word about a home that
 // closes again after it.
 
-/** An email with one piece of news. The names stand only inside, because a locked phone may show the subject. */
-export async function textOfNews(
-  { code, home, person, on }: News,
-  { locale, timeZone, url, stopUrl }: { locale: Locale; timeZone: string; url: string; stopUrl: string },
-): Promise<{ subject: string; text: string }> {
-  const messages = await loadMessages[locale]();
-  const t = createTranslator({ locale, messages, namespace: "mail.news" });
+type Words = { locale: Locale; timeZone: string; url: string };
+
+async function wordsOf(
+  { home, person, on }: News,
+  { locale, timeZone }: Words,
+  name: (text: string) => string,
+) {
+  const t = createTranslator({ locale, messages: await loadMessages[locale](), namespace: "mail.news" });
   const values = {
-    home: harmless(home),
-    person: person ? harmless(person) : t("somebody"),
+    home: name(home),
+    person: person ? name(person) : t("somebody"),
     day: on ? createFormatter({ locale }).dateTime(on, { dateStyle: "long", timeZone }) : "",
   };
+  return { t, values };
+}
+
+/** The same news in a chat. How to end them stands in the settings and in the help of the bot. */
+export async function chatOfNews(news: News, words: Words): Promise<ChatMessage> {
+  const { t, values } = await wordsOf(news, words, plain);
+  const link = t("open", { name: brand.name, url: `${words.url}/reminders` });
+  return { text: `${t(`${news.code}.text`, values)}\n\n${link}`, buttons: [] };
+}
+
+/** An email with one piece of news. The names stand only inside, because a locked phone may show the subject. */
+export async function textOfNews(
+  news: News,
+  { stopUrl, ...words }: Words & { stopUrl: string },
+): Promise<{ subject: string; text: string }> {
+  const { t, values } = await wordsOf(news, words, harmless);
+  const { code } = news;
   return {
     subject: t(`${code}.subject`),
     text: [
       t(`${code}.text`, values),
-      t("open", { name: brand.name, url: `${url}/reminders` }),
+      t("open", { name: brand.name, url: `${words.url}/reminders` }),
       t("stop", { url: stopUrl }),
     ].join("\n\n"),
   };

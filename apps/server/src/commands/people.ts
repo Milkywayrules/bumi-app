@@ -177,7 +177,7 @@ export function peopleCommands(
       body: changeMember,
       refuses: ["not_allowed", "last_owner", "fresh_code_needed"],
     },
-    async ({ db, person, home }, { params: { personId }, body }) => {
+    async ({ db, home }, { person, params: { personId }, body }) => {
       const isMe = personId === person.id;
       if (body.muted !== undefined && !isMe) throw new Refusal("not_allowed");
       if (body.role !== undefined && home.role !== "owner") throw new Refusal("not_allowed");
