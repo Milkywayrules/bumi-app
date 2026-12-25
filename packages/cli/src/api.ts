@@ -148,6 +148,7 @@ const options: Record<string, string> = {
   everyUnit: "--every",
   note: "--note",
   title: "--title",
+  reason: "--reason",
   from: "--from",
   to: "--until",
 };

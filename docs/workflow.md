@@ -23,8 +23,8 @@ stateDiagram-v2
   NotShaped --> Blocked: names an open issue
   Blocked --> Ready: that issue closes
   Ready --> InProgress: captain assigns a thread
-  InProgress --> InReview: pull request ready
-  InReview --> InProgress: blocking finding
+  InProgress --> InReview: reviewed, pull request open
+  InReview --> InProgress: a check fails
   InReview --> Done: merged
   InProgress --> Ready: thread stopped, notes in the issue
   InProgress --> WaitsForOwner: on the owner's list

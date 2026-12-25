@@ -8,9 +8,10 @@ import {
   id,
   limits,
 } from "@app/contract";
-import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, gt, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { aiConnections, deletionRequests, entries, schedules, things } from "../db/tables.ts";
+import { aiConnections, deletionRequests, entries, events, files, schedules, things } from "../db/tables.ts";
+import type { Db } from "../db/as-person.ts";
 import { Refusal } from "../http/refusal.ts";
 import type { MustBeFresh } from "./sign-in.ts";
 import { type AtHome, type HomeCommands, inHome, notInBin, sameVersion } from "./at-home.ts";
@@ -22,7 +23,7 @@ const tables = { things, schedules, entries } satisfies Record<(typeof deletable
 async function find({ db, home }: AtHome, { type, id: wanted }: Target, hold: boolean) {
   const table = tables[type];
   const found = db
-    .select({ version: table.version })
+    .select({ version: table.version, thingId: type === "things" ? tables.things.id : tables[type].thingId })
     .from(table)
     .where(
       and(
@@ -36,21 +37,28 @@ async function find({ db, home }: AtHome, { type, id: wanted }: Target, hold: bo
   return row;
 }
 
-/** What it is, in words from the database. */
-async function show({ db }: AtHome, { type, id: wanted }: Target): Promise<DeletionItem> {
+/** What it is, in words from the database, and what a program did to those words. */
+async function show(at: AtHome, { type, id: wanted }: Target): Promise<DeletionItem> {
+  const { db } = at;
   const thing = { id: things.id, name: things.name, kind: things.kind };
-  const nothing = { title: null, entry: null, schedules: 0, entries: 0 };
+  const proofs = (where: SQL | undefined) =>
+    db.$count(files, and(isNull(files.deletedAt), eq(files.status, "ready"), where));
+  const nothing = { type, id: wanted, title: null, entry: null, schedules: 0, entries: 0, proofs: 0 };
   if (type === "things") {
     const [row] = await db.select(thing).from(things).where(eq(things.id, wanted));
     const inIt = async (table: typeof schedules | typeof entries) =>
       db.$count(table, and(eq(table.thingId, wanted), isNull(table.deletedAt)));
+    const itsEntries = db
+      .select({ id: entries.id })
+      .from(entries)
+      .where(and(eq(entries.thingId, wanted), isNull(entries.deletedAt)));
     return {
       ...nothing,
-      type,
-      id: wanted,
+      ...(await changedByProgram(at, [wanted])),
       thing: row!,
       schedules: await inIt(schedules),
       entries: await inIt(entries),
+      proofs: await proofs(or(eq(files.thingId, wanted), inArray(files.entryId, itsEntries))),
     };
   }
   if (type === "schedules") {
@@ -59,7 +67,7 @@ async function show({ db }: AtHome, { type, id: wanted }: Target): Promise<Delet
       .from(schedules)
       .innerJoin(things, eq(things.id, schedules.thingId))
       .where(eq(schedules.id, wanted));
-    return { ...nothing, ...row!, type, id: wanted };
+    return { ...nothing, ...(await changedByProgram(at, [wanted, row!.thing.id])), ...row! };
   }
   const [row] = await db
     .select({
@@ -74,8 +82,37 @@ async function show({ db }: AtHome, { type, id: wanted }: Target): Promise<Delet
     .from(entries)
     .innerJoin(things, eq(things.id, entries.thingId))
     .where(eq(entries.id, wanted));
-  return { ...nothing, ...row!, type, id: wanted };
+  return {
+    ...nothing,
+    ...(await changedByProgram(at, [wanted, row!.thing.id])),
+    ...row!,
+    proofs: await proofs(eq(files.entryId, wanted)),
+  };
 }
+
+/** A program that was tricked could give a bill a harmless name, and then ask to delete it. */
+async function changedByProgram({ db, home }: AtHome, ids: string[]) {
+  const changes = await db
+    .select({ before: events.before })
+    .from(events)
+    .where(
+      and(
+        eq(events.householdId, home.id),
+        inArray(events.objectId, ids),
+        eq(events.action, "update"),
+        isNotNull(events.connectionId),
+        gt(events.at, sql`now() - interval '30 days'`),
+      ),
+    )
+    .orderBy(events.id);
+  const names = changes.flatMap(({ before }) => {
+    const { name, title } = before as { name?: string; title?: string };
+    return name ?? title ?? [];
+  });
+  return { byProgram: changes.length > 0, formerNames: [...new Set(names)] };
+}
+
+const step = (db: Db, nr: string) => db.execute(sql`select set_config('app.step', ${nr}, true)`);
 
 /** The request as it is now. While it waits, everything in it has to be as the program saw it. */
 async function open(at: AtHome, requestId: string, hold = false) {
@@ -145,14 +182,20 @@ export function deletionsCommands(atHome: HomeCommands, publicUrl: string, mustB
       const known = async () => (await db.select().from(deletionRequests).where(mine))[0];
       let row = await known();
       if (!row) {
-        for (const target of targets) sameVersion(await find(at, target, false), target.version);
+        const whole = new Set(targets.flatMap((one) => (one.type === "things" ? one.id : [])));
+        const asked: Target[] = [];
+        for (const target of targets) {
+          const { thingId } = sameVersion(await find(at, target, false), target.version);
+          // What goes with its thing also comes back with it, and only with it.
+          if (target.type === "things" || !whole.has(thingId)) asked.push(target);
+        }
         await db
           .insert(deletionRequests)
           .values({
             id: clientId,
             householdId: home.id,
             connectionId: person.program.connectionId,
-            targets,
+            targets: asked,
             reason: reason ?? null,
           })
           .onConflictDoNothing({ target: deletionRequests.id });
@@ -200,10 +243,13 @@ export function deletionsCommands(atHome: HomeCommands, publicUrl: string, mustB
         if (status === "waiting") {
           if (yes && targets.length > limits.deletionsWithoutCode) await mustBeFresh(person);
           if (yes)
-            for (const { type, id: wanted } of targets) {
+            for (const [nr, { type, id: wanted }] of targets.entries()) {
               const table = tables[type];
+              // Each is a line of its own in the history, which can only tell of one thing at a time.
+              if (targets.length > 1) await step(db, String(nr).padStart(2, "0"));
               await db.update(table).set({ deletedAt: new Date() }).where(eq(table.id, wanted));
             }
+          if (yes) await step(db, "");
           status = yes ? "confirmed" : "refused";
         }
         if (status !== "expired" && status !== row.status)

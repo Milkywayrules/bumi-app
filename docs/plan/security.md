@@ -94,7 +94,7 @@ sequenceDiagram
 - **Connecting a program** needs a fresh code, also when it may only look, and sends an email. Otherwise somebody with an unlocked phone could read private things for months. 10 tries a day are enough for a person, and nobody uses up the emails of everybody.
 - **Every call checks** that the connection is on and the person is still a member. A key that is still valid does not help after "putuskan".
 - **The permission page** shows the home, read or edit, a warning when the person picks "Hanya saya", and where the answer goes. For an AI app also the address it comes from. The name a program gives itself is marked as not checked. A program on the same computer gets an extra warning.
-- **A deletion request** counts only from a signed-in page, not with a key. If an item changed in between, the request is void and has to be asked again. The page shows the items from the database, and the reason as a quote.
+- **A deletion request** counts only from a signed-in page, not with a key. If an item changed in between, the request is void and has to be asked again. The page shows the items from the database, and the reason as a quote. It says so when a program changed an item in the last 30 days, with the names from before. A program that is switched off takes its requests with it.
 - **Nothing about an AI is trusted because it says so,** including "the user already agreed".
 - No sign-in by typing a short code on another device, because that is easy to abuse for phishing.
 

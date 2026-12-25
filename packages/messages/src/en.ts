@@ -980,8 +980,13 @@ export const en = {
     titleMany: "{count, plural, other {Delete these # things?}}",
     text: "{program} asks to delete this from {home}. Nothing is deleted yet.",
     somebody: "The program of somebody else at home",
-    goesToo:
-      "{schedules, plural, =0 {} =1 {1 schedule} other {# schedules}}{both, select, yes { and } other {}}{entries, plural, =0 {} =1 {1 entry} other {# entries}} in it will go too",
+    goesToo: "Goes too: {what}",
+    schedules: "{count, plural, =1 {1 schedule} other {# schedules}}",
+    entries: "{count, plural, =1 {1 entry} other {# entries}}",
+    proofs: "{count, plural, =1 {1 receipt} other {# receipts}}",
+    note: "Note: “{note}”",
+    byProgram: "A program changed this in the last 30 days.",
+    formerNames: "A program renamed this in the last 30 days. Before that: {names}",
     reason: "The reason that the program wrote",
     careful:
       "Programs misunderstand things, and text that they read can trick them. Only delete this if you want it gone.",

@@ -12,7 +12,7 @@ function match<Item>(items: Item[], which: string, named: (item: Item) => Named)
   const ways = [
     all.filter(({ ids }) => ids.includes(wanted)),
     all.filter(({ ids }) => /^[\da-f]{6}$/.test(wanted) && ids.some((id) => id.endsWith(wanted))),
-    all.filter(({ name }) => name.toLowerCase() === wanted),
+    all.filter(({ name }) => wanted !== "" && name.toLowerCase() === wanted),
     all.filter(({ name }) => wanted !== "" && name.toLowerCase().includes(wanted)),
   ];
   return (ways.find((found) => found.length > 0) ?? []).map(({ item }) => item);

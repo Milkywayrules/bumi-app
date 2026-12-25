@@ -2,7 +2,7 @@ import { brand, type DeletionItem, type DeletionRequest, limits } from "@app/con
 import { Button, ButtonLink } from "@app/ui";
 import { Link, useLoaderData, useParams, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { useTranslations } from "use-intl";
+import { useFormatter, useTranslations } from "use-intl";
 import { api } from "../api.ts";
 import { Page } from "../page.tsx";
 import { SureDialog } from "../parts/sure-dialog.tsx";
@@ -155,19 +155,32 @@ function Ask({ session: { me, homes, personal }, homeId, asked }: AskProps) {
   );
 }
 
-function Item({ item: { entry, schedules, entries }, name }: { item: DeletionItem; name: string }) {
+function Item({ item, name }: { item: DeletionItem; name: string }) {
   const t = useTranslations("deletion");
+  const format = useFormatter();
   const words = useWords();
-  const details = [
-    entry !== null && entry.amountIdr !== null && words.money(entry.amountIdr),
-    entry?.note,
-    schedules + entries > 0 &&
-      t("goesToo", { schedules, entries, both: schedules && entries ? "yes" : "no" }),
-  ].filter(Boolean);
+  const { entry, byProgram, formerNames } = item;
+  const along = (["schedules", "entries", "proofs"] as const).flatMap((key) =>
+    item[key] > 0 ? t(key, { count: item[key] }) : [],
+  );
   return (
-    <li className="rounded-card bg-raised p-3.5 leading-snug wrap-anywhere">
+    <li className="grid rounded-card bg-raised p-3.5 leading-snug wrap-anywhere">
       <span className="font-semibold">{name}</span>
-      {details.length > 0 && <span className="block text-ink-quiet">{details.join(", ")}</span>}
+      {entry !== null && entry.amountIdr !== null && <span>{words.money(entry.amountIdr)}</span>}
+      {/* Somebody else's words, so they stand apart from ours. */}
+      {entry?.note && <span className="line-clamp-3 text-ink-quiet">{t("note", { note: entry.note })}</span>}
+      {along.length > 0 && (
+        <span className="text-ink-quiet">
+          {t("goesToo", { what: format.list(along, { type: "conjunction" }) })}
+        </span>
+      )}
+      {byProgram && (
+        <span className="mt-1.5">
+          {formerNames.length > 0
+            ? t("formerNames", { names: format.list(formerNames.map((one) => `“${one}”`)) })
+            : t("byProgram")}
+        </span>
+      )}
     </li>
   );
 }

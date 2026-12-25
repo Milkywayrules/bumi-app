@@ -44,7 +44,7 @@ export const changeKinds = [
 export type ChangeKind = (typeof changeKinds)[number];
 
 /** One command is one change, and everything that it did is taken back together. */
-export const changeId = z.string().regex(/^\d{1,20}-\d{1,12}(\.\d{1,6})?$/);
+export const changeId = z.string().regex(/^\d{1,20}-\d{1,12}(\.\d{1,8})?$/);
 
 export const change = z.object({
   id: changeId,

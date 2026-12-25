@@ -980,11 +980,16 @@ export const id = {
     signIn: "Ada yang minta dihapus",
     signInText: "Masuk dulu. Setelah itu kamu bisa lihat apa yang mau dihapus, dan memutuskannya.",
     title: "Hapus {name}?",
-    titleMany: "{count, plural, other {Hapus # catatan ini?}}",
+    titleMany: "{count, plural, other {Hapus # hal ini?}}",
     text: "{program} minta ini dihapus dari {home}. Belum ada yang dihapus.",
     somebody: "Program milik orang lain di rumah",
-    goesToo:
-      "{schedules, plural, =0 {} other {# jadwal}}{both, select, yes { dan } other {}}{entries, plural, =0 {} other {# catatan}} di dalamnya ikut terhapus",
+    goesToo: "Ikut terhapus: {what}",
+    schedules: "{count, plural, other {# jadwal}}",
+    entries: "{count, plural, other {# catatan}}",
+    proofs: "{count, plural, other {# bukti}}",
+    note: "Keterangan: “{note}”",
+    byProgram: "Isinya diubah lewat program dalam 30 hari terakhir.",
+    formerNames: "Namanya diubah lewat program dalam 30 hari terakhir. Sebelumnya: {names}",
     reason: "Alasan yang ditulis programnya",
     careful:
       "Program bisa salah paham, atau tertipu tulisan yang dibacanya. Hapus cuma kalau kamu memang mau.",
@@ -995,7 +1000,7 @@ export const id = {
     confirmedText: "Masih bisa dikembalikan dari tempat sampah selama 30 hari.",
     refused: "Tidak jadi dihapus",
     refusedText: "Semuanya tetap ada. Programnya tidak bisa menghapus tanpa izin dari sini.",
-    outdated: "Catatannya sudah berubah",
+    outdated: "Isinya sudah berubah",
     outdatedText:
       "Ada yang diubah atau dihapus setelah program memintanya, jadi permintaan ini batal dan tidak menghapus apa pun. Kalau masih perlu, minta programnya sekali lagi.",
     expired: "Permintaan ini sudah lewat",

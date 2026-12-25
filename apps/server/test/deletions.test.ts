@@ -97,8 +97,11 @@ test("a program asks, and only the person puts it into the bin", async () => {
         thing: { id: thing.id, name: "Listrik", kind: "utility" },
         title: null,
         entry: null,
+        byProgram: false,
+        formerNames: [],
         schedules: 1,
         entries: 1,
+        proofs: 0,
       },
     ],
   });
@@ -235,6 +238,75 @@ test("everybody at home can decide, and nobody else", async () => {
   const [status] = new Set(both.map((one) => one.body.status));
   expect(both.map((one) => one.body.status)).toEqual([status, status]);
   expect(await names()).toEqual(status === "confirmed" ? [] : ["Listrik"]);
+});
+
+test("each thing that went stands in the history, with its own way back", async () => {
+  const { sari, path, thing, entry, schedule, addThing, ask, decide, names } = await newHome();
+  const [water, net] = [await addThing("Air"), await addThing("Internet")];
+  const { body } = await ask([target("things", water), target("entries", entry), target("things", net)]);
+  expect((await decide(body.id, "confirm")).body.status).toBe("confirmed");
+  const history = async () => (await sari.send("GET", `${path}/history`)).body.items;
+  const told = (await history()).slice(0, 3);
+  expect(
+    told.map((one: { kind: string; thing: { name: string } }) => `${one.kind} ${one.thing.name}`).toSorted(),
+  ).toEqual(["entry_deleted Listrik", "thing_deleted Air", "thing_deleted Internet"]);
+  const ofWater = told.find((one: { thing: { id: string } }) => one.thing.id === water.id);
+  expect(ofWater.canUndo).toBe(true);
+  expect((await sari.send("POST", `${path}/history/${ofWater.id}/undo`)).status).toBe(204);
+  expect((await names()).toSorted()).toEqual(["Air", "Listrik"]);
+  // What is erased leaves the history, and the rest stays there.
+  const [bin] = (await sari.send("GET", `${path}/bin`)).body.items.filter(
+    (one: { id: string }) => one.id === net.id,
+  );
+  await sari.send("POST", `${path}/things/${bin.id}/erase`);
+  const left = (await history()).filter((one: { kind: string }) => one.kind.endsWith("_deleted"));
+  expect(left).toMatchObject([{ thing: { name: "Air" } }, { kind: "entry_deleted", canUndo: true }]);
+
+  // A schedule that is asked for beside its thing goes with it, and comes back with it.
+  const { body: both } = await ask([target("schedules", schedule), target("things", thing)]);
+  expect((await decide(both.id, "confirm")).body.status).toBe("confirmed");
+  const [last] = await history();
+  expect(last).toMatchObject({ kind: "thing_deleted", canUndo: true });
+  await sari.send("POST", `${path}/history/${last.id}/undo`);
+  expect((await sari.send("GET", `${path}/things/${thing.id}`)).body.schedules).toHaveLength(1);
+});
+
+test("a program that is switched off, or whose person left, takes its requests along", async () => {
+  const { sari, home, path, thing, program, ask, look, decide, names } = await newHome();
+  const { body } = await ask([target("things", thing)]);
+  await sari.send("POST", `/api/v1/connections/${program.id}/off`);
+  expect((await look(body.id)).status).toBe("outdated");
+  expect((await decide(body.id, "confirm")).body.status).toBe("outdated");
+
+  const bagas = await newPerson();
+  const { body: me } = await bagas.send("GET", "/api/v1/me");
+  const { body: invitation } = await sari.send("POST", `${path}/invitations`);
+  await bagas.send("POST", "/api/v1/invitations/accept", { token: invitation.token });
+  await sari.send("POST", `${path}/members/${me.id}/approve`);
+  const his = await connect(bagas, home.id);
+  const asked = await his.call("POST", `/homes/${home.id}/deletion-requests`, {
+    clientId: uuid(),
+    targets: [target("things", thing)],
+  });
+  expect((await look(asked.body.id)).status).toBe("waiting");
+  await bagas.send("POST", `${path}/members/${me.id}/leave`, {});
+  expect((await decide(asked.body.id, "confirm")).body.status).toBe("outdated");
+  expect(await names()).toEqual(["Listrik"]);
+});
+
+test("the page says what a program renamed before it asked", async () => {
+  const { sari, home, path, thing, entry, program, ask, look } = await newHome();
+  await sari.send("PATCH", `${path}/things/${thing.id}`, { version: 1, name: "Listrik rumah" });
+  const { body: named } = await program.call("PATCH", `/homes/${home.id}/things/${thing.id}`, {
+    version: 2,
+    name: "Percobaan",
+  });
+  const { body } = await ask([target("things", named)]);
+  expect((await look(body.id)).items).toMatchObject([{ byProgram: true, formerNames: ["Listrik rumah"] }]);
+  const { body: his } = await ask([target("entries", entry)]);
+  expect((await look(his.id)).items).toMatchObject([
+    { byProgram: true, formerNames: ["Listrik rumah"], thing: { name: "Percobaan" } },
+  ]);
 });
 
 test("more than ten things need a fresh code", async () => {

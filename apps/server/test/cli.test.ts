@@ -272,7 +272,7 @@ test("done never closes something else than what was named, or the next bill by 
   await json("add", "Air", "--date", day(-20), "--every", "1m");
   const late = ["done", "air", "--amount", "90000", "--on", day(-18)];
   expect([(await run(...late)).code, (await run(...late)).code]).toEqual([0, 2]);
-  // Water is often bought before the guessed day, which is tomorrow and then in a week.
+  // Water is often bought before the guessed day.
   await json("add", "Galon", "--mode", "estimated", "--every", "7d", "--date", day(-7));
   expect((await run("done", "galon", "--on", day(-2))).code).toBe(0);
   expect([(await run("done", "galon")).code, (await run("done", "galon")).code]).toEqual([0, 2]);
@@ -332,7 +332,10 @@ test("the tool asks to delete, and prints where its person decides", async () =>
   const [, code] = /5\.000 .*([\da-f]{6})\n/.exec((await run("thing", "listrik")).stdout)!;
   const { url } = await json("request-delete", "listrik", "--entry", code!);
   expect(await waits(`${url}\n`)).toMatchObject({ items: [{ type: "entries", entry: { amountIdr: 5000 } }] });
-  expect((await run("request-delete", "listrik", "--entry", "000000")).code).toBe(4);
+  for (const nothing of ["000000", ""])
+    expect((await run("request-delete", "listrik", "--entry", nothing)).code).toBe(4);
+  const long = await run("request-delete", "listrik", "--reason", "x".repeat(301));
+  expect(long).toMatchObject({ code: 2, stderr: expect.stringContaining("--reason: ") });
   expect((await run("request-delete", "listrik", "--entry", code!, "--schedule", "x")).code).toBe(2);
   expect((await json("things")).items).toHaveLength(1);
 });

@@ -40,9 +40,14 @@ export const deletionItem = z.object({
       note: z.string().nullable(),
     })
     .nullable(),
-  /** What goes away together with a thing. */
+  /** Whether a program changed it in the last 30 days, because it could give a bill a harmless name first. */
+  byProgram: z.boolean(),
+  /** The names that a program replaced in that time. */
+  formerNames: z.array(shortText),
+  /** What goes away with it. */
   schedules: z.int().nonnegative(),
   entries: z.int().nonnegative(),
+  proofs: z.int().nonnegative(),
 });
 export type DeletionItem = z.infer<typeof deletionItem>;
 

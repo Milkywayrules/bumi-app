@@ -56380,7 +56380,7 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "pattern": "^\\d{1,20}-\\d{1,12}(\\.\\d{1,6})?$"
+                            "pattern": "^\\d{1,20}-\\d{1,12}(\\.\\d{1,8})?$"
                           },
                           "at": {
                             "type": "string",
@@ -57187,7 +57187,7 @@
           {
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,20}-\\d{1,12}(\\.\\d{1,6})?$"
+              "pattern": "^\\d{1,20}-\\d{1,12}(\\.\\d{1,8})?$"
             },
             "required": true,
             "name": "changeId",
@@ -70972,11 +70972,26 @@
                               "note"
                             ]
                           },
+                          "byProgram": {
+                            "type": "boolean"
+                          },
+                          "formerNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
                           "schedules": {
                             "type": "integer",
                             "minimum": 0
                           },
                           "entries": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "proofs": {
                             "type": "integer",
                             "minimum": 0
                           }
@@ -70987,8 +71002,11 @@
                           "thing",
                           "title",
                           "entry",
+                          "byProgram",
+                          "formerNames",
                           "schedules",
-                          "entries"
+                          "entries",
+                          "proofs"
                         ]
                       }
                     }
@@ -71841,11 +71859,26 @@
                               "note"
                             ]
                           },
+                          "byProgram": {
+                            "type": "boolean"
+                          },
+                          "formerNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
                           "schedules": {
                             "type": "integer",
                             "minimum": 0
                           },
                           "entries": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "proofs": {
                             "type": "integer",
                             "minimum": 0
                           }
@@ -71856,8 +71889,11 @@
                           "thing",
                           "title",
                           "entry",
+                          "byProgram",
+                          "formerNames",
                           "schedules",
-                          "entries"
+                          "entries",
+                          "proofs"
                         ]
                       }
                     }
@@ -72819,11 +72855,26 @@
                               "note"
                             ]
                           },
+                          "byProgram": {
+                            "type": "boolean"
+                          },
+                          "formerNames": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
                           "schedules": {
                             "type": "integer",
                             "minimum": 0
                           },
                           "entries": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "proofs": {
                             "type": "integer",
                             "minimum": 0
                           }
@@ -72834,8 +72885,11 @@
                           "thing",
                           "title",
                           "entry",
+                          "byProgram",
+                          "formerNames",
                           "schedules",
-                          "entries"
+                          "entries",
+                          "proofs"
                         ]
                       }
                     }
